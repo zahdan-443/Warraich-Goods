@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.2-mx184e0g';
+const CACHE_NAME = 'driver-dost-1.3.2-mx1cx19q';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,32 +53,32 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AddaPanelView-DCJ4u1yK.js',
-  './assets/BiltyView-CaFtymbr.js',
-  './assets/DashcamView-HYNkAm-5.js',
-  './assets/DriversView-DzhTvEOM.js',
-  './assets/FuelLogView-DddNFG0F.js',
-  './assets/LedgerView-BA_mUHmB.js',
+    './assets/AddaPanelView-DIxA9Q-z.js',
+  './assets/BiltyView-BZ2IAF_X.js',
+  './assets/DashcamView-hJWs5bLE.js',
+  './assets/DriversView-DncgxjMP.js',
+  './assets/FuelLogView-C-dQLhqB.js',
+  './assets/LedgerView-2SpYwrK6.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MapView-Dbd2plR-.js',
-  './assets/NavigationView-j4RgrK2T.js',
-  './assets/RoutesView-CwzKUbfJ.js',
-  './assets/TollPlazaView-BBIhHLi_.js',
-  './assets/TripCostView-DF0cXzId.js',
-  './assets/VehicleAccountView-D0KdL17R.js',
-  './assets/VehiclesView-XlLNev10.js',
-  './assets/VerifyView-T2wBKgq5.js',
+  './assets/MapView-NEh3F1xr.js',
+  './assets/NavigationView-CxIl2boE.js',
+  './assets/RoutesView-BQzc0IlD.js',
+  './assets/TollPlazaView-m0p_NRll.js',
+  './assets/TripCostView-DYR8gO6e.js',
+  './assets/VehicleAccountView-D8Z7gKea.js',
+  './assets/VehiclesView-B2MaTviU.js',
+  './assets/VerifyView-BbkHzIrO.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-DGHH5bdq.js',
-  './assets/index-Dy3gtITU.css',
-  './assets/pdfHelper-Bv-F-lsP.js',
+  './assets/index-BQC15eeg.js',
+  './assets/index-NFpo3sL9.css',
+  './assets/pdfHelper-1bpPXVX5.js',
   './assets/vendor-firebase-BqtaKuRp.js',
-  './assets/vendor-pdf-BdMnn2oZ.js',
-  './assets/vendor-react-DCS5R27O.js',
+  './assets/vendor-pdf-BxqrFuUw.js',
+  './assets/vendor-react-BeL4Pk_U.js',
   './assets/web-CCwXpY4x.js',
   './assets/web-CQbvCdY3.js',
   './assets/web-CgmvjRPY.js',
-  './assets/web-syvwdFMf.js'
+  './assets/web-DB-b5I1I.js'
 ];
 
 // 1. Install Event: Precache All Shell Assets + Parse HTML for Vite Bundles
