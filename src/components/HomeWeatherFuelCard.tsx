@@ -27,7 +27,9 @@ import {
   HelpCircle,
   ArrowRight,
   Bell,
-  BellRing
+  BellRing,
+  Phone,
+  Radio
 } from 'lucide-react';
 import { Language } from '../types';
 import { 
@@ -46,6 +48,11 @@ import {
   saveLastGpsLocation
 } from '../utils/dailyDigestNotification';
 import { getPakistanDateKey, msUntilNextPakistanMidnight } from '../utils/dateUtils';
+import {
+  AutomatedMotorwayAdvisory,
+  NHMP_ADVISORY_URL,
+  fetchAutomatedMotorwayAdvisory
+} from '../utils/motorwayAdvisory';
 
 interface OperationalSummaryItem {
   id: string;
@@ -141,6 +148,20 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
   });
 
   const [weatherLoading, setWeatherLoading] = useState(false);
+  const [motorwayAdvisory, setMotorwayAdvisory] = useState<AutomatedMotorwayAdvisory | null>(() => {
+    try {
+      const cached = localStorage.getItem('wg_home_motorway_advisory_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached) as { timestamp?: number; data?: AutomatedMotorwayAdvisory };
+        if (parsed?.timestamp && Date.now() - parsed.timestamp < 15 * 60 * 1000 && parsed.data) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
 
   // --- Operational Summary State ---
   // STRICT RULE: Only show operational summary if items exist! No placeholder/mock summary when empty.
@@ -188,7 +209,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
     }
   })();
 
-  // Fetch Live Weather for Coordinates & City Names
+  // Fetch Live Weather + Automated ICAO METAR Ground Sensors + Geo News Motorway Feed
   const fetchWeatherForCoords = useCallback(async (
     lat: number, 
     lng: number, 
@@ -199,26 +220,62 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
     setWeatherLoading(true);
     setLocationStatus(null);
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi&_t=${Date.now()}`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi&_t=${Date.now()}`;
       
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
-      let resp;
-      try {
-        resp = await fetch(url, {
-          cache: 'no-store',
-          signal: controller ? controller.signal : undefined
-        });
-      } finally {
-        if (timeoutId) clearTimeout(timeoutId);
+
+      const weatherPromise = (async () => {
+        try {
+          const resp = await fetch(url, {
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+          });
+          if (!resp.ok) throw new Error('Weather API error');
+          return await resp.json();
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
+        }
+      })();
+
+      const advisoryPromise = fetchAutomatedMotorwayAdvisory(lat, lng).catch(() => null);
+
+      const [weatherResult, advisoryResult] = await Promise.allSettled([weatherPromise, advisoryPromise]);
+      const advisory = advisoryResult.status === 'fulfilled' ? advisoryResult.value : null;
+
+      if (advisory) {
+        setMotorwayAdvisory(advisory);
+        try {
+          localStorage.setItem('wg_home_motorway_advisory_cache', JSON.stringify({
+            cityId: cityIdKey,
+            data: advisory,
+            timestamp: Date.now()
+          }));
+        } catch {
+          // ignore
+        }
       }
 
-      if (!resp.ok) throw new Error('Weather API error');
-      const data = await resp.json();
-      const current = data.current;
-      const decoded = decodeWeatherAndMotorway(current || {});
+      if (weatherResult.status !== 'fulfilled') {
+        throw weatherResult.reason;
+      }
+
+      const data = weatherResult.value;
+      const current = data.current || {};
+      const decoded = decodeWeatherAndMotorway({
+        ...current,
+        groundVisibilityMeters: advisory?.metar?.visibilityMeters ?? undefined,
+        groundFogSeverity: advisory?.metar?.fogSeverity
+      });
+
+      let roadStatusUr = decoded.roadStatusUr;
+      let roadStatusEn = decoded.roadStatusEn;
       let warning: string | undefined = undefined;
-      if (decoded.fogWarning) {
+      if (advisory?.newsAlert?.status === 'closed') {
+        warning = isUrdu ? 'موٹروے بندش / دھند خبر الرٹ' : 'Motorway Closure News Alert';
+        roadStatusUr = `خبر الرٹ: ${advisory.newsAlert.title}`;
+        roadStatusEn = `News Alert: ${advisory.newsAlert.title}`;
+      } else if (decoded.fogWarning) {
         warning = isUrdu ? 'دھند کا انتباہ: حدِ نگاہ کم' : 'Fog Warning: Low Visibility';
       } else if (decoded.rainWarning && decoded.safetyLevel === 'alert') {
         warning = isUrdu ? 'بارش و طوفان کا الرٹ' : 'Storm Alert';
@@ -235,8 +292,8 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         conditionUr: decoded.conditionUr,
         conditionEn: decoded.conditionEn,
         iconType: decoded.iconType,
-        roadStatusUr: decoded.roadStatusUr,
-        roadStatusEn: decoded.roadStatusEn,
+        roadStatusUr,
+        roadStatusEn,
         cityNameUr,
         cityNameEn,
         warning,
@@ -257,7 +314,13 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         // ignore
       }
 
-      if (decoded.fogWarning || decoded.rainWarning || decoded.windWarning || decoded.safetyLevel !== 'safe') {
+      if (
+        decoded.fogWarning ||
+        decoded.rainWarning ||
+        decoded.windWarning ||
+        decoded.safetyLevel !== 'safe' ||
+        advisory?.advisoryLevel === 'alert'
+      ) {
         const matchedMaster = PAKISTAN_CITIES_MASTER.find(c => c.id === cityIdKey);
         const advisoryLocation = matchedMaster
           ? {
@@ -277,10 +340,16 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
               lat,
               lng
             };
-        checkAndDispatchLocationAdvisory(lang, advisoryLocation, decoded, undefined, { force: false }).catch(() => {});
+        checkAndDispatchLocationAdvisory(
+          lang,
+          advisoryLocation,
+          { ...decoded, roadStatusUr, roadStatusEn },
+          undefined,
+          { force: false }
+        ).catch(() => {});
       }
     } catch {
-      // Fallback sensible defaults if offline
+      // Fallback sensible defaults if offline (never claim motorway is open when offline)
       if (!weatherData) {
         setWeatherData({
           temp: 26,
@@ -288,11 +357,11 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
           humidity: 48,
           windSpeed: 12,
           visibilityKm: 8.5,
-          conditionUr: 'معتدل موسم',
-          conditionEn: 'Pleasant & Fair',
-          iconType: 'sun',
-          roadStatusUr: 'سڑک خشک اور محفوظ',
-          roadStatusEn: 'Dry & Clear Highway',
+          conditionUr: 'آف لائن / موسم دستیاب نہیں',
+          conditionEn: 'Offline / Check Live Status',
+          iconType: 'cloud',
+          roadStatusUr: 'موسم دستیاب نہیں · روانگی سے قبل 130 / این ایچ ایم پی چیک کریں',
+          roadStatusEn: 'Weather offline · Check NHMP 130 before motorway entry',
           cityNameUr,
           cityNameEn
         });
@@ -300,7 +369,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
     } finally {
       setWeatherLoading(false);
     }
-  }, [isUrdu]);
+  }, [isUrdu, isCurrentGpsActive, lang]);
 
   // Google Play & Palm Store Compliant On-Demand Location Detection
   const handleDetectCurrentLocation = () => {
@@ -719,6 +788,84 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
             <Droplets className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
             <span>{weatherData ? `${weatherData.humidity}%` : '--'}</span>
           </div>
+        </div>
+      </div>
+
+      {/* Automated Ground Sensor (ICAO METAR) + Geo News + NHMP 130 Motorway Strip */}
+      <div
+        className={`p-2.5 sm:p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
+          motorwayAdvisory?.advisoryLevel === 'alert'
+            ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-200'
+            : motorwayAdvisory?.advisoryLevel === 'caution'
+              ? 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+              : 'bg-[#f7f8f3] dark:bg-[#171a1f] border-[#e2e4d5] dark:border-[#2d313b] text-[#4a4a35] dark:text-slate-200'
+        }`}
+      >
+        <div className="flex items-start gap-2 min-w-0">
+          {motorwayAdvisory?.advisoryLevel === 'alert' || motorwayAdvisory?.advisoryLevel === 'caution' ? (
+            <AlertTriangle
+              className={`w-4 h-4 mt-0.5 shrink-0 ${
+                motorwayAdvisory.advisoryLevel === 'alert' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
+              }`}
+            />
+          ) : (
+            <Radio className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+          )}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-white/90 dark:bg-[#22252c] border border-black/10 dark:border-white/10 font-mono">
+                {motorwayAdvisory
+                  ? `${motorwayAdvisory.station.icao} · ${motorwayAdvisory.station.corridors}`
+                  : (isUrdu ? 'خودکار موٹروے سینسر' : 'Auto Motorway Sensor')}
+              </span>
+              {motorwayAdvisory?.metar?.visibilityKm !== null && motorwayAdvisory?.metar?.visibilityKm !== undefined && (
+                <span className="text-[10px] font-mono font-bold opacity-85">
+                  <bdi dir="ltr">
+                    {isUrdu
+                      ? `گراؤنڈ حدِ نگاہ: ${motorwayAdvisory.metar.visibilityKm} km`
+                      : `Ground Vis: ${motorwayAdvisory.metar.visibilityKm} km`}
+                  </bdi>
+                </span>
+              )}
+              {motorwayAdvisory?.newsAlert && (
+                <a
+                  href={motorwayAdvisory.newsAlert.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[10px] font-bold underline decoration-dotted hover:opacity-80 inline-flex items-center gap-1"
+                >
+                  <span>{motorwayAdvisory.newsAlert.source}</span>
+                  <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              )}
+            </div>
+            <p className="text-[11px] font-semibold leading-snug">
+              {motorwayAdvisory
+                ? (isUrdu ? motorwayAdvisory.headlineUr : motorwayAdvisory.headlineEn)
+                : (isUrdu
+                    ? 'گراؤنڈ ویدر سینسر اور تازہ ترین خبروں سے خودکار نگرانی فعال · روانگی سے قبل 130 کنفرم کریں'
+                    : 'Automated ground visibility & news monitor active · Confirm NHMP 130 before departure')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+          <a
+            href="tel:130"
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors"
+          >
+            <Phone className="w-3 h-3" />
+            <span>{isUrdu ? '130 ہیلپ لائن' : 'Call 130'}</span>
+          </a>
+          <a
+            href={NHMP_ADVISORY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#22252c] hover:bg-slate-50 dark:hover:bg-[#2a2e37] text-[#4a4a35] dark:text-slate-100 border border-[#d9dbc9] dark:border-[#373c48] text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors"
+          >
+            <span>{isUrdu ? 'NHMP لائیو' : 'NHMP Live'}</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
       </div>
 

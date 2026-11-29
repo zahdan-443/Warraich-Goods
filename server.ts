@@ -160,7 +160,7 @@ app.get('/api/weather', async (req, res) => {
     const params = new URLSearchParams({
       latitude: String(lat),
       longitude: String(lon),
-      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility',
+      current: 'temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility',
       hourly: 'precipitation_probability',
       forecast_days: '1',
       timezone: 'Asia/Karachi'

@@ -472,20 +472,46 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     };
   }, [routeCities, originCity, destCity]);
 
-  // Interpret Open-Meteo weather codes
-  const parseWeatherCode = (code: number, visibilityMeters: number, windKmh: number, tempC: number) => {
+  // Interpret Open-Meteo weather codes (+ dew-point fog spread check)
+  const parseWeatherCode = (
+    code: number,
+    visibilityMeters: number,
+    windKmh: number,
+    tempC: number,
+    dewPointC?: number,
+    humidityPct?: number
+  ) => {
     let conditionEn = 'Clear & Fair';
     let conditionUr = 'صاف موسم';
     let iconType: 'sun' | 'cloud' | 'rain' | 'fog' | 'wind' | 'snow' = 'sun';
     let safetyLevel: 'safe' | 'caution' | 'alert' = 'safe';
-    let roadStatusEn = 'Dry & Clear Road - Normal Speed';
-    let roadStatusUr = 'خشک و محفوظ سڑک - معمول کی رفتار';
+    let roadStatusEn = 'Weather Clear · Verify NHMP 130 for Motorway';
+    let roadStatusUr = 'موسم صاف · موٹروے روانگی سے قبل 130 چیک کریں';
     let fogWarning = false;
     let rainWarning = false;
 
     const visKm = visibilityMeters / 1000;
+    const dewSpread = typeof dewPointC === 'number' && Number.isFinite(dewPointC) ? tempC - dewPointC : null;
+    const isDewFogRisk =
+      dewSpread !== null &&
+      dewSpread <= 2.5 &&
+      (humidityPct ?? 0) >= 85 &&
+      windKmh <= 14 &&
+      visKm <= 3.5;
 
-    if (code === 0 || code === 1) {
+    if (code === 45 || code === 48 || visKm < 1.6 || isDewFogRisk) {
+      conditionEn = visKm < 0.5 ? 'Dense Fog (Very Low Visibility)' : 'Smog / Fog Layer';
+      conditionUr = visKm < 0.5 ? 'شدید دھند (انتہائی کم حدِ نگاہ)' : 'دھند و اسموگ کی چادر';
+      iconType = 'fog';
+      fogWarning = true;
+      safetyLevel = visKm <= 0.6 ? 'alert' : 'caution';
+      roadStatusEn = visKm <= 0.6
+        ? 'HAZARD: Dense Fog · Speed < 30km/h · Use Fog Lights & Check 130'
+        : 'CAUTION: Fog / Reduced Visibility · Check NHMP 130';
+      roadStatusUr = visKm <= 0.6
+        ? 'وارننگ: شدید دھند · رفتار 30 سے کم، فوگ لائٹس آن و 130 چیک کریں'
+        : 'احتیاط: دھند و کم حدِ نگاہ · فاصلہ رکھیں اور 130 چیک کریں';
+    } else if (code === 0 || code === 1) {
       conditionEn = 'Clear & Sunny';
       conditionUr = 'صاف و خوشگوار';
       iconType = 'sun';
@@ -493,14 +519,6 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       conditionEn = 'Partly Cloudy';
       conditionUr = 'جزوی ابر آلود';
       iconType = 'cloud';
-    } else if (code === 45 || code === 48 || visKm < 1.0) {
-      conditionEn = visKm < 0.3 ? 'Dense Fog (Zero Visibility)' : 'Smog / Fog Layer';
-      conditionUr = visKm < 0.3 ? 'شدید دھند (زیرو حدِ نگاہ)' : 'دھند و اسموگ کی چادر';
-      iconType = 'fog';
-      fogWarning = true;
-      safetyLevel = visKm < 0.5 ? 'alert' : 'caution';
-      roadStatusEn = visKm < 0.5 ? 'HAZARD: Speed < 30km/h. Use Fog Lights' : 'CAUTION: Reduced Visibility. Maintain Distance';
-      roadStatusUr = visKm < 0.5 ? 'وارننگ: رفتار 30 کلومیٹر سے کم رکھیں۔ فوگ لائٹس آن کریں' : 'احتیاط: کم حدِ نگاہ۔ اگلی گاڑی سے فاصلہ رکھیں';
     } else if (code >= 51 && code <= 67) {
       conditionEn = 'Light to Moderate Rain';
       conditionUr = 'ہلکی تا درمیانی بارش';
@@ -566,7 +584,14 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       ? (hourly.precipitation_probability[currentHour] ?? hourly.precipitation_probability[0] ?? (precipitationMm > 0 ? 80 : 0))
       : (precipitationMm > 0 ? 80 : (weatherCode >= 51 && weatherCode <= 67 ? 60 : 0));
 
-    const parsed = parseWeatherCode(weatherCode, current.visibility || 10000, windSpeed, temp);
+    const parsed = parseWeatherCode(
+      weatherCode,
+      current.visibility || 10000,
+      windSpeed,
+      temp,
+      current.dew_point_2m,
+      humidity
+    );
 
     return {
       temp,
@@ -614,7 +639,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     // 2. Direct Open-Meteo call using simple CORS without any custom headers
     if (!data) {
       const fetchDirect = async (attempt: number): Promise<any> => {
-        const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FKarachi`;
+        const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FKarachi`;
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 8000);
         try {
@@ -673,8 +698,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
         conditionUr: 'صاف موسم',
         iconType: 'sun',
         safetyLevel: 'safe',
-        roadStatusEn: 'Dry & Clear Road - Normal Speed',
-        roadStatusUr: 'خشک و محفوظ سڑک - معمول کی رفتار',
+        roadStatusEn: 'Weather offline · Check NHMP 130 for Motorway',
+        roadStatusUr: 'موسم دستیاب نہیں · موٹروے کیلئے 130 چیک کریں',
         fogWarning: false,
         rainWarning: false,
         updatedAt: new Date().toLocaleTimeString(lang === 'ur' ? 'ur-PK' : 'en-US', { 

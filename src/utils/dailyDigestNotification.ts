@@ -16,6 +16,7 @@ import {
 } from './notifications';
 import { PAKISTAN_CITIES_MASTER, MasterCity } from './pakistanCitiesData';
 import { getStoredNotifications, saveStoredNotifications, safeStorage } from './storage';
+import { fetchAutomatedMotorwayAdvisory } from './motorwayAdvisory';
 
 export interface DailyDigestSettings {
   enabled: boolean;
@@ -327,19 +328,37 @@ export function decodeWeatherAndMotorway(input: {
   temperature_2m?: number;
   apparent_temperature?: number;
   relative_humidity_2m?: number;
+  dew_point_2m?: number;
   wind_speed_10m?: number;
   visibility?: number;
   precipitation?: number;
   weather_code?: number;
+  groundVisibilityMeters?: number;
+  groundFogSeverity?: 'none' | 'mist_caution' | 'dense_fog_alert';
 }): DecodedWeatherStatus {
-  const temp = Math.round(input.temperature_2m ?? 26);
+  const rawTemp = input.temperature_2m ?? 26;
+  const temp = Math.round(rawTemp);
   const apparentTemp = Math.round(input.apparent_temperature ?? temp);
   const humidity = Math.round(input.relative_humidity_2m ?? 48);
   const windSpeed = Math.round(input.wind_speed_10m ?? 12);
-  const rawVisMeters = input.visibility ?? 10000;
+  const forecastVisMeters = input.visibility ?? 10000;
+  const rawVisMeters =
+    typeof input.groundVisibilityMeters === 'number' && Number.isFinite(input.groundVisibilityMeters)
+      ? Math.min(forecastVisMeters, input.groundVisibilityMeters)
+      : forecastVisMeters;
   const visibilityKm = Math.round((rawVisMeters / 1000) * 10) / 10;
   const precipitationMm = Math.round((input.precipitation ?? 0) * 10) / 10;
   const weatherCode = input.weather_code ?? 0;
+  const dewPointSpread =
+    typeof input.dew_point_2m === 'number' && Number.isFinite(input.dew_point_2m)
+      ? rawTemp - input.dew_point_2m
+      : null;
+  const isDewPointFogRisk =
+    dewPointSpread !== null &&
+    dewPointSpread <= 2.5 &&
+    humidity >= 85 &&
+    windSpeed <= 14 &&
+    visibilityKm <= 3.5;
 
   let conditionEn = 'Clear & Sunny';
   let conditionUr = 'صاف و خوشگوار';
@@ -348,32 +367,31 @@ export function decodeWeatherAndMotorway(input: {
   let fogWarning = false;
   let rainWarning = false;
   let windWarning = false;
-  let roadStatusEn = 'Motorway Clear · Normal Traffic';
-  let roadStatusUr = 'موٹروے و ہائی وے صاف · ٹریفک معمول کے مطابق';
+  let roadStatusEn = 'Weather clear · Verify NHMP 130 before motorway entry';
+  let roadStatusUr = 'موسم صاف · روانگی سے قبل 130 / این ایچ ایم پی ایڈوائزری چیک کریں';
 
-  if (weatherCode === 0 || weatherCode === 1) {
-    conditionEn = 'Clear & Sunny';
-    conditionUr = 'صاف و خوشگوار';
-    iconType = 'sun';
-  } else if (weatherCode === 2 || weatherCode === 3) {
-    conditionEn = 'Partly Cloudy';
-    conditionUr = 'جزوی طور پر ابر آلود';
-    iconType = 'cloud';
-  } else if (weatherCode === 45 || weatherCode === 48 || visibilityKm < 1.2) {
+  if (
+    weatherCode === 45 ||
+    weatherCode === 48 ||
+    visibilityKm < 1.6 ||
+    input.groundFogSeverity === 'dense_fog_alert' ||
+    input.groundFogSeverity === 'mist_caution' ||
+    isDewPointFogRisk
+  ) {
     fogWarning = true;
     iconType = 'fog';
-    if (visibilityKm < 0.5) {
+    if (visibilityKm <= 0.6 || input.groundFogSeverity === 'dense_fog_alert') {
       conditionEn = 'Dense Fog';
       conditionUr = 'شدید دھند (کم حدِ نگاہ)';
       safetyLevel = 'alert';
-      roadStatusEn = `Dense Fog (Vis ${visibilityKm} km) · Use Fog Lights & Reduce Speed`;
-      roadStatusUr = `شدید دھند (حدِ نگاہ ${visibilityKm} کلومیٹر) · فوگ لائٹس آن اور رفتار آہستہ رکھیں`;
+      roadStatusEn = `Dense Fog (Vis ${visibilityKm} km) · Motorway Closure Risk · Use Fog Lights & Check 130`;
+      roadStatusUr = `شدید دھند (حدِ نگاہ ${visibilityKm} کلومیٹر) · موٹروے بند ہو سکتی ہے · فوگ لائٹس آن و 130 چیک کریں`;
     } else {
-      conditionEn = 'Smog / Fog';
-      conditionUr = 'دھند و اسموگ';
+      conditionEn = 'Smog / Fog Risk';
+      conditionUr = 'دھند / اسموگ کا خدشہ';
       safetyLevel = 'caution';
-      roadStatusEn = `Fog Advisory (Vis ${visibilityKm} km) · Maintain Safe Distance`;
-      roadStatusUr = `دھند الرٹ (حدِ نگاہ ${visibilityKm} کلومیٹر) · اگلی گاڑی سے فاصلہ رکھیں`;
+      roadStatusEn = `Fog Advisory (Vis ${visibilityKm} km) · Slow Down & Check NHMP 130`;
+      roadStatusUr = `دھند الرٹ (حدِ نگاہ ${visibilityKm} کلومیٹر) · رفتار کم رکھیں اور 130 چیک کریں`;
     }
   } else if (weatherCode >= 51 && weatherCode <= 67) {
     rainWarning = true;
@@ -398,6 +416,10 @@ export function decodeWeatherAndMotorway(input: {
     conditionUr = 'تیز بارش و طوفان';
     roadStatusEn = 'Storm & Waterlogging Risk · Reduce Motorway Speed';
     roadStatusUr = 'طوفانی بارش و پانی جمع ہونے کا خدشہ · رفتار کم رکھیں';
+  } else if (weatherCode === 2 || weatherCode === 3) {
+    conditionEn = 'Partly Cloudy';
+    conditionUr = 'جزوی طور پر ابر آلود';
+    iconType = 'cloud';
   }
 
   if (windSpeed > 40) {
@@ -516,7 +538,7 @@ export async function fetchLiveWeatherForPoint(
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const tid = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
       try {
-        const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi`;
+        const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi`;
         const resp = await fetch(directUrl, { signal: ctrl?.signal });
         if (resp.ok) json = await resp.json();
       } finally {
@@ -529,7 +551,26 @@ export async function fetchLiveWeatherForPoint(
 
   const current = json?.current;
   if (!current || typeof current.temperature_2m !== 'number') return null;
-  return decodeWeatherAndMotorway(current);
+
+  let groundVisibilityMeters: number | undefined;
+  let groundFogSeverity: 'none' | 'mist_caution' | 'dense_fog_alert' | undefined;
+  try {
+    const advisory = await fetchAutomatedMotorwayAdvisory(lat, lng);
+    if (advisory.metar?.visibilityMeters !== null && advisory.metar?.visibilityMeters !== undefined) {
+      groundVisibilityMeters = advisory.metar.visibilityMeters;
+    }
+    if (advisory.metar?.fogSeverity) {
+      groundFogSeverity = advisory.metar.fogSeverity;
+    }
+  } catch {
+    // non-fatal if METAR sensor feed is unreachable
+  }
+
+  return decodeWeatherAndMotorway({
+    ...current,
+    groundVisibilityMeters,
+    groundFogSeverity
+  });
 }
 
 /**
@@ -576,8 +617,8 @@ export function buildLocationWeatherAndMotorwaySummary(
 
   const nearestHazard = findNearestHazardForLocation(reports, location.lat, location.lng);
 
-  let roadSummaryUr = `${corridorUr} اور قریبی موٹرویز پر ٹریفک معمول کے مطابق`;
-  let roadSummaryEn = `${corridorEn} & nearby motorways clear`;
+  let roadSummaryUr = `${corridorUr}: موسم صاف · روانگی سے قبل 130 چیک کریں`;
+  let roadSummaryEn = `${corridorEn} weather clear · Check NHMP 130 before departure`;
 
   if (nearestHazard) {
     const meta = HAZARD_CATEGORIES[nearestHazard.report.category];

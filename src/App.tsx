@@ -1192,7 +1192,7 @@ export default function App() {
           try {
             const directController = new AbortController();
             const directTid = setTimeout(() => directController.abort(), 8000);
-            res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi`, { signal: directController.signal });
+            res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi`, { signal: directController.signal });
             clearTimeout(directTid);
           } catch {
             // direct fetch failed
