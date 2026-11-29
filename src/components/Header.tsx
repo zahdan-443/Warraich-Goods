@@ -460,7 +460,9 @@ export const Header: React.FC<HeaderProps> = ({
                                 <span>
                                   {canManageBranchStaff
                                     ? (lang === 'ur' ? 'برانچ ایڈمن' : 'Branch Admin')
-                                    : (lang === 'ur' ? 'مجاز صارف' : 'Authorized User')}
+                                    : activeBranch
+                                    ? (lang === 'ur' ? 'برانچ صارف' : 'Branch Staff')
+                                    : (lang === 'ur' ? 'ایپ صارف' : 'App User')}
                                 </span>
                               </span>
                             )}
@@ -534,7 +536,7 @@ export const Header: React.FC<HeaderProps> = ({
                           {lang === 'ur' ? 'اکاؤنٹ لاگ ان / سائن ان' : 'Account Sign In'}
                         </div>
                         <div className="text-[11px] text-slate-200 truncate">
-                          {lang === 'ur' ? 'کلاؤڈ بیک اپ و آنر رسائی' : 'Cloud sync & Owner access'}
+                          {lang === 'ur' ? 'کلاؤڈ بیک اپ اور ڈیوائس سنک' : 'Cloud backup & cross-device sync'}
                         </div>
                       </div>
                     </div>

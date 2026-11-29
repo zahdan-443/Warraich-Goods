@@ -513,14 +513,15 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(biltyViewSrc).toContain('assertBiltyEditAllowedForAdda');
   });
 
-  it('supports Mr/Ms/none salutations, renders signed-in no-access Copy Email card only for authenticated non-branch users, and shows Vault quota/Not-backed-up indicators', () => {
+  it('supports Mr/Ms/none salutations, hides yellow Branch Access card for Category 2 App Users while showing revoked status only to revoked branch staff', () => {
     expect(formatSalutationGreeting('en', 'Sara Khan', 'Ms')).toBe('Welcome Ms Sara Khan');
     expect(formatSalutationGreeting('en', 'Hamza Ali', 'none')).toBe('Welcome Hamza Ali');
     expect(formatSalutationGreeting('en', 'Hamza Ali', undefined)).toBe('Welcome Mr Hamza Ali');
     expect(formatSalutationGreeting('ur', 'سارہ خان', 'Ms')).toBe('خوش آمدید محترمہ سارہ خان');
     expect(formatSalutationGreeting('ur', 'حمزہ علی', 'none')).toBe('خوش آمدید حمزہ علی');
 
-    const noAccessHtml = renderToStaticMarkup(
+    // Category 2: Regular signed-in App User (never granted branch access) must NOT see any Branch/Owner/Bilty banner
+    const appUserHtml = renderToStaticMarkup(
       React.createElement(HomeView, {
         lang: 'en',
         trips: [],
@@ -536,13 +537,13 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
         activeBranch: null
       })
     );
-    expect(noAccessHtml).toContain('data-testid="home-no-access-card"');
-    expect(noAccessHtml).toContain('data-testid="copy-my-email-btn"');
-    expect(noAccessHtml).toContain('ali.k.dot@gmail.com');
-    expect(noAccessHtml).toContain('Copy my email');
-    expect(noAccessHtml.toLowerCase()).not.toContain('bilty');
+    expect(appUserHtml).not.toContain('data-testid="home-no-access-card"');
+    expect(appUserHtml).not.toContain('data-testid="home-owner-adda-panel"');
+    expect(appUserHtml).not.toContain('data-testid="copy-my-email-btn"');
+    expect(appUserHtml.toLowerCase()).not.toContain('bilty');
+    expect(appUserHtml.toLowerCase()).not.toContain('branch');
 
-    // Revoked user also sees revoked status + exact email copy button
+    // Revoked previously-assigned Category 3 branch staff still sees revoked notice + email copy button
     const revokedHtml = renderToStaticMarkup(
       React.createElement(HomeView, {
         lang: 'en',
@@ -570,7 +571,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(revokedHtml).toContain('Branch Access Revoked');
     expect(revokedHtml).toContain('data-testid="copy-my-email-btn"');
 
-    // Guest never sees the no-access card
+    // Category 1: Guest never sees the no-access card or owner panel
     const guestHtml = renderToStaticMarkup(
       React.createElement(HomeView, {
         lang: 'en',
@@ -587,6 +588,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
       })
     );
     expect(guestHtml).not.toContain('data-testid="home-no-access-card"');
+    expect(guestHtml).not.toContain('data-testid="home-owner-adda-panel"');
 
     // BiltyLegalVaultModal shows 70%+ quota meter and Not backed up badges on audio/local-only records
     const sampleAudio: BiltyAttachmentRecord = {

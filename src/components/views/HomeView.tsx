@@ -467,7 +467,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           );
         })()}
 
-        {/* Signed-In Without Branch Access Diagnostic Card (Copy Exact Gmail for Owner Assignment) */}
+        {/* Revoked / Paused Branch Staff Status Card ONLY (Hidden from Category 1 Guests & Category 2 App Users) */}
         {authInitialized &&
           Boolean(userEmail) &&
           !isOwnerEmail(userEmail) &&
@@ -476,6 +476,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             const signedInEmailStr = String(userEmail || '').trim();
             const isRevoked = userBranchAccess?.status === 'revoked';
             const isBranchPaused = Boolean(userBranchAccess?.status === 'active' && activeBranch?.active === false);
+            if (!isRevoked && !isBranchPaused) {
+              return null;
+            }
 
             const handleCopySignedInEmail = async () => {
               if (!signedInEmailStr) return;
@@ -517,15 +520,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <h2 className="text-xs sm:text-sm font-black text-[#2b2c20] dark:text-slate-100">
                         {isRevoked
                           ? (lang === 'ur' ? 'برانچ رسائی منسوخ ہے' : 'Branch Access Revoked')
-                          : isBranchPaused
-                          ? (lang === 'ur' ? 'برانچ عارضی طور پر غیر فعال ہے' : 'Branch Currently Paused')
-                          : (lang === 'ur' ? 'گوگل سائن ان مکمل — برانچ رسائی درکار ہے' : 'Signed In — Waiting for Branch Access')}
+                          : (lang === 'ur' ? 'برانچ عارضی طور پر غیر فعال ہے' : 'Branch Currently Paused')}
                       </h2>
                     </div>
                     <p className="text-[11px] sm:text-xs text-[#555644] dark:text-slate-300 leading-relaxed">
                       {lang === 'ur'
-                        ? 'رسائی حاصل کرنے کے لیے یہ ای میل اپنے برانچ مالک کو بھیجیں (ڈاٹ اور اسپیلنگ بالکل یہی ہونی چاہیے):'
-                        : 'Send this email to your branch owner to request access (dots and spelling must match exactly):'}
+                        ? 'رسائی بحال کروانے کے لیے یہ ای میل اپنے برانچ مالک کو بھیجیں (ڈاٹ اور اسپیلنگ بالکل یہی ہونی چاہیے):'
+                        : 'Send this email to your branch owner if access needs to be restored (dots and spelling must match exactly):'}
                     </p>
                   </div>
 
