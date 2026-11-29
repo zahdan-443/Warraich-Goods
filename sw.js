@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.2-mwyrcvc7';
+const CACHE_NAME = 'driver-dost-1.3.2-mx162hjy';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -51,31 +51,31 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AddaPanelView-D0rrK2WW.js',
-  './assets/BiltyView-D_WwRvj8.js',
-  './assets/DashcamView-wBWPUsh0.js',
-  './assets/DriversView-BxydMbhi.js',
-  './assets/FuelLogView-Cg4D483T.js',
-  './assets/LedgerView-DMeKvk-9.js',
+    './assets/AddaPanelView-DMy-EC1a.js',
+  './assets/BiltyView-BcLtQ9X8.js',
+  './assets/DashcamView-BNP9ITRW.js',
+  './assets/DriversView-ACReMZYq.js',
+  './assets/FuelLogView-qSkgRQt9.js',
+  './assets/LedgerView-Cm0eNbiX.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MapView-nWKIwHl0.js',
-  './assets/NavigationView-DFBxXnxM.js',
-  './assets/RoutesView-CDHTmoKN.js',
-  './assets/TollPlazaView-Di8nkznj.js',
-  './assets/TripCostView-DXshyNyK.js',
-  './assets/VehicleAccountView-D9urAstQ.js',
-  './assets/VehiclesView-BB6FId-W.js',
-  './assets/VerifyView-DqOQpsOi.js',
+  './assets/MapView-D-OypTgg.js',
+  './assets/NavigationView-D33Un-61.js',
+  './assets/RoutesView-B9W4krI3.js',
+  './assets/TollPlazaView-0Si36eoB.js',
+  './assets/TripCostView-DIJgal4U.js',
+  './assets/VehicleAccountView-D58NPC22.js',
+  './assets/VehiclesView-76u0Girz.js',
+  './assets/VerifyView-BpCs8CoI.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
+  './assets/index-BpBo6UM6.js',
   './assets/index-BslQXJS3.css',
-  './assets/index-CK7f9U8E.js',
-  './assets/pdfHelper-CZr6L4rb.js',
+  './assets/pdfHelper-DdNuWym5.js',
   './assets/vendor-firebase-BqtaKuRp.js',
   './assets/vendor-pdf-BdMnn2oZ.js',
   './assets/vendor-react-DCS5R27O.js',
+  './assets/web-BH8Le-5o.js',
   './assets/web-CCwXpY4x.js',
   './assets/web-CQbvCdY3.js',
-  './assets/web-Cfzcog_t.js',
   './assets/web-CgmvjRPY.js'
 ];
 
