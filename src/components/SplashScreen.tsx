@@ -154,7 +154,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss, lang }) =
               {loadingLabel}
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 font-medium tracking-wide">
+          <span className="text-[11px] text-white/95 bg-[#0b1b36]/75 px-3 py-0.5 rounded-full backdrop-blur-sm font-medium tracking-wide shadow-sm">
             {tapLabel}
           </span>
         </div>

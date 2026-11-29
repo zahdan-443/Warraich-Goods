@@ -24,11 +24,11 @@ export interface FuelPricesData {
 
 export const CURRENT_OFFICIAL_BENCHMARK: FuelPricesData = {
   diesel: '346.00',
-  petrol: '313.00',
+  petrol: '312.00',
   hiOctane: '375.00',
-  ldo: '220.28',
-  kerosene: '273.22',
-  effectiveDate: '27-November-2026',
+  ldo: '207.27',
+  kerosene: '257.67',
+  effectiveDate: '28-November-2026',
   lastUpdated: 'Official PSO / OGRA Notification',
   source: 'OGRA / PSO'
 };
@@ -37,8 +37,8 @@ export const FUEL_CACHE_KEY = 'ah_fuel_prices_cache';
 export const MANUAL_FUEL_OVERRIDE_KEY = 'ah_fuel_prices_manual_override';
 export const STALE_FUEL_THRESHOLD_DAYS = 7;
 
-const FUEL_CACHE_VERSION = 3;
-const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours
+const FUEL_CACHE_VERSION = 4;
+const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours (also invalidated on 12:00 AM PKT rollover)
 
 export function resolveCustomFuelApiUrl(rawUrl?: unknown): string {
   if (typeof rawUrl !== 'string') return '';
@@ -155,6 +155,17 @@ export function computeFuelStaleness(
   return { stalenessDays: 0, isStale: false };
 }
 
+function parseProviderTimestampMs(raw: unknown): number {
+  if (typeof raw !== 'string' || !raw.trim()) return 0;
+  const trimmed = raw.trim();
+  // Naive SQL timestamp like "2026-11-27 06:00:07" -> parse cleanly with explicit +05:00 PKT if no timezone marker exists
+  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$/.test(trimmed)
+    ? `${trimmed.replace(/\s+/, 'T')}+05:00`
+    : trimmed;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 interface ParsedProviderResult {
   diesel?: string;
   petrol?: string;
@@ -164,6 +175,9 @@ interface ParsedProviderResult {
   effectiveDateRaw?: string;
   effectiveDateFormatted?: string;
   effectiveTimeMs: number;
+  updatedAtMs?: number;
+  priorityRank: number;
+  hasStalePriceRevision?: boolean;
   source: string;
 }
 
@@ -174,6 +188,8 @@ interface EklitreProductEntry {
 interface EklitrePayload {
   day?: {
     effective_date?: unknown;
+    status?: unknown;
+    downloaded_utc?: unknown;
     products?: {
       diesel?: EklitreProductEntry;
       petrol?: EklitreProductEntry;
@@ -190,6 +206,8 @@ interface AutoonesPriceItem {
   product?: unknown;
   price_pkr?: unknown;
   effective_date?: unknown;
+  price_updated_at?: unknown;
+  updated_at?: unknown;
 }
 
 interface AutoonesPayload {
@@ -199,6 +217,7 @@ interface AutoonesPayload {
 interface CachedFuelRecord extends FuelPricesData {
   cacheVersion?: number;
   timestamp?: number;
+  cachedPktDate?: string;
 }
 
 async function fetchJsonWithTimeout(url: string, timeoutMs = 8000): Promise<unknown> {
@@ -237,6 +256,7 @@ export function parseEklitrePayload(data: unknown): ParsedProviderResult | null 
   if (!diesel && !petrol) return null;
 
   const rawDate = String(day?.effective_date || '');
+  const updatedAtMs = parseProviderTimestampMs(day?.downloaded_utc);
   return {
     diesel: diesel || undefined,
     petrol: petrol || undefined,
@@ -246,6 +266,9 @@ export function parseEklitrePayload(data: unknown): ParsedProviderResult | null 
     effectiveDateRaw: rawDate,
     effectiveDateFormatted: formatEffectiveDate(rawDate),
     effectiveTimeMs: parseSortableDate(rawDate),
+    updatedAtMs: updatedAtMs || undefined,
+    priorityRank: 2,
+    hasStalePriceRevision: false,
     source: 'OGRA / PSO (eklitre.pk)'
   };
 }
@@ -273,6 +296,21 @@ export function parseAutoonesPayload(data: unknown): ParsedProviderResult | null
   if (!diesel && !petrol) return null;
 
   const rawDate = String(dieselObj?.effective_date || petrolObj?.effective_date || '');
+  const effectiveTimeMs = parseSortableDate(rawDate);
+  const updatedAtMs = Math.max(
+    parseProviderTimestampMs(dieselObj?.price_updated_at || dieselObj?.updated_at),
+    parseProviderTimestampMs(petrolObj?.price_updated_at || petrolObj?.updated_at)
+  );
+
+  // Detect synthetic effective_date stamps where price_updated_at lags > 36h behind stamped effective_date
+  let hasStalePriceRevision = false;
+  if (updatedAtMs > 0 && effectiveTimeMs > 0) {
+    const updatedDayMs = parseSortableDate(getPakistanDateKey(updatedAtMs));
+    if (updatedDayMs > 0 && effectiveTimeMs - updatedDayMs > 36 * 60 * 60 * 1000) {
+      hasStalePriceRevision = true;
+    }
+  }
+
   return {
     diesel: diesel || undefined,
     petrol: petrol || undefined,
@@ -281,12 +319,15 @@ export function parseAutoonesPayload(data: unknown): ParsedProviderResult | null
     kerosene: kerosene || undefined,
     effectiveDateRaw: rawDate,
     effectiveDateFormatted: formatEffectiveDate(rawDate),
-    effectiveTimeMs: parseSortableDate(rawDate),
+    effectiveTimeMs,
+    updatedAtMs: updatedAtMs || undefined,
+    priorityRank: 1,
+    hasStalePriceRevision,
     source: 'OGRA (api2.autoones.com)'
   };
 }
 
-function parseGenericOrCustomPayload(data: unknown, customUrl: string): ParsedProviderResult | null {
+function parseGenericOrCustomPayload(data: unknown, customUrl: string, priorityRank = 2): ParsedProviderResult | null {
   if (!data || typeof data !== 'object') return null;
   const record = data as Record<string, unknown>;
   if (record.day && typeof record.day === 'object' && (record.day as Record<string, unknown>).products) {
@@ -313,6 +354,8 @@ function parseGenericOrCustomPayload(data: unknown, customUrl: string): ParsedPr
     effectiveDateRaw: rawDate,
     effectiveDateFormatted: formatEffectiveDate(rawDate),
     effectiveTimeMs: parseSortableDate(rawDate),
+    priorityRank,
+    hasStalePriceRevision: false,
     source: typeof record.source === 'string' && record.source.trim() ? record.source : customUrl
   };
 }
@@ -487,6 +530,8 @@ export async function fetchLiveFuelPrices(
 
   const effectiveCustomUrl = (customApiUrl || DEFAULT_CUSTOM_FUEL_API_URL || '').trim();
 
+  const currentPktDate = getPakistanDateKey();
+
   if (!force && !effectiveCustomUrl && typeof localStorage !== 'undefined') {
     try {
       const cachedStr = localStorage.getItem(FUEL_CACHE_KEY);
@@ -495,9 +540,14 @@ export async function fetchLiveFuelPrices(
         const dNum = parseFloat(cached.diesel);
         const benchmarkTimeMs = parseSortableDate(CURRENT_OFFICIAL_BENCHMARK.effectiveDate);
         const cachedEffectiveTimeMs = parseSortableDate(cached.effectiveDate);
+        const cachedPktDate =
+          cached.cachedPktDate ||
+          (typeof cached.timestamp === 'number' && cached.timestamp > 0 ? getPakistanDateKey(cached.timestamp) : '');
+        const isNewPktDay = Boolean(currentPktDate && cachedPktDate !== currentPktDate);
         const isLegacyCache =
           !cached.cacheVersion ||
           cached.cacheVersion < FUEL_CACHE_VERSION ||
+          isNewPktDay ||
           (benchmarkTimeMs > 0 && cachedEffectiveTimeMs > 0 && cachedEffectiveTimeMs < benchmarkTimeMs) ||
           String(cached.source || '').toLowerCase().includes('trackmate');
 
@@ -522,7 +572,7 @@ export async function fetchLiveFuelPrices(
     if (effectiveCustomUrl.startsWith('https://')) {
       try {
         const customData = await fetchJsonWithTimeout(effectiveCustomUrl, 8000);
-        const parsedCustom = parseGenericOrCustomPayload(customData, effectiveCustomUrl);
+        const parsedCustom = parseGenericOrCustomPayload(customData, effectiveCustomUrl, 3);
         if (parsedCustom) candidates.push(parsedCustom);
       } catch (err) {
         console.warn('Custom fuel API fetch error:', err);
@@ -561,7 +611,7 @@ export async function fetchLiveFuelPrices(
       ) {
         requests.push(
           fetchJsonWithTimeout(`${window.location.origin}/api/fuel-prices`, 6000)
-            .then((d) => parseGenericOrCustomPayload(d, 'PSO POL Archives'))
+            .then((d) => parseGenericOrCustomPayload(d, 'PSO POL Archives', 2))
             .catch(() => null)
         );
       }
@@ -576,10 +626,30 @@ export async function fetchLiveFuelPrices(
       throw new Error('All live fuel price providers unavailable');
     }
 
-    // Sort candidates so the newest effective date comes first, preferring richer 4-product sources on ties
+    // Rank non-stale OGRA-verified primary sources (eklitre.pk / PSO) first;
+    // secondary mirror (autoones) can outrank primary ONLY with both newer effectiveDate AND newer price_updated_at.
     candidates.sort((a, b) => {
+      const staleDiff = Number(Boolean(a.hasStalePriceRevision)) - Number(Boolean(b.hasStalePriceRevision));
+      if (staleDiff !== 0) return staleDiff;
+
+      if (a.priorityRank !== b.priorityRank) {
+        const higher = a.priorityRank > b.priorityRank ? a : b;
+        const lower = a.priorityRank > b.priorityRank ? b : a;
+        const lowerVerifiedNewer =
+          !lower.hasStalePriceRevision &&
+          lower.effectiveTimeMs > higher.effectiveTimeMs &&
+          (lower.updatedAtMs || 0) > (higher.updatedAtMs || 0);
+        if (lowerVerifiedNewer) {
+          return lower === a ? -1 : 1;
+        }
+        return b.priorityRank - a.priorityRank;
+      }
+
       if (b.effectiveTimeMs !== a.effectiveTimeMs) {
         return b.effectiveTimeMs - a.effectiveTimeMs;
+      }
+      if ((b.updatedAtMs || 0) !== (a.updatedAtMs || 0)) {
+        return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
       }
       const score = (x: ParsedProviderResult) =>
         [x.diesel, x.petrol, x.ldo, x.kerosene, x.hiOctane].filter(Boolean).length;
@@ -617,6 +687,7 @@ export async function fetchLiveFuelPrices(
           JSON.stringify({
             ...result,
             cacheVersion: FUEL_CACHE_VERSION,
+            cachedPktDate: currentPktDate || getPakistanDateKey(),
             timestamp: Date.now()
           })
         );

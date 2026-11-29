@@ -16,6 +16,7 @@ import {
   DEFAULT_CUSTOM_FUEL_API_URL
 } from '../utils/fuelPrice';
 import { appCheck, resolveOptionalAppCheckSiteKey } from '../utils/firebase';
+import { getPakistanDateKey, msUntilNextPakistanMidnight } from '../utils/dateUtils';
 
 describe('Live Pakistan Fuel Prices Multi-Provider Sync', () => {
   const store: Record<string, string> = {};
@@ -331,5 +332,126 @@ describe('Live Pakistan Fuel Prices Multi-Provider Sync', () => {
     expect(live.diesel).toBe('346.00');
     expect(live.petrol).toBe('313.00');
     expect(live.effectiveDate).toBe('27-November-2026');
+  });
+
+  it('prefers OGRA-verified eklitre.pk over autoones when autoones stamps today effective_date on an older price_updated_at', async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('eklitre.pk/v2/latest')) {
+        return new Response(
+          JSON.stringify({
+            day: {
+              effective_date: '2026-11-28',
+              status: 'verified',
+              downloaded_utc: '2026-11-27T17:14:16Z',
+              products: {
+                petrol: { pump_price: 312.0 },
+                diesel: { pump_price: 346.0 },
+                kerosene: { pump_price: 257.67 },
+                light_diesel: { pump_price: 207.27 }
+              }
+            }
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (url.includes('autoones.com')) {
+        return new Response(
+          JSON.stringify({
+            prices: [
+              {
+                slug: 'petrol',
+                price_pkr: 313,
+                effective_date: '2026-11-29',
+                price_updated_at: '2026-11-27 06:00:07'
+              },
+              {
+                slug: 'diesel',
+                price_pkr: 346,
+                effective_date: '2026-11-29',
+                price_updated_at: '2026-11-27 06:00:07'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const live = await fetchLiveFuelPrices(true);
+    expect(live.isFallback).toBe(false);
+    expect(live.source).toContain('eklitre.pk');
+    expect(live.petrol).toBe('312.00');
+    expect(live.diesel).toBe('346.00');
+    expect(live.ldo).toBe('207.27');
+    expect(live.kerosene).toBe('257.67');
+    expect(live.effectiveDate).toBe('28-November-2026');
+  });
+
+  it('invalidates pre-midnight fuel cache immediately after 12:00 AM PKT rollover even within 3h TTL', async () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-11-28 23:55:00 PKT = 2026-11-28T18:55:00Z
+      const beforeMidnightUtc = new Date('2026-11-28T18:55:00Z');
+      vi.setSystemTime(beforeMidnightUtc);
+      const preMidnightKey = getPakistanDateKey(beforeMidnightUtc);
+      expect(preMidnightKey).toBe('2026-11-28');
+
+      localStorage.setItem(
+        FUEL_CACHE_KEY,
+        JSON.stringify({
+          diesel: '346.00',
+          petrol: '312.00',
+          effectiveDate: '28-November-2026',
+          source: 'OGRA / PSO (eklitre.pk)',
+          cacheVersion: 4,
+          cachedPktDate: preMidnightKey,
+          timestamp: beforeMidnightUtc.getTime()
+        })
+      );
+
+      // Advance 10 minutes -> 2026-11-29 00:05:00 PKT (only 10m elapsed, well below 3h TTL)
+      const afterMidnightUtc = new Date('2026-11-28T19:05:00Z');
+      vi.setSystemTime(afterMidnightUtc);
+      expect(getPakistanDateKey(afterMidnightUtc)).toBe('2026-11-29');
+
+      // Check msUntilNextPakistanMidnight calculates exact milliseconds to next 00:00:05 PKT
+      // From 23:55:00 PKT -> 5m 05s = 305000ms
+      expect(msUntilNextPakistanMidnight(beforeMidnightUtc, 5000)).toBe(305000);
+
+      let fetchCount = 0;
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('eklitre.pk/v2/latest')) {
+          fetchCount++;
+          return new Response(
+            JSON.stringify({
+              day: {
+                effective_date: '2026-11-29',
+                status: 'verified',
+                downloaded_utc: '2026-11-28T19:01:00Z',
+                products: {
+                  petrol: { pump_price: 315.0 },
+                  diesel: { pump_price: 350.0 },
+                  kerosene: { pump_price: 260.0 },
+                  light_diesel: { pump_price: 210.0 }
+                }
+              }
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        return new Response('Not found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const rolledOver = await fetchLiveFuelPrices(false);
+      expect(fetchCount).toBe(1);
+      expect(rolledOver.petrol).toBe('315.00');
+      expect(rolledOver.diesel).toBe('350.00');
+      expect(rolledOver.effectiveDate).toBe('29-November-2026');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -89,3 +89,23 @@ export function daysSinceDateKey(dateStr?: string | null, referenceDate?: Date):
   const todayUtc = Date.UTC(ty, tm - 1, td);
   return Math.max(0, Math.floor((todayUtc - startUtc) / (24 * 60 * 60 * 1000)));
 }
+
+/**
+ * Returns milliseconds remaining until the next 00:00:05 in Pakistan Standard Time (Asia/Karachi, UTC+05:00).
+ * PKT does not observe daylight saving time, so this calculation is exact across all host timezones.
+ */
+export function msUntilNextPakistanMidnight(referenceDate?: Date | number, bufferMs = 5000): number {
+  const nowMs =
+    typeof referenceDate === 'number'
+      ? referenceDate
+      : referenceDate instanceof Date
+        ? referenceDate.getTime()
+        : Date.now();
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
+  const pktMs = safeNowMs + PKT_OFFSET_MS;
+  const msIntoDay = ((pktMs % DAY_MS) + DAY_MS) % DAY_MS;
+  return DAY_MS - msIntoDay + Math.max(0, bufferMs);
+}
+

@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.2-r1';
+const CACHE_NAME = 'driver-dost-1.3.2-r2';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -23,6 +23,8 @@ const CORE_STATIC_ASSETS = [
   'app-icon.png',
   'icon-192.png',
   'icon-512.png',
+  'icon-192-maskable.png',
+  'icon-512-maskable.png',
   'screenshot-mobile.png',
   'screenshot-desktop.png',
   'trip-icon.png',

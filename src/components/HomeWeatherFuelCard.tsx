@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Fuel, 
   Calendar as CalendarIcon, 
@@ -45,6 +45,7 @@ import {
   getCachedGpsLocation,
   saveLastGpsLocation
 } from '../utils/dailyDigestNotification';
+import { getPakistanDateKey, msUntilNextPakistanMidnight } from '../utils/dateUtils';
 
 interface OperationalSummaryItem {
   id: string;
@@ -415,7 +416,9 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
     }
   }, [isUrdu, onApplyRates]);
 
-  // Initial load & live fuel update subscription
+  const lastSyncedPktDateRef = useRef<string>(getPakistanDateKey());
+
+  // Initial load, live fuel update subscription & 12:00 AM PKT midnight rollover auto-refresh
   useEffect(() => {
     fetchFuel(false);
     const cachedGps = isCurrentGpsActive ? getCachedGpsLocation(24 * 60 * 60 * 1000) : null;
@@ -448,8 +451,43 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         setEffectiveDate(d.effectiveDate);
       }
     };
+
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextPktMidnightRefresh = () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      const delayMs = msUntilNextPakistanMidnight(Date.now(), 5000);
+      midnightTimer = setTimeout(() => {
+        lastSyncedPktDateRef.current = getPakistanDateKey();
+        fetchFuel(true);
+        scheduleNextPktMidnightRefresh();
+      }, delayMs);
+    };
+
+    const handlePktDayResumeCheck = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const nowPktDate = getPakistanDateKey();
+      if (nowPktDate && nowPktDate !== lastSyncedPktDateRef.current) {
+        lastSyncedPktDateRef.current = nowPktDate;
+        fetchFuel(true);
+        scheduleNextPktMidnightRefresh();
+      }
+    };
+
+    scheduleNextPktMidnightRefresh();
     window.addEventListener('fuelPricesUpdated', handleGlobalFuelUpdate);
-    return () => window.removeEventListener('fuelPricesUpdated', handleGlobalFuelUpdate);
+    window.addEventListener('focus', handlePktDayResumeCheck);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handlePktDayResumeCheck);
+    }
+
+    return () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      window.removeEventListener('fuelPricesUpdated', handleGlobalFuelUpdate);
+      window.removeEventListener('focus', handlePktDayResumeCheck);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handlePktDayResumeCheck);
+      }
+    };
   }, []);
 
   const handleCityChange = (cityId: string) => {
