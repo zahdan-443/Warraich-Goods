@@ -267,16 +267,23 @@ export async function publishExistingBiltiesToPublicVerifications(): Promise<{
 // Role & Notification Preferences
 // ---------------------------------------------------------------------------
 
-const INITIAL_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 1,
-    title: '🚛 Driver Dost System Ready',
-    message: 'Offline-first cloud database and fleet management initialized.',
-    time: 'Just now',
-    unread: true,
-    type: 'system'
-  }
-];
+const INITIAL_NOTIFICATIONS: AppNotification[] = [];
+
+export function sanitizeStoredNotifications(notifs: AppNotification[]): AppNotification[] {
+  if (!Array.isArray(notifs)) return [];
+  return notifs.filter((n) => {
+    if (!n || typeof n !== 'object') return false;
+    if (n.id === 9999) return false;
+    if (
+      n.id === 1 &&
+      typeof n.title === 'string' &&
+      n.title.includes('Driver Dost System Ready')
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
 
 export function getStoredRole(): UserRole {
   return (getScopedItem('user-role') as UserRole) || 'driver';
@@ -289,14 +296,16 @@ export function saveStoredRole(role: UserRole): void {
 export function getStoredNotifications(): AppNotification[] {
   try {
     const data = getScopedItem('notifs');
-    return data ? JSON.parse(data) : INITIAL_NOTIFICATIONS;
+    if (!data) return INITIAL_NOTIFICATIONS;
+    const parsed = JSON.parse(data);
+    return sanitizeStoredNotifications(parsed);
   } catch {
     return INITIAL_NOTIFICATIONS;
   }
 }
 
 export function saveStoredNotifications(notifs: AppNotification[]): void {
-  setScopedItem('notifs', JSON.stringify(notifs));
+  setScopedItem('notifs', JSON.stringify(sanitizeStoredNotifications(notifs)));
 }
 
 // ---------------------------------------------------------------------------

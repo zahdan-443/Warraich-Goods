@@ -17,6 +17,7 @@ import {
 import { PAKISTAN_CITIES_MASTER, MasterCity } from './pakistanCitiesData';
 import { getStoredNotifications, saveStoredNotifications, safeStorage } from './storage';
 import { fetchAutomatedMotorwayAdvisory } from './motorwayAdvisory';
+import { getPakistanDateKey } from './dateUtils';
 
 export interface DailyDigestSettings {
   enabled: boolean;
@@ -778,7 +779,7 @@ export async function checkAndDispatchLocationAdvisory(
     return { dispatched: false, reason: 'conditions_normal', location: resolvedLoc };
   }
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getPakistanDateKey();
   const conditionKey = hasNearbyHazard
     ? `hazard-${nearestHazard!.report.category}`
     : weather?.fogWarning
@@ -875,7 +876,13 @@ export async function checkAndDispatchLocationAdvisory(
  * - When force=false: only delivers once per calendar day.
  * - When force=true: triggers an immediate notification for user testing/refresh.
  */
-export async function dispatchDailyDigestNotification(
+let activeAutoDigestPromise: Promise<{
+  success: boolean;
+  reason?: string;
+  location?: ResolvedNotificationLocation;
+}> | null = null;
+
+async function executeDailyDigestNotification(
   lang: Language = 'ur',
   force: boolean = false,
   cityContext?: { ur: string; en: string },
@@ -888,10 +895,10 @@ export async function dispatchDailyDigestNotification(
     return { success: false, reason: 'disabled_by_user' };
   }
 
-  // Get today's local date string (YYYY-MM-DD)
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Get today's Pakistan Standard Time (PKT) calendar date string (YYYY-MM-DD)
+  const todayStr = getPakistanDateKey();
 
-  // Anti-Spam protection: Check if already sent today
+  // Anti-Spam protection: Strictly at most 1 daily fuel & weather digest per PKT day
   if (!force && settings.lastDigestDate === todayStr) {
     return { success: false, reason: 'already_sent_today' };
   }
@@ -943,17 +950,22 @@ export async function dispatchDailyDigestNotification(
     { location: resolvedLocation }
   );
 
-  // Update last sent date immediately to prevent race conditions on app mount
+  // Re-check right before dispatch to guarantee no concurrent trigger slipped through
+  if (!force && getDailyDigestSettings().lastDigestDate === todayStr) {
+    return { success: false, reason: 'already_sent_today' };
+  }
+
+  // Commit today's PKT date before dispatching so duplicate auto-fires on the same day cannot occur
   if (!force) {
     saveDailyDigestSettings({ lastDigestDate: todayStr });
   }
 
-  // Send native system notification
+  // Send native system notification (bypass 500ms toast throttle because 1x/PKT-day lock guards spam)
   const sent = await sendSystemNotification(title, body, {
     tag: 'driver-dost-daily-digest',
     silent: false,
     renotify: force,
-    bypassThrottle: force,
+    bypassThrottle: true,
     vibrate: [150, 100, 150]
   });
 
@@ -976,7 +988,7 @@ export async function dispatchDailyDigestNotification(
     // local storage error ignored
   }
 
-  // Also check severe weather / nearby motorway hazards if conditions warrant (non-forced to avoid double test toast)
+  // Also check severe weather / nearby motorway hazards if conditions warrant (independent per hazard condition)
   if (!force && weather) {
     await checkAndDispatchLocationAdvisory(lang, resolvedLocation, weather, undefined, { force: false }).catch(() => {});
   }
@@ -984,4 +996,26 @@ export async function dispatchDailyDigestNotification(
   saveDailyDigestSettings({ lastDigestDate: todayStr });
 
   return { success: sent, reason: sent ? 'delivered' : 'delivery_failed', location: resolvedLocation };
+}
+
+export async function dispatchDailyDigestNotification(
+  lang: Language = 'ur',
+  force: boolean = false,
+  cityContext?: { ur: string; en: string },
+  currentTemp?: string | number
+): Promise<{ success: boolean; reason?: string; location?: ResolvedNotificationLocation }> {
+  if (!force) {
+    if (activeAutoDigestPromise) {
+      return activeAutoDigestPromise;
+    }
+    const promise = executeDailyDigestNotification(lang, false, cityContext, currentTemp).finally(() => {
+      if (activeAutoDigestPromise === promise) {
+        activeAutoDigestPromise = null;
+      }
+    });
+    activeAutoDigestPromise = promise;
+    return promise;
+  }
+
+  return executeDailyDigestNotification(lang, true, cityContext, currentTemp);
 }

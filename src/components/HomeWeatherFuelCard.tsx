@@ -94,6 +94,10 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
   const [ldoPrice, setLdoPrice] = useState(initialFuel.ldo);
   const [skoPrice, setSkoPrice] = useState(initialFuel.kerosene);
   const [effectiveDate, setEffectiveDate] = useState(initialFuel.effectiveDate);
+  const [fuelLastUpdated, setFuelLastUpdated] = useState(initialFuel.lastUpdated);
+  const [fuelCheckedToday, setFuelCheckedToday] = useState<boolean>(
+    Boolean(initialFuel.lastCheckedPktDate && initialFuel.lastCheckedPktDate === getPakistanDateKey())
+  );
   const [fuelLoading, setFuelLoading] = useState(false);
   const [fuelStatusMsg, setFuelStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -466,14 +470,19 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
       setLdoPrice(data.ldo);
       setSkoPrice(data.kerosene);
       setEffectiveDate(data.effectiveDate);
+      setFuelLastUpdated(data.lastUpdated);
+      const checkedToday = Boolean(data.lastCheckedPktDate && data.lastCheckedPktDate === getPakistanDateKey());
+      setFuelCheckedToday(checkedToday);
       if (force) {
         setFuelStatusMsg({
-          type: data.isFallback || data.isStale ? 'error' : 'success',
+          type: data.isFallback ? 'error' : 'success',
           text: data.isManualOverride
             ? (isUrdu ? `پمپ کا دستی ریٹ فعال ہے (${data.effectiveDate})` : `Manual pump override active (${data.effectiveDate})`)
             : data.isFallback
             ? (isUrdu ? `لائیو فیڈ دستیاب نہیں — آخری محفوظ / سرکاری ریٹ فعال ہے (${data.effectiveDate})` : `Live feed offline — cached / official rates active (${data.effectiveDate})`)
-            : (isUrdu ? `سرکاری ریٹس کامیابی سے ہم آہنگ ہو گئے (${data.effectiveDate})` : `Official rates synced (${data.effectiveDate})`)
+            : (isUrdu
+                ? `لائیو چیک مکمل (${data.lastUpdated}) — تازہ ترین سرکاری نوٹیفکیشن ${data.effectiveDate} فعال ہے`
+                : `Live check complete (${data.lastUpdated}) — Latest OGRA/PSO notification (${data.effectiveDate}) active`)
         });
       }
     } catch {
@@ -518,6 +527,8 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         setLdoPrice(d.ldo);
         setSkoPrice(d.kerosene);
         setEffectiveDate(d.effectiveDate);
+        setFuelLastUpdated(d.lastUpdated);
+        setFuelCheckedToday(Boolean(d.lastCheckedPktDate && d.lastCheckedPktDate === getPakistanDateKey()));
       }
     };
 
@@ -882,10 +893,17 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
               {isUrdu ? 'پاکستان پول ریٹ مانیٹر' : 'Pakistan POL Rates'}
             </h3>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-[#8e8e75] dark:text-slate-400">
-              {isUrdu ? 'مؤثر از:' : 'Effective:'} <b className="text-slate-700 dark:text-slate-200">{effectiveDate}</b>
-            </span>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <div className="text-right">
+              <span className="text-[10px] font-mono text-[#8e8e75] dark:text-slate-400 block">
+                {isUrdu ? 'مؤثر از:' : 'Effective:'} <b className="text-slate-700 dark:text-slate-200">{effectiveDate}</b>
+              </span>
+              {fuelCheckedToday && fuelLastUpdated && (
+                <span className="text-[9.5px] font-mono text-emerald-700 dark:text-emerald-400 block">
+                  {isUrdu ? `آج چیک: ${fuelLastUpdated}` : `Checked today: ${fuelLastUpdated}`}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => fetchFuel(true)}

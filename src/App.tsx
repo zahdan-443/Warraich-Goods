@@ -731,35 +731,20 @@ export default function App() {
   };
 
   useEffect(() => {
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
     document.body.classList.toggle('urdu', lang === 'ur');
-    // Ensure document is always freely scrollable
-    document.body.style.overflow = '';
-    document.documentElement.style.overflow = '';
   }, [lang]);
 
-  // Update notification warning for Guest Mode (Local Storage only) vs Signed In (Cloud Sync)
+  // Keep notification list synced with active user storage scope without injecting redundant guest notices
   useEffect(() => {
-    const baseNotifs = getStoredNotifications();
-    if (!userEmail) {
-      const guestNotif: AppNotification = {
-        id: 9999,
-        title: lang === 'ur' ? 'معلوماتی نوٹس: لوکل میموری فعال ہے' : 'Info Notice: Local Storage Mode Active',
-        message: lang === 'ur'
-          ? 'آپ کا تمام ریکارڈ (سفر اخراجات، گاڑیوں کے لاگز اور کاروباری دستاویزات) اس ڈیوائس پر محفوظ ہے۔ آن لائن کلاؤڈ بیک اپ کے لیے کسی بھی وقت سائن ان کر سکتے ہیں۔'
-          : 'All trip calculations, vehicle logs and transport documents are safely stored on this device. Sign in anytime for cloud backup.',
-        time: lang === 'ur' ? 'ابھی' : 'Just now',
-        unread: true,
-        type: 'system'
-      };
-      const filtered = baseNotifs.filter(n => n.id !== 9999);
-      setNotifications([guestNotif, ...filtered]);
-    } else {
-      const filtered = baseNotifs.filter(n => n.id !== 9999);
-      setNotifications(filtered);
-    }
-  }, [userEmail, lang]);
+    setNotifications(getStoredNotifications());
+  }, [userEmail]);
 
   const handleRoleChange = (newRole: UserRole) => {
     setRole(newRole);

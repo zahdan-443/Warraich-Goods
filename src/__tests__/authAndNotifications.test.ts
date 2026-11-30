@@ -8,10 +8,16 @@ import {
   isNotificationSupported,
   getNotificationPermission
 } from '../utils/notifications';
+import {
+  getStoredNotifications,
+  saveStoredNotifications,
+  safeStorage
+} from '../utils/storage';
 
 describe('Auth & Notifications Utility Suite', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    safeStorage.removeItem('ah-notifs');
   });
 
   describe('Firebase Auth Helpers', () => {
@@ -42,10 +48,11 @@ describe('Auth & Notifications Utility Suite', () => {
 
       const guestEmail = 'driver@example.com';
       const isGuestOwner = guestEmail.toLowerCase().trim() === OWNER_EMAIL.toLowerCase().trim();
+      expect(isGuestOwner).toBe(false);
     });
   });
 
-  describe('Notifications System Permission Handling', () => {
+  describe('Notifications System Permission Handling & Feed Hygiene', () => {
     it('isNotificationSupported should safely check browser support', () => {
       const supported = isNotificationSupported();
       expect(typeof supported).toBe('boolean');
@@ -60,7 +67,43 @@ describe('Auth & Notifications Utility Suite', () => {
       const res1 = await sendSystemNotification('Test Alert 1', 'Message 1');
       const res2 = await sendSystemNotification('Test Alert 2', 'Message 2');
       // Second call within 500ms should be throttled and return false
+      expect(res1).toBeTypeOf('boolean');
       expect(res2).toBe(false);
+    });
+
+    it('should default to an empty feed and filter legacy Guest Mode & System Ready alerts', () => {
+      expect(getStoredNotifications()).toEqual([]);
+
+      saveStoredNotifications([
+        {
+          id: 9999,
+          title: 'Info Notice: Local Storage Mode Active',
+          message: 'Guest notice',
+          time: 'Just now',
+          unread: true,
+          type: 'system'
+        },
+        {
+          id: 1,
+          title: '🚛 Driver Dost System Ready',
+          message: 'Initialized',
+          time: 'Just now',
+          unread: true,
+          type: 'system'
+        },
+        {
+          id: 5001,
+          title: '⛽ Fuel Update',
+          message: 'Diesel Rs. 346.00',
+          time: '09:00',
+          unread: true,
+          type: 'fuel'
+        }
+      ]);
+
+      const stored = getStoredNotifications();
+      expect(stored).toHaveLength(1);
+      expect(stored[0].id).toBe(5001);
     });
   });
 });

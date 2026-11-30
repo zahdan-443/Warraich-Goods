@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Briefcase, Menu, Palette, Sun, Moon, Monitor, Share2, Phone, MapPin, Mail, Info, Building2, ChevronLeft, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users } from 'lucide-react';
+import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Briefcase, Menu, Palette, Sun, Moon, Monitor, Share2, Phone, MapPin, Mail, Info, Building2, ChevronLeft, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
 import { DICTIONARY, Language, AppNotification, UserRole, BranchConfig } from '../types';
 import { CompanyLogo } from './CompanyLogo';
 import { logoIconData } from '../assets/dashboardIcons';
@@ -86,11 +86,21 @@ export const Header: React.FC<HeaderProps> = ({
   const t = DICTIONARY[lang];
   const [logoErr, setLogoErr] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [showNotifSettingsModal, setShowNotifSettingsModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showExportPrivacyModal, setShowExportPrivacyModal] = useState(false);
   const [showPrivacyPolicyModal, setShowPrivacyPolicyModal] = useState(false);
   const [showAccountDeletionModal, setShowAccountDeletionModal] = useState(false);
   const [internalShowTopMenu, setInternalShowTopMenu] = useState(false);
+  const isMenuOpen = showTopMenuExternal !== undefined ? showTopMenuExternal : internalShowTopMenu;
+  const handleOpenMenu = () => {
+    if (onOpenTopMenu) onOpenTopMenu();
+    else setInternalShowTopMenu(true);
+  };
+  const handleCloseMenu = () => {
+    if (onCloseTopMenu) onCloseTopMenu();
+    else setInternalShowTopMenu(false);
+  };
   const [themePref, setThemePref] = useState<'system' | 'light' | 'dark'>(() => {
     try {
       return (localStorage.getItem('wg_theme_pref') as 'system' | 'light' | 'dark') || 'system';
@@ -108,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({
         setNotifPerm(perm);
       }).catch(() => {});
     }
-  }, [showNotifs]);
+  }, [showNotifSettingsModal, showNotifs]);
 
   const handleRequestPushPermission = async () => {
     const res = await requestNotificationPermission();
@@ -137,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   useEffect(() => {
-    if (showNotifs) {
+    if (showNotifSettingsModal || isMenuOpen) {
       setDigestSettings(getDailyDigestSettings());
       setCrashConsent(getCrashReportingConsent());
       setAlertLocation(getActiveNotificationLocationPreview());
@@ -145,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
         .then((loc) => setAlertLocation(loc))
         .catch(() => {});
     }
-  }, [showNotifs]);
+  }, [showNotifSettingsModal, isMenuOpen]);
 
   const handleToggleDailyDigest = () => {
     const nextState = !digestSettings.enabled;
@@ -214,25 +224,26 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, [themePref]);
 
-  const isMenuOpen = showTopMenuExternal !== undefined ? showTopMenuExternal : internalShowTopMenu;
-  const handleOpenMenu = () => {
-    if (onOpenTopMenu) onOpenTopMenu();
-    else setInternalShowTopMenu(true);
-  };
-  const handleCloseMenu = () => {
-    if (onCloseTopMenu) onCloseTopMenu();
-    else setInternalShowTopMenu(false);
-  };
-
   useEffect(() => {
     const anyOverlayOpen =
       showAboutModal ||
       showPrivacyPolicyModal ||
       showExportPrivacyModal ||
       showAccountDeletionModal ||
+      showNotifSettingsModal ||
       showNotifs ||
       isMenuOpen;
     if (!anyOverlayOpen) return;
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'contain';
+    document.documentElement.style.overscrollBehavior = 'contain';
 
     const closeInnermost = (): boolean => {
       if (showAboutModal) {
@@ -249,6 +260,10 @@ export const Header: React.FC<HeaderProps> = ({
       }
       if (showAccountDeletionModal) {
         setShowAccountDeletionModal(false);
+        return true;
+      }
+      if (showNotifSettingsModal) {
+        setShowNotifSettingsModal(false);
         return true;
       }
       if (showNotifs) {
@@ -276,12 +291,17 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('app-modal-back', handleHardwareBack);
     return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('app-modal-back', handleHardwareBack);
     };
   }, [
     isMenuOpen,
     showNotifs,
+    showNotifSettingsModal,
     showAboutModal,
     showPrivacyPolicyModal,
     showExportPrivacyModal,
@@ -631,10 +651,10 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
 
 
-                {/* Notifications Control */}
-                <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs relative">
+                {/* Notifications Control (Opens Settings, Permissions & Alerts Modal) */}
+                <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs relative shrink-0">
                       <Bell className="w-5 h-5 text-[#8b9d77] dark:text-emerald-400" />
                       {unreadCount > 0 && (
                         <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center">
@@ -642,19 +662,25 @@ export const Header: React.FC<HeaderProps> = ({
                         </span>
                       )}
                     </div>
-                    <div>
-                      <div className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white">{lang === 'ur' ? 'نوٹیفیکیشنز' : 'Notifications'}</div>
-                      <div className="text-xs text-[#8e8e75] dark:text-slate-400">{unreadCount} {lang === 'ur' ? 'نئے الرٹس' : 'unread alerts'}</div>
+                    <div className="min-w-0">
+                      <div className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white truncate">{lang === 'ur' ? 'نوٹیفیکیشنز' : 'Notifications'}</div>
+                      <div className="text-[11px] text-[#8e8e75] dark:text-slate-400 truncate">
+                        {lang === 'ur'
+                          ? `سیٹنگز و اجازتیں • ${unreadCount} نئے الرٹس`
+                          : `Settings & alerts • ${unreadCount} unread`}
+                      </div>
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       handleCloseMenu();
-                      setShowNotifs(true);
+                      setShowNotifSettingsModal(true);
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#f0f0e4] dark:bg-[#22252c] hover:bg-[#e2e2d5] dark:hover:bg-[#2d313b] text-[#5a5a40] dark:text-slate-200 font-bold text-xs cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#f0f0e4] dark:bg-[#22252c] hover:bg-[#e2e2d5] dark:hover:bg-[#2d313b] text-[#5a5a40] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition-all"
                   >
-                    {lang === 'ur' ? 'دیکھیں' : 'View Alerts'}
+                    <Settings className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400" />
+                    <span>{lang === 'ur' ? 'سیٹنگز' : 'Settings'}</span>
                   </button>
                 </div>
 
@@ -877,86 +903,90 @@ export const Header: React.FC<HeaderProps> = ({
         lang={lang}
       />
 
-      {/* Firebase Notifications Drawer / Modal */}
-      {showNotifs && (
+      {/* Sidebar Notification Settings & Permissions Modal */}
+      {showNotifSettingsModal && (
         <div
-          onClick={() => setShowNotifs(false)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-end p-4 sm:p-6 pt-[max(env(safe-area-inset-top,0px),5rem)] pb-[max(env(safe-area-inset-bottom,0px),1.5rem)]"
+          onClick={() => setShowNotifSettingsModal(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 modal-safe-area overscroll-none"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#16181e] w-full max-w-sm rounded-[32px] shadow-2xl border border-[#ecece0] dark:border-[#2d313b] overflow-hidden animate-in fade-in slide-in-from-top-5"
+            className="bg-white dark:bg-[#16181e] w-full max-w-md rounded-[32px] shadow-2xl border border-[#ecece0] dark:border-[#2d313b] overflow-hidden flex flex-col max-h-[85dvh] animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="p-5 bg-[#363626] dark:bg-[#1a1c22] text-white flex items-center justify-between border-b border-[#2d313b]/40">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-[#8b9d77] dark:bg-emerald-700 flex items-center justify-center text-xs">🔥</div>
-                <div>
-                  <div className="font-serif font-bold text-sm">
-                    {lang === 'ur' ? 'نوٹیفیکیشن و الرٹس' : 'Push & System Feed'}
+            <div className="p-4 sm:p-5 bg-[#363626] dark:bg-[#1a1c22] text-white flex items-center justify-between border-b border-[#2d313b]/40 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#8b9d77] dark:bg-emerald-700 flex items-center justify-center shrink-0">
+                  <Settings className="w-4 h-4 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-serif font-bold text-sm truncate">
+                    {lang === 'ur' ? 'نوٹیفیکیشن سیٹنگز و اجازتیں' : 'Notification Settings & Permissions'}
                   </div>
-                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono">
-                    {lang === 'ur' ? 'کلاؤڈ و موبائل اسٹیٹس بار' : 'CLOUD & STATUS BAR ALERTS'}
+                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono truncate">
+                    {lang === 'ur' ? 'اسٹیٹس بار، GPS، روزانہ فیول الرٹ' : 'STATUS BAR, GPS & DAILY ALERTS'}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
-                  <button
-                    onClick={onMarkAllRead}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-mono flex items-center gap-1 cursor-pointer"
-                    title="Mark all as read"
-                  >
-                    <CheckCheck className="w-3 h-3 text-[#8b9d77] dark:text-emerald-400" />
-                    <span>{lang === 'ur' ? 'صاف کریں' : 'Clear'}</span>
-                  </button>
-                )}
-                <button onClick={() => setShowNotifs(false)} className="text-white/60 hover:text-white p-1 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotifSettingsModal(false)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/70 hover:text-white rounded-full cursor-pointer shrink-0"
+                aria-label={lang === 'ur' ? 'بند کریں' : 'Close Settings'}
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Mobile Status Bar Permission & Daily Digest Controls */}
-            <div className="p-3.5 bg-gradient-to-r from-amber-500/15 via-[#fdfbf7] to-amber-500/10 dark:from-amber-950/40 dark:via-[#1c1913] dark:to-amber-950/20 border-b border-amber-200 dark:border-amber-800/40 text-xs space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-                  <span className="font-bold text-amber-950 dark:text-amber-200 text-[11px]">
-                    {lang === 'ur' ? 'فون اسٹیٹس بار الرٹس' : 'Phone Status Bar Alerts'}
-                  </span>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3 bg-[#fdfbf7] dark:bg-[#121316] text-xs">
+              {/* 1. Mobile Status Bar Push Permission / Test Alert */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-[#fdfbf7] to-amber-500/10 dark:from-amber-950/40 dark:via-[#1c1913] dark:to-amber-950/20 border border-amber-200 dark:border-amber-800/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Bell className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                    <span className="font-bold text-amber-950 dark:text-amber-200 text-xs">
+                      {lang === 'ur' ? 'فون اسٹیٹس بار الرٹس' : 'Phone Status Bar Alerts'}
+                    </span>
+                  </div>
+                  {notifPerm === 'granted' ? (
+                    <button
+                      type="button"
+                      onClick={handleSendTestNotification}
+                      disabled={testSent}
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer transition-all flex items-center gap-1.5 shrink-0"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>{testSent ? (lang === 'ur' ? 'بھیج دیا!' : 'Sent!') : (lang === 'ur' ? 'ٹیسٹ الرٹ' : 'Test Alert')}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRequestPushPermission}
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer transition-all shadow-2xs flex items-center gap-1.5 shrink-0"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{lang === 'ur' ? 'منظور کریں' : 'Enable'}</span>
+                    </button>
+                  )}
                 </div>
-                {notifPerm === 'granted' ? (
-                  <button
-                    onClick={handleSendTestNotification}
-                    disabled={testSent}
-                    className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1 shrink-0"
-                  >
-                    <Send className="w-2.5 h-2.5" />
-                    <span>{testSent ? (lang === 'ur' ? 'بھیج دیا!' : 'Sent!') : (lang === 'ur' ? 'ٹیسٹ الرٹ' : 'Test Alert')}</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleRequestPushPermission}
-                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer transition-all shadow-2xs flex items-center gap-1 shrink-0"
-                  >
-                    <Sparkles className="w-2.5 h-2.5" />
-                    <span>{lang === 'ur' ? 'منظور کریں' : 'Enable'}</span>
-                  </button>
-                )}
+                <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-snug">
+                  {notifPerm === 'granted'
+                    ? (lang === 'ur' ? '✅ موبائل نوٹیفکیشن فعال ہے۔ ضروری آپریشنل الرٹس فون پر موصول ہوں گے۔' : '✅ Status bar notifications are enabled on this device.')
+                    : (lang === 'ur' ? 'تمام نوٹسز موبائل کے اسٹیٹس بار پر پانے کے لیے اوپر بٹن سے منظوری دیں۔' : 'Allow notifications to receive transport updates in your device status bar.')}
+                </p>
               </div>
 
-              {/* Active Location for Weather & Motorway Alerts */}
-              <div className="pt-2 border-t border-amber-200/60 dark:border-amber-900/50 flex items-center justify-between gap-2">
+              {/* 2. Active Location for Weather & Motorway Alerts */}
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <div className="font-semibold text-amber-950 dark:text-amber-200 text-[10.5px] flex items-center gap-1 truncate">
-                    <Navigation className={`w-3 h-3 shrink-0 ${alertLocation.source === 'gps' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
+                  <div className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs flex items-center gap-1.5 truncate">
+                    <Navigation className={`w-3.5 h-3.5 shrink-0 ${alertLocation.source === 'gps' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
                     <span className="truncate">
                       {lang === 'ur'
                         ? `لوکیشن: ${alertLocation.cityUr} (${alertLocation.source === 'gps' ? 'موبائل GPS' : 'ڈیفالٹ'})`
                         : `Alert City: ${alertLocation.cityEn} (${alertLocation.source === 'gps' ? 'Mobile GPS' : 'Default'})`}
                     </span>
                   </div>
-                  <span className="text-[9.5px] text-amber-900/70 dark:text-amber-400/80 block truncate">
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block truncate mt-0.5">
                     {lang === 'ur'
                       ? `موٹروے کوریڈور: ${alertLocation.highways[0] || 'M-4'} • GPS نہ ہونے پر سمندری ڈیفالٹ`
                       : `Corridor: ${alertLocation.highways[0] || 'M-4'} • Defaults to Samundri if GPS off`}
@@ -966,51 +996,51 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={handleRefreshLocationAlerts}
                   disabled={refreshingLocation}
-                  className="px-2 py-1 rounded-lg bg-white dark:bg-[#22252c] hover:bg-amber-50 dark:hover:bg-[#2d313b] text-amber-900 dark:text-amber-200 border border-amber-300/70 dark:border-amber-800/60 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-all"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#f9f9f2] dark:bg-[#22252c] hover:bg-[#f0f0e4] dark:hover:bg-[#2d313b] text-[#4a4a35] dark:text-amber-200 border border-[#e2e2d5] dark:border-[#373c48] text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
                   title={lang === 'ur' ? 'موبائل GPS لوکیشن چیک کریں' : 'Detect mobile GPS location'}
                 >
                   {refreshingLocation ? (
-                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <MapPin className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   )}
                   <span>{refreshingLocation ? (lang === 'ur' ? 'تلاش...' : 'Wait...') : (lang === 'ur' ? 'GPS اپڈیٹ' : 'Use GPS')}</span>
                 </button>
               </div>
 
-              {/* Daily Morning Digest (Fuel, Weather, Roads) Toggle */}
-              <div className="pt-2 border-t border-amber-200/60 dark:border-amber-900/50 flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-amber-950 dark:text-amber-200 text-[10.5px] block leading-tight">
-                    {lang === 'ur' ? 'روزانہ صبح فیول و موسم الرٹ' : 'Daily Fuel & Weather Alert'}
+              {/* 3. Daily Morning Digest (Fuel, Weather, Roads) Toggle */}
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-tight">
+                    {lang === 'ur' ? 'روزانہ فیول و موسم الرٹ' : 'Daily Fuel & Weather Alert'}
                   </span>
-                  <span className="text-[9.5px] text-amber-900/70 dark:text-amber-400/80 block">
-                    {lang === 'ur' 
-                      ? (digestSettings.enabled ? 'فعال • 24 گھنٹے میں صرف 1 بار' : 'بند ہے • نوٹیفکیشن نہیں آئے گا')
-                      : (digestSettings.enabled ? 'Enabled • 1x daily status bar' : 'Disabled')}
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5">
+                    {lang === 'ur'
+                      ? (digestSettings.enabled ? 'فعال • دن میں صرف 1 بار (PKT) • شدید دھند الرٹ الگ' : 'بند ہے • روزانہ فیول نوٹیفکیشن نہیں آئے گا')
+                      : (digestSettings.enabled ? 'Enabled • 1x daily (PKT) • Severe fog alerts separate' : 'Disabled')}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleDailyDigest}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer shrink-0 ${
+                  className={`min-h-[44px] min-w-[60px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
                     digestSettings.enabled
                       ? 'bg-emerald-700 text-white border-emerald-800 shadow-2xs'
-                      : 'bg-white dark:bg-[#22252c] text-slate-600 dark:text-slate-300 border-[#d0d0be] dark:border-[#373c48] hover:bg-slate-50 dark:hover:bg-[#2d313b]'
+                      : 'bg-[#f9f9f2] dark:bg-[#22252c] text-slate-600 dark:text-slate-300 border-[#d0d0be] dark:border-[#373c48] hover:bg-slate-50 dark:hover:bg-[#2d313b]'
                   }`}
                 >
                   {digestSettings.enabled ? (lang === 'ur' ? 'آن' : 'ON') : (lang === 'ur' ? 'آف' : 'OFF')}
                 </button>
               </div>
 
-              {/* Crash Reports (Optional) Toggle (Rule 1.5 Compliance) */}
-              <div className="pt-2 border-t border-amber-200/60 dark:border-amber-900/50 flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-amber-950 dark:text-amber-200 text-[10.5px] block leading-tight">
+              {/* 4. Crash Reports (Optional) Toggle (Rule 1.5 Compliance) */}
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-tight">
                     {lang === 'ur' ? 'کریش رپورٹس (اختیاری)' : 'Crash reports (optional)'}
                   </span>
-                  <span className="text-[9.5px] text-amber-900/70 dark:text-amber-400/80 block">
-                    {lang === 'ur' 
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5">
+                    {lang === 'ur'
                       ? (crashConsent ? 'فعال • غیر علانیہ رپورٹ کلاؤڈ کو جائے گی' : 'بند ہے • ایررز صرف فون پر رہیں گے')
                       : (crashConsent ? 'Enabled • Voluntary reports' : 'Disabled • Local on-device only')}
                   </span>
@@ -1018,27 +1048,107 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleCrashConsent}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer shrink-0 ${
+                  className={`min-h-[44px] min-w-[60px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
                     crashConsent
                       ? 'bg-emerald-700 text-white border-emerald-800 shadow-2xs'
-                      : 'bg-white dark:bg-[#22252c] text-slate-600 dark:text-slate-300 border-[#d0d0be] dark:border-[#373c48] hover:bg-slate-50 dark:hover:bg-[#2d313b]'
+                      : 'bg-[#f9f9f2] dark:bg-[#22252c] text-slate-600 dark:text-slate-300 border-[#d0d0be] dark:border-[#373c48] hover:bg-slate-50 dark:hover:bg-[#2d313b]'
                   }`}
                 >
                   {crashConsent ? (lang === 'ur' ? 'آن' : 'ON') : (lang === 'ur' ? 'آف' : 'OFF')}
                 </button>
               </div>
-
-              <p className="text-[9.5px] text-amber-900/80 dark:text-amber-300/80 leading-snug">
-                {notifPerm === 'granted'
-                  ? (lang === 'ur' ? '✅ موبائل نوٹیفکیشن فعال ہے۔ ضروری آپریشنل الرٹس فون پر موصول ہوں گے۔' : '✅ Status bar notifications are enabled on this device.')
-                  : (lang === 'ur' ? 'تمام نوٹسز موبائل کے اسٹیٹس بار پر پانے کے لیے اوپر بٹن سے منظوری دیں۔' : 'Allow notifications to receive transport updates in your device status bar.')}
-              </p>
             </div>
 
-            <div className="max-h-[380px] overflow-y-auto p-4 space-y-3 bg-[#fdfbf7] dark:bg-[#121316]">
+            <div className="p-4 bg-[#f9f9f2] dark:bg-[#1a1c22] border-t border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNotifSettingsModal(false);
+                  setShowNotifs(true);
+                }}
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1e3a68] hover:bg-[#162a4d] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
+              >
+                <Bell className="w-4 h-4 text-[#f3d478]" />
+                <span>{lang === 'ur' ? 'الرٹس دیکھیں' : 'View Alerts'}</span>
+                {unreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#EF4444] text-white text-[10px] font-bold leading-none">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNotifSettingsModal(false)}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#f0f0e4] dark:bg-[#22252c] hover:bg-[#e2e2d5] dark:hover:bg-[#2d313b] text-[#5a5a40] dark:text-slate-200 font-bold text-xs cursor-pointer transition-all"
+              >
+                {lang === 'ur' ? 'بند کریں' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Firebase Notifications Alerts Feed Modal (Scroll-isolated, alerts only) */}
+      {showNotifs && (
+        <div
+          onClick={() => setShowNotifs(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center sm:justify-end p-4 sm:p-6 pt-[max(env(safe-area-inset-top,0px),4.5rem)] pb-[max(env(safe-area-inset-bottom,0px),1.5rem)] overscroll-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#16181e] w-full max-w-sm rounded-[32px] shadow-2xl border border-[#ecece0] dark:border-[#2d313b] overflow-hidden flex flex-col max-h-[calc(100dvh-6.5rem)] sm:max-h-[82dvh] animate-in fade-in slide-in-from-top-5"
+          >
+            <div className="p-4 sm:p-5 bg-[#363626] dark:bg-[#1a1c22] text-white flex items-center justify-between border-b border-[#2d313b]/40 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#8b9d77] dark:bg-emerald-700 flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-serif font-bold text-sm truncate">
+                    {lang === 'ur' ? 'نوٹیفیکیشن و الرٹس' : 'Alerts & Updates'}
+                  </div>
+                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono truncate">
+                    {lang === 'ur' ? 'کلاؤڈ و موبائل اسٹیٹس بار' : 'CLOUD & STATUS BAR ALERTS'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onMarkAllRead}
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+                    title="Mark all as read"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400" />
+                    <span>{lang === 'ur' ? 'صاف کریں' : 'Clear'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowNotifs(false)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/70 hover:text-white rounded-full cursor-pointer"
+                  aria-label={lang === 'ur' ? 'بند کریں' : 'Close Alerts'}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3 bg-[#fdfbf7] dark:bg-[#121316]">
               {notifications.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#8e8e75] dark:text-slate-400">
-                  {lang === 'ur' ? 'کوئی الرٹ موصول نہیں ہوا۔' : 'No alerts received.'}
+                <div className="py-10 px-4 text-center space-y-2.5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#f0f0e4] dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] mx-auto flex items-center justify-center text-[#8b9d77] dark:text-emerald-400">
+                    <Bell className="w-6 h-6" />
+                  </div>
+                  <div className="font-serif font-bold text-sm text-[#4a4a35] dark:text-slate-200">
+                    {lang === 'ur' ? 'کوئی نیا الرٹ موجود نہیں' : 'No alerts yet'}
+                  </div>
+                  <p className="text-xs text-[#8e8e75] dark:text-slate-400 leading-relaxed max-w-[240px] mx-auto">
+                    {lang === 'ur'
+                      ? 'ایندھن کے نرخ، شدید دھند، موٹروے اور فلیٹ کے الرٹس موصول ہونے پر یہاں ظاہر ہوں گے۔'
+                      : 'Fuel rate, severe fog, motorway, and fleet reminders will appear here when received.'}
+                  </p>
                 </div>
               ) : (
                 notifications.map((n) => (

@@ -15,6 +15,7 @@ export interface FuelPricesData {
   kerosene: string;     // Kerosene Oil (SKO)
   effectiveDate: string;// Notification date e.g. "14-November-2026"
   lastUpdated: string;
+  lastCheckedPktDate?: string;
   source: string;
   isFallback?: boolean;
   isManualOverride?: boolean;
@@ -86,12 +87,24 @@ export function formatEffectiveDate(raw: unknown): string {
       return `${day}-${monthName}-${year}`;
     }
   }
+  const monthDayYear = trimmed.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (monthDayYear) {
+    const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === monthDayYear[1].toLowerCase());
+    if (monthIdx >= 0) {
+      return `${monthDayYear[2].padStart(2, '0')}-${MONTH_NAMES[monthIdx]}-${monthDayYear[3]}`;
+    }
+  }
+  const dayMonthYear = trimmed.match(/^(\d{1,2})[\s-]+([A-Za-z]+)[\s-]+(\d{4})$/);
+  if (dayMonthYear) {
+    const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === dayMonthYear[2].toLowerCase());
+    if (monthIdx >= 0) {
+      return `${dayMonthYear[1].padStart(2, '0')}-${MONTH_NAMES[monthIdx]}-${dayMonthYear[3]}`;
+    }
+  }
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
-    const d = String(parsed.getDate()).padStart(2, '0');
-    const m = MONTH_NAMES[parsed.getMonth()];
-    const y = parsed.getFullYear();
-    if (m) return `${d}-${m}-${y}`;
+    const pktKey = getPakistanDateKey(parsed);
+    if (pktKey) return formatEffectiveDate(pktKey);
   }
   return trimmed;
 }
@@ -102,12 +115,20 @@ function effectiveDateToIsoKey(raw: unknown): string {
   const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
 
-  const namedMatch = trimmed.match(/^(\d{1,2})-([A-Za-z]+)-(\d{4})$/);
+  const namedMatch = trimmed.match(/^(\d{1,2})[\s-]+([A-Za-z]+)[\s-]+(\d{4})$/);
   if (namedMatch) {
     const day = namedMatch[1].padStart(2, '0');
     const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === namedMatch[2].toLowerCase());
     if (monthIdx >= 0) {
       return `${namedMatch[3]}-${String(monthIdx + 1).padStart(2, '0')}-${day}`;
+    }
+  }
+
+  const monthDayYear = trimmed.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (monthDayYear) {
+    const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === monthDayYear[1].toLowerCase());
+    if (monthIdx >= 0) {
+      return `${monthDayYear[3]}-${String(monthIdx + 1).padStart(2, '0')}-${monthDayYear[2].padStart(2, '0')}`;
     }
   }
 
@@ -479,6 +500,7 @@ function getStoredFuelPricesWithoutOverride(): FuelPricesData {
           kerosene: cached.kerosene ? String(cached.kerosene) : CURRENT_OFFICIAL_BENCHMARK.kerosene,
           effectiveDate: effDate,
           lastUpdated: cached.lastUpdated || 'Cached',
+          lastCheckedPktDate: cached.cachedPktDate || (cached.timestamp ? getPakistanDateKey(cached.timestamp) : undefined),
           source: cached.source || CURRENT_OFFICIAL_BENCHMARK.source,
           isManualOverride: false,
           stalenessDays,
@@ -665,6 +687,7 @@ export async function fetchLiveFuelPrices(
       CURRENT_OFFICIAL_BENCHMARK.effectiveDate;
     const { stalenessDays, isStale } = computeFuelStaleness(effectiveDate, Date.now());
 
+    const checkedPktDate = currentPktDate || getPakistanDateKey();
     const result: FuelPricesData = {
       diesel: primary.diesel || secondary?.diesel || CURRENT_OFFICIAL_BENCHMARK.diesel,
       petrol: primary.petrol || secondary?.petrol || CURRENT_OFFICIAL_BENCHMARK.petrol,
@@ -672,7 +695,12 @@ export async function fetchLiveFuelPrices(
       ldo: primary.ldo || secondary?.ldo || CURRENT_OFFICIAL_BENCHMARK.ldo,
       kerosene: primary.kerosene || secondary?.kerosene || CURRENT_OFFICIAL_BENCHMARK.kerosene,
       effectiveDate,
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      lastUpdated: new Date().toLocaleTimeString('en-US', {
+        timeZone: 'Asia/Karachi',
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      lastCheckedPktDate: checkedPktDate,
       source: primary.source,
       isFallback: false,
       isManualOverride: false,

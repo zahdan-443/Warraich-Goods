@@ -51,9 +51,10 @@ describe('Live Pakistan Fuel Prices Multi-Provider Sync', () => {
     vi.restoreAllMocks();
   });
 
-  it('formats ISO effective dates to DD-Month-YYYY', () => {
+  it('formats ISO and Month DD YYYY effective dates to DD-Month-YYYY without timezone shift', () => {
     expect(formatEffectiveDate('2026-11-14')).toBe('14-November-2026');
     expect(formatEffectiveDate('2026-09-04')).toBe('04-September-2026');
+    expect(formatEffectiveDate('November 28, 2026')).toBe('28-November-2026');
   });
 
   it('parses eklitre.pk and api2.autoones.com JSON payloads accurately', () => {

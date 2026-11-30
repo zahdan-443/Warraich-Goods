@@ -14,13 +14,15 @@ import {
 } from '../utils/dailyDigestNotification';
 import * as hazardReportsModule from '../utils/hazardReports';
 import * as notificationsModule from '../utils/notifications';
-import { safeStorage } from '../utils/storage';
+import { getStoredNotifications, safeStorage } from '../utils/storage';
+import { getPakistanDateKey } from '../utils/dateUtils';
 
 describe('dailyDigestNotification', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     safeStorage.removeItem('ah-daily-digest-settings');
     safeStorage.removeItem('wg_last_location_advisory');
+    safeStorage.removeItem('ah-notifs');
     clearCachedGpsLocation();
     vi.restoreAllMocks();
   });
@@ -72,13 +74,50 @@ describe('dailyDigestNotification', () => {
     expect(content.body).not.toMatch(/بلٹی|bilty/i);
   });
 
-  it('should respect anti-spam and not re-dispatch on the same day when force is false', async () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+  it('should respect anti-spam and not re-dispatch on the same PKT day when force is false', async () => {
+    const todayStr = getPakistanDateKey();
     saveDailyDigestSettings({ lastDigestDate: todayStr, enabled: true });
 
     const result = await dispatchDailyDigestNotification('ur', false);
     expect(result.success).toBe(false);
     expect(result.reason).toBe('already_sent_today');
+  });
+
+  it('should deduplicate concurrent automatic calls to strictly 1 fuel digest per PKT day while allowing separate fog alerts', async () => {
+    vi.spyOn(notificationsModule, 'isNotificationSupported').mockReturnValue(true);
+    vi.spyOn(notificationsModule, 'getNotificationPermission').mockResolvedValue('granted');
+    const sendSpy = vi.spyOn(notificationsModule, 'sendSystemNotification').mockResolvedValue(true);
+    vi.spyOn(hazardReportsModule, 'fetchActiveHazardReports').mockResolvedValue([]);
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+
+    const [r1, r2] = await Promise.all([
+      dispatchDailyDigestNotification('ur', false, { ur: 'سمندری', en: 'Samundri' }, 25),
+      dispatchDailyDigestNotification('en', false, { ur: 'سمندری', en: 'Samundri' }, 25)
+    ]);
+
+    expect(r1.success).toBe(true);
+    expect(r2.success).toBe(true);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(getDailyDigestSettings().lastDigestDate).toBe(getPakistanDateKey());
+    expect(getStoredNotifications()).toHaveLength(1);
+
+    // Subsequent auto call on same PKT day is blocked
+    const r3 = await dispatchDailyDigestNotification('ur', false);
+    expect(r3.success).toBe(false);
+    expect(r3.reason).toBe('already_sent_today');
+
+    // Sudden dense fog remains decoupled and still dispatches independently
+    const fogWeather = decodeWeatherAndMotorway({
+      temperature_2m: 8,
+      weather_code: 45,
+      visibility: 250,
+      wind_speed_10m: 5
+    });
+    const fogResult = await checkAndDispatchLocationAdvisory('ur', SAMUNDRI_DEFAULT_CITY, fogWeather, [], {
+      force: false
+    });
+    expect(fogResult.dispatched).toBe(true);
+    expect(sendSpy).toHaveBeenCalledTimes(2);
   });
 
   it('should respect user disable preference', async () => {
