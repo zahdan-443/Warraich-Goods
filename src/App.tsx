@@ -160,6 +160,7 @@ export default function App() {
     } catch {}
     return true;
   });
+  const [initialSyncDone, setInitialSyncDone] = useState<boolean>(false);
 
   const [showLangPicker, setShowLangPicker] = useState<boolean>(false);
 
@@ -1119,32 +1120,41 @@ export default function App() {
 
   // ── APP-OPEN UNIFIED API PRE-FETCH (Live Fuel Rates, Weather & Cloud Offline Queue) ──
   useEffect(() => {
+    let syncSettled = false;
+    const markInitialSyncDone = () => {
+      if (!syncSettled) {
+        syncSettled = true;
+        setInitialSyncDone(true);
+      }
+    };
+    const syncMaxTimer = setTimeout(markInitialSyncDone, 4000);
+
     // 0. Prune expired 7-day pre-restore IDB snapshots & migrate legacy legalVaults idempotently
     pruneExpiredPreRestoreSnapshotsIdbOnly().catch(() => {});
-    migrateLegacyBiltyLegalVaults().then((res) => {
+    const vaultMigrationPromise = migrateLegacyBiltyLegalVaults().then((res) => {
       if (res.migratedAttachments > 0) {
         setBilties(getStoredBilties());
       }
     }).catch(() => {});
 
     // 1. Live Fuel Prices API & Company Profile sync
-    fetchLiveFuelPrices(true).catch(err => console.warn('App-open fuel prefetch notice:', err));
-    getStoredCompanyProfile().then(setCompanyProfile).catch(() => {});
+    const fuelPromise = fetchLiveFuelPrices(true).catch(err => console.warn('App-open fuel prefetch notice:', err));
+    const profilePromise = getStoredCompanyProfile().then(setCompanyProfile).catch(() => {});
 
     // 2. Cloud Sync & Bidirectional Offline Reconciliation
-    if (navigator.onLine) {
-      autoReconcileAllLocalToCloud(currentUid || undefined).then(res => {
-        if (res.synced && res.count > 0) {
-          const remaining = getStoredOfflineQueue();
-          setOfflineQueue(remaining);
-          setBilties(getStoredBilties());
-          setTrips(getStoredTrips());
-          setVehicles(getStoredVehicles());
-          setDrivers(getStoredDrivers());
-          setFuelLogs(getStoredFuelLog());
-        }
-      }).catch(err => console.warn('App-open cloud auto-sync notice:', err));
-    }
+    const cloudPromise = navigator.onLine
+      ? autoReconcileAllLocalToCloud(currentUid || undefined).then(res => {
+          if (res.synced && res.count > 0) {
+            const remaining = getStoredOfflineQueue();
+            setOfflineQueue(remaining);
+            setBilties(getStoredBilties());
+            setTrips(getStoredTrips());
+            setVehicles(getStoredVehicles());
+            setDrivers(getStoredDrivers());
+            setFuelLogs(getStoredFuelLog());
+          }
+        }).catch(err => console.warn('App-open cloud auto-sync notice:', err))
+      : Promise.resolve();
 
     // 3. Highway & Corridor Weather API pre-fetch (Samundri, Karachi, Lahore, Islamabad, Multan, Faisalabad)
     const prefetchWeather = async () => {
@@ -1227,7 +1237,13 @@ export default function App() {
         console.warn('App-open weather pre-fetch skipped:', weatherErr);
       }
     };
-    prefetchWeather();
+    const weatherPromise = prefetchWeather();
+    Promise.allSettled([vaultMigrationPromise, fuelPromise, profilePromise, cloudPromise, weatherPromise])
+      .then(() => markInitialSyncDone());
+
+    return () => {
+      clearTimeout(syncMaxTimer);
+    };
   }, []);
 
   // Daily Khata Due-Date Notification Scheduler (09:00 AM check)
@@ -1834,6 +1850,7 @@ export default function App() {
       {showSplash ? (
         <SplashScreen
           lang={lang}
+          isSyncReady={initialSyncDone}
           onDismiss={handleDismissSplash}
           onSelectTab={(tab) => {
             handleNavigate(tab);

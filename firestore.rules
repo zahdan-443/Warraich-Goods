@@ -219,7 +219,7 @@ service cloud.firestore {
       allow read: if isOwner() || (
         isVerifiedCaller() &&
         resource.data.email is string &&
-        resource.data.email.lower() == callerEmailLower()
+        (resource.data.email == callerEmailLower() || resource.data.email.lower() == callerEmailLower())
       );
     }
 

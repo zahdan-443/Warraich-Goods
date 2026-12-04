@@ -56,4 +56,24 @@ describe('Palm Store SEO, Sitemap & Share URL Integration', () => {
     expect(homeSrc).toContain('پام اسٹور سے ڈرائیور دوست ڈاؤن لوڈ کریں');
     expect(homeSrc).not.toContain('!isNativeApp()');
   });
+
+  it('shows instant pre-React splash image inside #root without flashing Palm Store links before SplashScreen mounts', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const rootStart = html.indexOf('<div id="root"');
+    const noscriptStart = html.indexOf('<noscript>');
+    expect(rootStart).toBeGreaterThan(-1);
+    expect(noscriptStart).toBeGreaterThan(rootStart);
+
+    const rootMarkup = html.slice(rootStart, noscriptStart);
+    expect(rootMarkup).toContain('id="app-initial-loader"');
+    expect(rootMarkup).toContain('./splash.png');
+    expect(rootMarkup).not.toContain('<a');
+    expect(rootMarkup).not.toContain('Download Driver Dost on Palm Store');
+
+    const splashSrc = fs.readFileSync(path.join(ROOT, 'src/components/SplashScreen.tsx'), 'utf8');
+    expect(splashSrc).toContain('MIN_SPLASH_DURATION_MS = 2800');
+    expect(splashSrc).toContain('MAX_SPLASH_DURATION_MS = 4500');
+    expect(splashSrc).toContain('isSyncReady');
+  });
 });
+

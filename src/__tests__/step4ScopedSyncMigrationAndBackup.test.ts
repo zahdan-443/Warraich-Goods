@@ -15,6 +15,7 @@ const mockState = vi.hoisted(() => {
     getDocsLog,
     permissionDeniedPaths,
     idbSnapshots,
+    failCollectionGroupMembers: false,
     mockUser: {
       uid: 'creator_uid_1',
       email: 'warraichgoods43@gmail.com',
@@ -27,6 +28,7 @@ const mockState = vi.hoisted(() => {
       getDocsLog.length = 0;
       permissionDeniedPaths.clear();
       idbSnapshots.clear();
+      this.failCollectionGroupMembers = false;
       this.mockUser = {
         uid: 'creator_uid_1',
         email: 'warraichgoods43@gmail.com',
@@ -167,6 +169,56 @@ vi.mock('firebase/firestore', () => {
           for (const op of ops) op();
         }
       };
+    },
+    onSnapshot: (
+      refOrQuery: {
+        __type?: string;
+        path?: string;
+        ref?: { __type: string; path?: string; name?: string };
+        clauses?: Array<{ field?: string; op?: string; value?: unknown }>;
+      },
+      onNext: (snap: unknown) => void,
+      onErr?: (err: Error) => void
+    ) => {
+      if (refOrQuery.__type === 'doc' && refOrQuery.path) {
+        const val = mockState.docs.get(refOrQuery.path);
+        queueMicrotask(() => {
+          onNext({
+            exists: () => val !== undefined,
+            id: refOrQuery.path?.split('/').pop(),
+            ref: refOrQuery,
+            data: () => val
+          });
+        });
+      } else if (refOrQuery.ref?.__type === 'collGroup') {
+        const groupName = refOrQuery.ref.name;
+        const clauses = Array.isArray(refOrQuery.clauses) ? refOrQuery.clauses : [];
+        queueMicrotask(() => {
+          if (mockState.failCollectionGroupMembers && groupName === 'members') {
+            const err = new Error('The query requires an index') as Error & { code?: string };
+            err.code = 'failed-precondition';
+            onErr?.(err);
+            return;
+          }
+          const emailClause = clauses.find(c => c.field === 'email');
+          const matched: Array<{ id: string; ref: { path: string }; data: () => Record<string, unknown> }> = [];
+          for (const [k, v] of mockState.docs.entries()) {
+            const parts = k.split('/');
+            if (parts.length >= 2 && parts[parts.length - 2] === groupName) {
+              if (!emailClause || v.email === emailClause.value) {
+                matched.push({ id: parts[parts.length - 1], ref: { path: k }, data: () => v });
+              }
+            }
+          }
+          onNext({
+            docs: matched,
+            empty: matched.length === 0,
+            size: matched.length,
+            forEach: (cb: (d: (typeof matched)[number]) => void) => matched.forEach(cb)
+          });
+        });
+      }
+      return () => {};
     }
   };
 });
@@ -231,7 +283,8 @@ import {
   saveSyncCursorState,
   triggerFullResync
 } from '../utils/storageSync';
-import type { BiltyRecord, BranchConfig } from '../types';
+import { subscribeToUserBranchAccess } from '../utils/branchService';
+import type { BiltyRecord, BranchConfig, UserBranchAccess } from '../types';
 
 function setupMemoryStorage(): Record<string, string> {
   const store: Record<string, string> = {};
@@ -546,5 +599,43 @@ describe('Step 4: Scoped Sync Engine, Incremental Cursors, Head Migration, Wipe-
     const munshiRestore = await restoreFullBackupFromJson(exportJson);
     expect(munshiRestore.success).toBe(true);
     expect(getAddaPendingFreight(LAHORE_BRANCH.id)).toHaveLength(0);
+  });
+
+  it('resolves Head Office and cached branch access cleanly even when collectionGroup(members) fails with missing-index error', async () => {
+    const staffEmail = 'head.munshi@gmail.com';
+    mockState.mockUser = { uid: 'head_munshi_uid', email: staffEmail };
+    safeStorage.setItem('ah-gmail-user', staffEmail);
+    mockState.failCollectionGroupMembers = true;
+
+    const headAccessDoc: UserBranchAccess = {
+      email: staffEmail,
+      displayName: 'Bilal Munshi',
+      salutation: 'Mr',
+      branchId: DEFAULT_HEAD_OFFICE_BRANCH_ID,
+      branchNameUr: DEFAULT_SAMUNDRI_BRANCH.nameUr,
+      branchNameEn: DEFAULT_SAMUNDRI_BRANCH.nameEn,
+      branchActive: true,
+      presetRole: 'munshi',
+      permissions: getPresetPermissions('munshi'),
+      status: 'active',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z'
+    };
+    mockState.docs.set(`branches/${DEFAULT_HEAD_OFFICE_BRANCH_ID}/members/${staffEmail}`, headAccessDoc as unknown as Record<string, unknown>);
+
+    const updates: Array<{ access: UserBranchAccess | null; branch: BranchConfig | null }> = [];
+    const unsub = subscribeToUserBranchAccess(staffEmail, (access, branch) => {
+      updates.push({ access, branch });
+    });
+
+    await new Promise(r => setTimeout(r, 30));
+    unsub();
+
+    expect(updates.length).toBeGreaterThan(0);
+    const latest = updates[updates.length - 1];
+    expect(latest.access?.status).toBe('active');
+    expect(latest.access?.branchId).toBe(DEFAULT_HEAD_OFFICE_BRANCH_ID);
+    expect(latest.branch?.id).toBe(DEFAULT_HEAD_OFFICE_BRANCH_ID);
+    expect(latest.branch?.active).toBe(true);
   });
 });

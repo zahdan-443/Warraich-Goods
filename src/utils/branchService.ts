@@ -821,6 +821,42 @@ export async function removeBranchStaffMember(branchId: string, email: string): 
   }
 }
 
+function normalizeUserBranchAccessDoc(
+  raw: UserBranchAccess,
+  fallbackEmailLower: string
+): UserBranchAccess {
+  return {
+    ...raw,
+    email: normalizeEmail(raw.email || fallbackEmailLower),
+    salutation: normalizeSalutation(raw.salutation),
+    branchId:
+      raw.branchId === LEGACY_HEAD_OFFICE_BRANCH_ID
+        ? DEFAULT_HEAD_OFFICE_BRANCH_ID
+        : raw.branchId,
+    permissions: normalizeBranchPermissions(raw.permissions, raw.presetRole)
+  };
+}
+
+function buildFallbackBranchConfigFromAccess(access: UserBranchAccess): BranchConfig {
+  const isHead = isHeadOfficeBranchId(access.branchId);
+  const canonicalId = isHead ? DEFAULT_HEAD_OFFICE_BRANCH_ID : access.branchId;
+  return {
+    ...(isHead ? DEFAULT_HEAD_OFFICE_BRANCH : {}),
+    id: canonicalId,
+    ...(access.branchCode ? { branchCode: access.branchCode } : {}),
+    nameUr: access.branchNameUr || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameUr : canonicalId),
+    nameEn: access.branchNameEn || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameEn : canonicalId),
+    addressUr: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressUr : '',
+    addressEn: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressEn : '',
+    phoneNumbers: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.phoneNumbers : '',
+    ntn: DEFAULT_HEAD_OFFICE_BRANCH.ntn,
+    startingBiltySeq: 1001,
+    ...(access.branchOwnerEmail ? { ownerEmail: access.branchOwnerEmail } : {}),
+    isHeadOffice: isHead,
+    active: access.branchActive !== false
+  };
+}
+
 export function subscribeToUserBranchAccess(
   email: string,
   onUpdate: (access: UserBranchAccess | null, branch: BranchConfig | null) => void
@@ -830,45 +866,157 @@ export function subscribeToUserBranchAccess(
     return () => {};
   }
 
+  let disposed = false;
+  let emitSeq = 0;
+
+  const cachedAccess = getCachedUserBranchAccess(emailLower);
+  const cachedNonHeadBranchId =
+    cachedAccess?.branchId && !isHeadOfficeBranchId(cachedAccess.branchId)
+      ? cachedAccess.branchId
+      : null;
+
+  let headDoc: UserBranchAccess | null = null;
+  let headSettled = false;
+  let headErrored = false;
+
+  let cachedDoc: UserBranchAccess | null = null;
+  let cachedSettled = !cachedNonHeadBranchId;
+  let cachedErrored = false;
+
+  let groupDocs: UserBranchAccess[] = [];
+  let groupSettled = false;
+  let groupErrored = false;
+
+  const resolveCurrentAccess = async () => {
+    if (disposed) return;
+    const seq = ++emitSeq;
+
+    const mergedByBranch = new Map<string, UserBranchAccess>();
+    for (const candidate of [headDoc, cachedDoc, ...groupDocs]) {
+      if (!candidate || !candidate.branchId) continue;
+      const norm = normalizeUserBranchAccessDoc(candidate, emailLower);
+      const prev = mergedByBranch.get(norm.branchId);
+      if (!prev || (norm.updatedAt || '') >= (prev.updatedAt || '')) {
+        mergedByBranch.set(norm.branchId, norm);
+      }
+    }
+
+    const candidates = Array.from(mergedByBranch.values());
+    if (candidates.length === 0) {
+      const allDone =
+        (headSettled || headErrored) &&
+        (cachedSettled || cachedErrored) &&
+        (groupSettled || groupErrored);
+      if (!allDone) return;
+
+      if (groupErrored && cachedNonHeadBranchId && cachedErrored) {
+        return;
+      }
+
+      setCachedUserBranchAccess(emailLower, null);
+      onUpdate(null, null);
+      return;
+    }
+
+    // Prefer an active membership if multiple exist, otherwise surface revoked doc
+    const chosen =
+      candidates.find(d => d.status === 'active' && d.branchActive !== false) ||
+      candidates[0];
+
+    setCachedUserBranchAccess(emailLower, chosen);
+
+    let branch: BranchConfig | null = null;
+    if (chosen.status === 'active' && chosen.branchActive !== false) {
+      branch = await fetchBranchById(chosen.branchId);
+      if (!branch) {
+        branch = buildFallbackBranchConfigFromAccess(chosen);
+      }
+    }
+
+    if (disposed || seq !== emitSeq) return;
+    onUpdate(chosen, branch);
+  };
+
+  // 1. Direct zero-index listener for Samundri Head Office (`branches/head/members/{emailLower}`)
+  const headMemberRef = doc(db, 'branches', DEFAULT_HEAD_OFFICE_BRANCH_ID, 'members', emailLower);
+  const unsubHead = onSnapshot(
+    headMemberRef,
+    snap => {
+      headSettled = true;
+      headErrored = false;
+      headDoc = snap.exists()
+        ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
+        : null;
+      void resolveCurrentAccess();
+    },
+    err => {
+      headErrored = true;
+      headSettled = true;
+      logBranchFirestoreWarning(
+        err,
+        BranchFirestoreOp.GET,
+        `branches/${DEFAULT_HEAD_OFFICE_BRANCH_ID}/members/${emailLower}`
+      );
+      void resolveCurrentAccess();
+    }
+  );
+
+  // 2. Direct zero-index listener for previously cached non-head branch
+  let unsubCached: Unsubscribe | null = null;
+  if (cachedNonHeadBranchId) {
+    const cachedMemberRef = doc(db, 'branches', cachedNonHeadBranchId, 'members', emailLower);
+    unsubCached = onSnapshot(
+      cachedMemberRef,
+      snap => {
+        cachedSettled = true;
+        cachedErrored = false;
+        cachedDoc = snap.exists()
+          ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
+          : null;
+        void resolveCurrentAccess();
+      },
+      err => {
+        cachedErrored = true;
+        cachedSettled = true;
+        logBranchFirestoreWarning(
+          err,
+          BranchFirestoreOp.GET,
+          `branches/${cachedNonHeadBranchId}/members/${emailLower}`
+        );
+        void resolveCurrentAccess();
+      }
+    );
+  }
+
+  // 3. Real-time collectionGroup listener across all branches (discovers custom branches)
   const membersQuery = query(
     collectionGroup(db, 'members'),
     where('email', '==', emailLower)
   );
-
-  return onSnapshot(
+  const unsubGroup = onSnapshot(
     membersQuery,
-    async snap => {
-      if (snap.empty) {
-        setCachedUserBranchAccess(emailLower, null);
-        onUpdate(null, null);
-        return;
-      }
-
-      // Prefer an active membership if multiple exist, otherwise surface revoked doc
-      const docs = snap.docs.map(d => d.data() as UserBranchAccess);
-      const chosen =
-        docs.find(d => d.status === 'active' && d.branchActive !== false) ||
-        docs[0];
-
-      const normalized: UserBranchAccess = {
-        ...chosen,
-        email: normalizeEmail(chosen.email || emailLower),
-        salutation: normalizeSalutation(chosen.salutation),
-        branchId:
-          chosen.branchId === LEGACY_HEAD_OFFICE_BRANCH_ID
-            ? DEFAULT_HEAD_OFFICE_BRANCH_ID
-            : chosen.branchId,
-        permissions: normalizeBranchPermissions(chosen.permissions, chosen.presetRole)
-      };
-      setCachedUserBranchAccess(emailLower, normalized);
-      const branch =
-        normalized.status === 'active' && normalized.branchActive !== false
-          ? await fetchBranchById(normalized.branchId)
-          : null;
-      onUpdate(normalized, branch);
+    snap => {
+      groupSettled = true;
+      groupErrored = false;
+      groupDocs = snap.empty
+        ? []
+        : snap.docs.map(d => normalizeUserBranchAccessDoc(d.data() as UserBranchAccess, emailLower));
+      void resolveCurrentAccess();
     },
     err => {
+      groupErrored = true;
+      groupSettled = true;
       logBranchFirestoreWarning(err, BranchFirestoreOp.GET, `members/${emailLower}`);
+      void resolveCurrentAccess();
     }
   );
+
+  return () => {
+    disposed = true;
+    emitSeq++;
+    if (typeof unsubHead === 'function') unsubHead();
+    if (typeof unsubCached === 'function') unsubCached();
+    if (typeof unsubGroup === 'function') unsubGroup();
+  };
 }
+

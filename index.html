@@ -209,6 +209,29 @@
   </head>
   <body class="bg-[#fdfbf7] text-[#4a4a35] font-sans antialiased min-h-full selection:bg-[#8b9d77] selection:text-white">
     <div id="root" class="min-h-screen flex flex-col">
+      <div
+        id="app-initial-loader"
+        style="position:fixed;inset:0;width:100vw;height:100vh;z-index:99998;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;"
+      >
+        <img
+          src="./splash.png"
+          alt="Driver Dost"
+          style="width:100%;height:100%;object-fit:contain;max-width:100vw;max-height:100vh;display:block;"
+        />
+      </div>
+      <script>
+        (function() {
+          try {
+            var q = window.location.search || '';
+            if (/[?&](page|view|bilty|biltyNo|vdata)=/i.test(q)) {
+              var el = document.getElementById('app-initial-loader');
+              if (el) el.style.display = 'none';
+            }
+          } catch (_) {}
+        })();
+      </script>
+    </div>
+    <noscript>
       <main class="max-w-3xl mx-auto px-4 py-12 text-center space-y-4">
         <h1 class="text-2xl font-bold text-[#4a4a35]">Driver Dost — ڈرائیور دوست</h1>
         <p class="text-sm text-[#62774f]">
@@ -230,7 +253,7 @@
           <a href="delete-account.html" class="hover:underline">Account Deletion</a>
         </footer>
       </main>
-    </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

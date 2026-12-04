@@ -27,7 +27,20 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain('branches/$(branchId)/members/$(emailKey)');
     expect(rulesContent).toContain('match /members/{emailKey}');
     expect(rulesContent).toContain('match /{path=**}/members/{emailKey}');
+    expect(rulesContent).toContain('resource.data.email == callerEmailLower()');
     expect(rulesContent).toContain("emailKey != 'warraichgoods43@gmail.com'");
+
+    const indexesPath = path.resolve(__dirname, '../../firestore.indexes.json');
+    expect(fs.existsSync(indexesPath)).toBe(true);
+    const indexesJson = JSON.parse(fs.readFileSync(indexesPath, 'utf8'));
+    const membersOverride = indexesJson.fieldOverrides.find(
+      (f: { collectionGroup?: string; fieldPath?: string }) =>
+        f.collectionGroup === 'members' && f.fieldPath === 'email'
+    );
+    expect(membersOverride).toBeDefined();
+    expect(
+      membersOverride.indexes.some((i: { queryScope?: string }) => i.queryScope === 'COLLECTION_GROUP')
+    ).toBe(true);
   });
 
   it('should prevent self-escalation, Branch Owner assigning branch_owner/manageBranchStaff, and lock legal branch fields', () => {

@@ -1,17 +1,27 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ActiveTab, Language } from '../types';
 
+export const MIN_SPLASH_DURATION_MS = 2800;
+export const MAX_SPLASH_DURATION_MS = 4500;
+
 interface SplashScreenProps {
   onDismiss: () => void;
   onSelectTab?: (tab: ActiveTab) => void;
   isBiltyAuthorized?: boolean;
+  isSyncReady?: boolean;
   lang?: Language;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss, lang }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({
+  onDismiss,
+  isSyncReady = true,
+  lang
+}) => {
   const [fadeOut, setFadeOut] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const dismissedRef = useRef(false);
+  const minElapsedRef = useRef(false);
+  const syncReadyRef = useRef(Boolean(isSyncReady));
   const onDismissRef = useRef(onDismiss);
 
   const explicitLang = (() => {
@@ -42,10 +52,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss, lang }) =
       if (typeof onDismissRef.current === 'function') {
         onDismissRef.current();
       }
-    }, 200);
+    }, 220);
   }, []);
 
-  // Single mount effect: strictly timed display that CANNOT be cancelled by parent re-renders
+  // Dismiss once both minimum splash window and startup sync have completed
+  useEffect(() => {
+    syncReadyRef.current = Boolean(isSyncReady);
+    if (syncReadyRef.current && minElapsedRef.current) {
+      dismiss();
+    }
+  }, [isSyncReady, dismiss]);
+
+  // Single mount effect: strictly timed display (2.8s min, 4.5s max failsafe)
   useEffect(() => {
     // Clean up initial HTML loader if still present
     try {
@@ -57,18 +75,20 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss, lang }) =
       document.documentElement.style.overflow = 'hidden';
     } catch {}
 
-    // Auto-dismiss after 1300ms so user sees the branding without delay
-    const timer = setTimeout(() => {
-      dismiss();
-    }, 1300);
+    const minTimer = setTimeout(() => {
+      minElapsedRef.current = true;
+      if (syncReadyRef.current) {
+        dismiss();
+      }
+    }, MIN_SPLASH_DURATION_MS);
 
-    // Guaranteed failsafe timer: under NO circumstance can splash stay visible past 2000ms
+    // Guaranteed failsafe timer: under NO circumstance can splash stay visible past MAX_SPLASH_DURATION_MS
     const failsafe = setTimeout(() => {
       dismiss();
-    }, 2000);
+    }, MAX_SPLASH_DURATION_MS);
 
     return () => {
-      clearTimeout(timer);
+      clearTimeout(minTimer);
       clearTimeout(failsafe);
       try {
         document.body.style.overflow = '';
@@ -83,9 +103,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDismiss, lang }) =
       ? 'چھوڑیں ✕'
       : 'Skip • چھوڑیں ✕';
 
-  const loadingLabel = activeLang === 'en'
-    ? 'Loading Driver Dost...'
-    : 'ڈرائیور دوست لوڈ ہو رہا ہے...';
+  const loadingLabel = isSyncReady
+    ? activeLang === 'en'
+      ? 'Ready! Opening Driver Dost...'
+      : 'تیار! ڈرائیور دوست شروع ہو رہا ہے...'
+    : activeLang === 'en'
+      ? 'Syncing fuel rates, weather & data...'
+      : 'ایندھن ریٹس، موسم اور ڈیٹا سنک ہو رہا ہے...';
 
   const tapLabel = activeLang === 'en'
     ? 'Tap anywhere to continue'
