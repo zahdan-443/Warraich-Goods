@@ -37,7 +37,7 @@ export const DEFAULT_WARRAICH_MINI_MAZDA_BRANCH: BranchConfig = {
   nameEn: 'Warraich Mini Mazda Goods (Samundri)',
   addressUr: 'گڈز ٹرانسپورٹ کمپنی رجسٹرڈ 466 اڈا اوکاڑہ بائی پاس سمندری',
   addressEn: 'Goods Transport Company Regd 466 Adda Okara Bypass Samundri',
-  phoneNumbers: '0300-7285443, 0300-7249443, 0324-7220443, 0342-1979443',
+  phoneNumbers: '0300-7249443, 0324-7220443, 0300-7285443, 0342-1979443',
   ntn: '7779394-1',
   startingBiltySeq: 300,
   isHeadOffice: false,
@@ -82,18 +82,22 @@ export function getCachedBranches(): BranchConfig[] {
         if (!deduped.has(DEFAULT_HEAD_OFFICE_BRANCH_ID)) {
           deduped.set(DEFAULT_HEAD_OFFICE_BRANCH_ID, DEFAULT_HEAD_OFFICE_BRANCH);
         }
+        if (!deduped.has(WARRAICH_MINI_MAZDA_BRANCH_ID)) {
+          deduped.set(WARRAICH_MINI_MAZDA_BRANCH_ID, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH);
+        }
         return Array.from(deduped.values());
       }
     }
   } catch {
     // ignore parse errors
   }
-  return [DEFAULT_HEAD_OFFICE_BRANCH];
+  return [DEFAULT_HEAD_OFFICE_BRANCH, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH];
 }
 
 export function setCachedBranches(branches: BranchConfig[]): void {
   const map = new Map<string, BranchConfig>();
   map.set(DEFAULT_HEAD_OFFICE_BRANCH_ID, DEFAULT_HEAD_OFFICE_BRANCH);
+  map.set(WARRAICH_MINI_MAZDA_BRANCH_ID, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH);
   for (const b of branches) {
     if (b && b.id) {
       const normalized = normalizeCachedBranchRecord(b);

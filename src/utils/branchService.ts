@@ -315,8 +315,8 @@ export async function ensureWarraichMiniMazdaBranchInFirestore(): Promise<void> 
   const miniRef = doc(db, 'branches', WARRAICH_MINI_MAZDA_BRANCH_ID);
   try {
     const snap = await getDoc(miniRef);
+    const nowIso = new Date().toISOString();
     if (!snap.exists()) {
-      const nowIso = new Date().toISOString();
       await setDoc(
         miniRef,
         {
@@ -329,6 +329,23 @@ export async function ensureWarraichMiniMazdaBranchInFirestore(): Promise<void> 
       );
       const existing = getCachedBranches().filter(b => b.id !== WARRAICH_MINI_MAZDA_BRANCH_ID);
       setCachedBranches([...existing, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH]);
+    } else {
+      const normalized = normalizeFetchedBranch(snap.data() as BranchConfig, snap.id);
+      const existing = getCachedBranches().filter(b => b.id !== WARRAICH_MINI_MAZDA_BRANCH_ID);
+      setCachedBranches([...existing, normalized]);
+    }
+
+    const biltyCounterRef = doc(db, 'branches', WARRAICH_MINI_MAZDA_BRANCH_ID, 'counters', 'bilty');
+    const biltyCounterSnap = await getDoc(biltyCounterRef).catch(() => null);
+    if (biltyCounterSnap && !biltyCounterSnap.exists()) {
+      const seedVal = Math.max(0, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.startingBiltySeq - 1);
+      await setDoc(biltyCounterRef, {
+        branchId: WARRAICH_MINI_MAZDA_BRANCH_ID,
+        nextSeq: seedVal + 1,
+        currentValue: seedVal,
+        value: seedVal,
+        updatedAt: nowIso
+      }).catch(() => {});
     }
   } catch (err) {
     logBranchFirestoreWarning(err, BranchFirestoreOp.WRITE, `branches/${WARRAICH_MINI_MAZDA_BRANCH_ID}`);

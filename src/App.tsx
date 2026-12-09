@@ -915,8 +915,13 @@ export default function App() {
         setCurrentUid(uid);
       }
 
-      // Refresh bilty access immediately (Confidential: Strictly App Owner)
+      // Refresh bilty access & Creator branches immediately (Confidential: Strictly App Owner)
       if (isOwnerEmail) {
+        setBranches(getCachedBranches());
+        void ensureSamundriBranchInFirestore()
+          .then(() => ensureWarraichMiniMazdaBranchInFirestore())
+          .then(() => setBranches(getCachedBranches()))
+          .catch(() => {});
         try {
           const config = await getBiltyAccessConfig();
           setBiltyAllowedUIDs(config.allowedUIDs);
@@ -1298,8 +1303,15 @@ export default function App() {
               setBiltyAllowedEmails(config.allowedEmails);
             });
           }
-          ensureSamundriBranchInFirestore().catch(() => {});
-          ensureWarraichMiniMazdaBranchInFirestore().catch(() => {});
+          setBranches(getCachedBranches());
+          Promise.all([
+            ensureSamundriBranchInFirestore(),
+            ensureWarraichMiniMazdaBranchInFirestore()
+          ])
+            .then(() => {
+              setBranches(getCachedBranches());
+            })
+            .catch(() => {});
           if (!unsubBranches) {
             unsubBranches = subscribeToBranchesForOwner((list) => {
               setBranches(list);

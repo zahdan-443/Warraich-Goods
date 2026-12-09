@@ -2,8 +2,8 @@
   "upstreamRepo": "imranhaider443786/Warracich-Mini-Mazda",
   "upstreamUrl": "https://github.com/imranhaider443786/Warracich-Mini-Mazda",
   "upstreamBranch": "main",
-  "lastSyncedCommit": "902ce55d67e7687ef3e0b199068141706bad19f2",
-  "lastSyncedAt": "2026-12-09T09:58:00Z",
+  "lastSyncedCommit": "fd6ed2f607cb7a90f47008d546e402d3df0cb26c",
+  "lastSyncedAt": "2026-12-09T11:02:00Z",
   "protectedPaths": [
     "android/app/src/main/AndroidManifest.xml",
     "public/*.png",

@@ -48,7 +48,7 @@ import { PrivacyPolicyModal } from '../PrivacyPolicyModal';
 import { TollCalculatorModal } from '../TollCalculatorModal';
 import { checkExpiringDocuments, processExpiryNotifications, ExpiringDocumentItem } from '../../utils/documentExpiry';
 import { resolveEffectiveCompanyDetails } from '../../utils/addaBillingStorage';
-import { formatSalutationGreeting, isOwnerEmail } from '../../utils/authUtils';
+import { formatSalutationGreeting, isMiniMazdaBranch, isOwnerEmail } from '../../utils/authUtils';
 import { PALM_STORE_URL } from '../../utils/externalLinks';
 
 // Embedded high-resolution base64 images - 100% offline proof, zero 404s, works across all Android PWA & APK wrappers
@@ -425,7 +425,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       aria-label={lang === 'ur' ? 'برانچ منتخب کریں' : 'Select Active Branch'}
                       value={activeBranch?.id || branches[0]?.id || 'head'}
                       onChange={(e) => onSelectBranch(e.target.value)}
-                      className="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl px-2.5 py-1.5 text-xs font-bold cursor-pointer focus:outline-none"
+                      className="bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 rounded-xl px-2.5 py-1.5 text-xs font-bold cursor-pointer focus:outline-none"
                     >
                       {branches.map((br) => (
                         <option key={br.id} value={br.id} className="text-slate-900 bg-white">
@@ -441,6 +441,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               </div>
 
+              {/* Creator Quick Branch Switcher Strip */}
+              {isCreatorUser && onSelectBranch && branches && branches.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5" data-testid="creator-branch-switcher">
+                  {branches.map((br) => {
+                    const isCurrent = br.id === (activeBranch?.id || branches[0]?.id);
+                    return (
+                      <button
+                        key={br.id}
+                        type="button"
+                        onClick={() => onSelectBranch(br.id)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                          isCurrent
+                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-xs'
+                            : 'bg-white/10 hover:bg-white/20 text-sky-100 border-white/15'
+                        }`}
+                      >
+                        {lang === 'ur' ? br.nameUr : br.nameEn}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Strictly 2 Primary Buttons */}
               <div className={`grid gap-2.5 sm:gap-3 ${isBiltyAuthorized && canCreateBilty ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                 <button
@@ -455,7 +478,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 {isBiltyAuthorized && canCreateBilty && (
                   <button
                     type="button"
-                    onClick={() => onNavigate('bilty', 'create')}
+                    onClick={() => onNavigate(isMiniMazdaBranch(activeBranch) ? 'addaPanel' : 'bilty', 'create')}
                     className="w-full min-h-[48px] px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl shadow-xs cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-95 border border-emerald-400/30"
                   >
                     <Plus className="w-4 h-4 shrink-0" />

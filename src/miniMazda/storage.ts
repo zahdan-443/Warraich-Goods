@@ -135,12 +135,34 @@ export function migrateStationerySettings(
     merged.mottoUrdu = DEFAULT_BILTY_STATIONERY.mottoUrdu;
   }
 
+  const oldDefaultPhones = [
+    '0300-7285443',
+    '0300-7249443',
+    '0324-7220443',
+    '0342-1979443',
+  ];
+  const savedPhones = Array.isArray(existing?.primaryContactPhones)
+    ? existing.primaryContactPhones.map((p) => String(p).trim()).filter(Boolean)
+    : [];
+  const isOldDefaultPhones =
+    savedPhones.length === 0 ||
+    (savedPhones.length === oldDefaultPhones.length &&
+      savedPhones.every((p, idx) => p === oldDefaultPhones[idx]));
+
+  const rawContactTitle = existing?.primaryContactTitle?.trim() || '';
   if (
-    existing?.primaryContactTitle === 'عمران حیدر وڑائچ · سمندری والے' ||
-    existing?.primaryContactTitle === 'عمران حیدر وڑائچ سمندری'
+    !rawContactTitle ||
+    rawContactTitle === 'عمران حیدر وڑائچ سمندری والے' ||
+    rawContactTitle === 'عمران حیدر وڑائچ · سمندری والے' ||
+    rawContactTitle === 'عمران حیدر وڑائچ سمندری' ||
+    rawContactTitle === 'عمران حیدر وڑائچ'
   ) {
     merged.primaryContactTitle = DEFAULT_BILTY_STATIONERY.primaryContactTitle;
   }
+
+  merged.primaryContactPhones = isOldDefaultPhones
+    ? [...DEFAULT_BILTY_STATIONERY.primaryContactPhones]
+    : savedPhones;
 
   return merged;
 }

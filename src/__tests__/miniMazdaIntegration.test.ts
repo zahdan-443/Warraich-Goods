@@ -6,14 +6,21 @@ import {
   isMiniMazdaBranch,
 } from '../utils/authUtils';
 import {
+  DEFAULT_HEAD_OFFICE_BRANCH,
   DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
   clearLocalBranchAndAddaCachesSync,
   getCachedBranchById,
+  getCachedBranches,
   setCachedBranches,
 } from '../utils/branchContext';
 import {
+  DEFAULT_BILTY_STATIONERY,
+  splitContactNameAndNickname,
+} from '../miniMazda/i18n';
+import {
   computeMiniMazdaKiraya,
   mergeImportedDriverSheets,
+  migrateStationerySettings,
 } from '../miniMazda/storage';
 import { buildSavedContactsDirectory } from '../miniMazda/contacts';
 import { clearDriveAccessToken, getDriveAccessToken } from '../miniMazda/driveAuth';
@@ -68,6 +75,44 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     const hydrated = getCachedBranchById(WARRAICH_MINI_MAZDA_BRANCH_ID);
     expect(hydrated?.addaFlavor).toBe('mini_mazda');
     expect(hydrated?.startingBiltySeq).toBe(300);
+  });
+
+  it('always includes warraich_mini_mazda in getCachedBranches even when legacy cache only held head office', () => {
+    expect(getCachedBranches().map((b) => b.id)).toEqual(
+      expect.arrayContaining([DEFAULT_HEAD_OFFICE_BRANCH.id, WARRAICH_MINI_MAZDA_BRANCH_ID])
+    );
+
+    localStorage.setItem('wg_branches_cache_v1', JSON.stringify([DEFAULT_HEAD_OFFICE_BRANCH]));
+    const restored = getCachedBranches();
+    expect(restored.length).toBeGreaterThanOrEqual(2);
+    expect(restored.some((b) => b.id === WARRAICH_MINI_MAZDA_BRANCH_ID)).toBe(true);
+
+    // Preserves paused/edited state when explicitly cached or returned from Firestore
+    setCachedBranches([
+      DEFAULT_HEAD_OFFICE_BRANCH,
+      { ...DEFAULT_WARRAICH_MINI_MAZDA_BRANCH, active: false, phoneNumbers: '0300-1111111' },
+    ]);
+    const updated = getCachedBranchById(WARRAICH_MINI_MAZDA_BRANCH_ID);
+    expect(updated?.active).toBe(false);
+    expect(updated?.phoneNumbers).toBe('0300-1111111');
+  });
+
+  it('splits contact name and bracketed nickname and migrates legacy stationery defaults (fd6ed2f)', () => {
+    expect(splitContactNameAndNickname('عمران حیدر وڑائچ (چاچا وڑائچ)')).toEqual({
+      mainName: 'عمران حیدر وڑائچ',
+      nickname: '(چاچا وڑائچ)',
+    });
+    expect(splitContactNameAndNickname('اصغر مغل')).toEqual({
+      mainName: 'اصغر مغل',
+      nickname: '',
+    });
+
+    const migrated = migrateStationerySettings({
+      primaryContactTitle: 'عمران حیدر وڑائچ سمندری والے',
+      primaryContactPhones: ['0300-7285443', '0300-7249443', '0324-7220443', '0342-1979443'],
+    });
+    expect(migrated.primaryContactTitle).toBe(DEFAULT_BILTY_STATIONERY.primaryContactTitle);
+    expect(migrated.primaryContactPhones).toEqual(DEFAULT_BILTY_STATIONERY.primaryContactPhones);
   });
 
   it('computes kiraya, base payable, optional bilty/mazdoori extras, and omits zero extra charges', () => {

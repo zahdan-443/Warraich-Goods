@@ -548,9 +548,9 @@ describe('Step 4: Scoped Sync Engine, Incremental Cursors, Head Migration, Wipe-
     ]);
     saveAddaBillsList(LAHORE_BRANCH.id, []);
 
-    // Creator export collects BOTH head and lahore_badami, with legalVault stripped
+    // Creator export collects head, lahore_badami, and warraich_mini_mazda, with legalVault stripped
     const creatorBackups = collectAuthorizedBranchBackups();
-    expect(Object.keys(creatorBackups).sort()).toEqual(['head', LAHORE_BRANCH.id].sort());
+    expect(Object.keys(creatorBackups).sort()).toEqual(['head', LAHORE_BRANCH.id, 'warraich_mini_mazda'].sort());
     expect(creatorBackups.head.bilties[0].legalVault).toBeUndefined();
     expect(creatorBackups[LAHORE_BRANCH.id].addaFreight).toHaveLength(1);
 
@@ -574,11 +574,11 @@ describe('Step 4: Scoped Sync Engine, Incremental Cursors, Head Migration, Wipe-
     const ownerCollected = collectAuthorizedBranchBackups();
     expect(Object.keys(ownerCollected)).toEqual([LAHORE_BRANCH.id]);
 
-    // Clear Lahore Adda locally and restore as Branch Owner -> head skipped, lahore_badami restored
+    // Clear Lahore Adda locally and restore as Branch Owner -> head + warraich_mini_mazda skipped, lahore_badami restored
     saveAddaPendingFreightList(LAHORE_BRANCH.id, []);
     const ownerRestore = applyAuthorizedBranchBackups(creatorBackups, 'overwrite');
     expect(ownerRestore.restoredBranches).toBe(1);
-    expect(ownerRestore.skippedUnauthorizedBranches).toBe(1);
+    expect(ownerRestore.skippedUnauthorizedBranches).toBe(2);
     expect(getAddaPendingFreight(LAHORE_BRANCH.id)).toHaveLength(1);
     expect(getAddaBills(LAHORE_BRANCH.id)).toEqual([]);
 
