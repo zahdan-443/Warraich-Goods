@@ -18,10 +18,18 @@ export const OWNER_EMAIL = 'warraichgoods43@gmail.com';
 export const DEFAULT_AUTHORIZED_EMAILS: readonly string[] = [OWNER_EMAIL];
 export const DEFAULT_HEAD_OFFICE_BRANCH_ID = 'head';
 export const LEGACY_HEAD_OFFICE_BRANCH_ID = 'samundri';
+export const WARRAICH_MINI_MAZDA_BRANCH_ID = 'warraich_mini_mazda';
 
 export function isHeadOfficeBranchId(branchId?: string | null): boolean {
   const clean = String(branchId || '').trim();
   return clean === DEFAULT_HEAD_OFFICE_BRANCH_ID || clean === LEGACY_HEAD_OFFICE_BRANCH_ID;
+}
+
+export function isMiniMazdaBranch(
+  branch?: Pick<BranchConfig, 'id' | 'addaFlavor'> | null
+): boolean {
+  if (!branch) return false;
+  return branch.addaFlavor === 'mini_mazda' || branch.id === WARRAICH_MINI_MAZDA_BRANCH_ID;
 }
 
 export function normalizeSalutation(sal?: string | null): BranchSalutation {

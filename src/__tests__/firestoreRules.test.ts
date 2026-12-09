@@ -117,4 +117,18 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain('match /accountDeletionRequests/{requestId}');
     expect(rulesContent).toContain('match /activityLog/{logId}');
   });
+
+  it('should lock addaFlavor on non-creator branch updates and enforce isolated miniMazda subcollections', () => {
+    expect(rulesContent).toContain("'addaFlavor'");
+    expect(rulesContent).toContain('function isValidMiniMazdaBase(branchId, docId)');
+    expect(rulesContent).toContain('match /miniMazdaDrivers/{driverId}');
+    expect(rulesContent).toContain('match /miniMazdaOrders/{orderId}');
+    expect(rulesContent).toContain('match /miniMazdaRooznamcha/{entryId}');
+    expect(rulesContent).toContain('match /miniMazdaBilties/{biltyId}');
+    expect(rulesContent).toContain('match /miniMazdaSettings/{settingId}');
+    expect(rulesContent).toContain("settingId == 'default'");
+    expect(rulesContent).toContain('hasBranchBiltyDelete(branchId)');
+    expect(rulesContent).toContain("affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt'])");
+  });
 });
+

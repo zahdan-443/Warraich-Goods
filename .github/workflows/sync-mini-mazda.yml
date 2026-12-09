@@ -1,0 +1,175 @@
+name: Sync Warraich Mini Mazda Upstream
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_snapshot:
+        description: 'Generate review PR snapshot even if upstream SHA matches'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-upstream:
+    name: Check & Stage Warracich-Mini-Mazda Updates
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Driver Dost Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check Upstream Commit SHA
+        id: upstream
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const { execSync } = require('node:child_process');
+
+          const manifest = JSON.parse(fs.readFileSync('mini-mazda-upstream.json', 'utf8'));
+          const repoUrl = `https://github.com/${manifest.upstreamRepo}.git`;
+          const branch = manifest.upstreamBranch || 'main';
+          const raw = execSync(`git ls-remote ${repoUrl} refs/heads/${branch}`, { encoding: 'utf8' }).trim();
+          const latestSha = raw.split(/\s+/)[0] || '';
+          if (!latestSha) {
+            throw new Error(`Could not resolve upstream HEAD for ${repoUrl} (${branch})`);
+          }
+          const changed = latestSha !== manifest.lastSyncedCommit;
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `latest_sha=${latestSha}\n`);
+          fs.appendFileSync(out, `last_sha=${manifest.lastSyncedCommit}\n`);
+          fs.appendFileSync(out, `has_updates=${changed}\n`);
+          fs.appendFileSync(out, `repo=${manifest.upstreamRepo}\n`);
+          fs.appendFileSync(out, `branch=${branch}\n`);
+          EOF
+
+      - name: Stage Upstream Diffs & Updated Manifest
+        if: steps.upstream.outputs.has_updates == 'true' || github.event.inputs.force_snapshot == 'true'
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/wmm-upstream-sync
+          git clone --depth=50 --branch "${{ steps.upstream.outputs.branch }}" "https://github.com/${{ steps.upstream.outputs.repo }}.git" /tmp/wmm-upstream-sync
+
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execSync } = require('node:child_process');
+
+          const upstreamDir = '/tmp/wmm-upstream-sync';
+          const manifestPath = 'mini-mazda-upstream.json';
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+          const prevSha = manifest.lastSyncedCommit;
+          const latestSha = process.env.LATEST_SHA;
+
+          let changedFiles = [];
+          let commitLog = '';
+          try {
+            changedFiles = execSync(`git -C ${upstreamDir} diff --name-only ${prevSha}..HEAD`, { encoding: 'utf8' })
+              .split('\n')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            commitLog = execSync(`git -C ${upstreamDir} log --oneline ${prevSha}..HEAD`, { encoding: 'utf8' }).trim();
+          } catch {
+            changedFiles = Object.keys(manifest.fileMappings || {});
+            commitLog = execSync(`git -C ${upstreamDir} log -n 10 --oneline`, { encoding: 'utf8' }).trim();
+          }
+
+          const reviewDir = path.join('.upstream-mini-mazda');
+          fs.rmSync(reviewDir, { recursive: true, force: true });
+          fs.mkdirSync(reviewDir, { recursive: true });
+
+          const mappedEntries = [];
+          for (const upPath of changedFiles) {
+            const srcFile = path.join(upstreamDir, upPath);
+            if (fs.existsSync(srcFile) && fs.statSync(srcFile).isFile()) {
+              const stagedDest = path.join(reviewDir, 'files', upPath);
+              fs.mkdirSync(path.dirname(stagedDest), { recursive: true });
+              fs.copyFileSync(srcFile, stagedDest);
+            }
+            const localTarget = manifest.fileMappings?.[upPath] || '(unmapped — review manually)';
+            mappedEntries.push(`- \`${upPath}\` -> \`${localTarget}\``);
+          }
+
+          const report = [
+            `# Warracich-Mini-Mazda Upstream Update Report`,
+            ``,
+            `- **Upstream Repo**: \`${manifest.upstreamRepo}\` (\`${manifest.upstreamBranch}\`)`,
+            `- **Previous Synced Commit**: \`${prevSha}\``,
+            `- **New Upstream Commit**: \`${latestSha}\``,
+            `- **Checked At**: ${new Date().toISOString()}`,
+            ``,
+            `## Commits Since Last Sync`,
+            '```text',
+            commitLog || '(no commit diff log available)',
+            '```',
+            ``,
+            `## Changed Files & Driver Dost Mapping`,
+            mappedEntries.length ? mappedEntries.join('\n') : '- (none)',
+            ``,
+            `## Merge Guardrails (Must Verify Before Merging)`,
+            `1. Port desired changes into mapped \`src/miniMazda/*\` files while preserving Capacitor exports (\`nativeExport.ts\`, \`externalLinks.ts\`) and Firestore branch isolation.`,
+            `2. Do NOT add QR codes to \`src/miniMazda/components/OfficialBiltySheet.tsx\` or \`src/miniMazda/pdfGenerator.ts\`.`,
+            `3. Do NOT write Mini Mazda bilties into \`publicBiltyVerifications\`.`,
+            `4. Keep \`android/app/src/main/AndroidManifest.xml\` and \`/public/*.png\` completely untouched.`,
+            ``
+          ].join('\n');
+
+          fs.writeFileSync(path.join(reviewDir, 'UPSTREAM_CHANGES.md'), report);
+
+          manifest.lastSyncedCommit = latestSha;
+          manifest.lastSyncedAt = new Date().toISOString();
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+          EOF
+        env:
+          LATEST_SHA: ${{ steps.upstream.outputs.latest_sha }}
+
+      - name: Setup Node.js Environment
+        if: steps.upstream.outputs.has_updates == 'true' || github.event.inputs.force_snapshot == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Verify Lint & Unit Tests Before Opening PR
+        if: steps.upstream.outputs.has_updates == 'true' || github.event.inputs.force_snapshot == 'true'
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || 'AIzaSyDummyCIKey0000000000000000000' }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN || 'driver-dost-ci.firebaseapp.com' }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'driver-dost-ci' }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET || 'driver-dost-ci.appspot.com' }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456789012' }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID || '1:123456789012:web:abcdef123456' }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_FIREBASE_MEASUREMENT_ID || 'G-DUMMYCI123' }}
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm run lint
+          npm run test
+
+      - name: Verify Protected Files Remain Untouched
+        if: steps.upstream.outputs.has_updates == 'true' || github.event.inputs.force_snapshot == 'true'
+        run: |
+          if git status --porcelain -- android/app/src/main/AndroidManifest.xml public/*.png | grep -q .; then
+            echo "ERROR: Protected files (AndroidManifest.xml or public/*.png) were modified!"
+            exit 1
+          fi
+          rm -rf /tmp/wmm-upstream-sync
+
+      - name: Create or Update Upstream Sync Pull Request
+        if: steps.upstream.outputs.has_updates == 'true' || github.event.inputs.force_snapshot == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(mini-mazda): stage upstream update ${{ steps.upstream.outputs.latest_sha }}"
+          branch: chore/sync-mini-mazda-upstream
+          base: main
+          title: "chore(mini-mazda): upstream updates from Warracich-Mini-Mazda"
+          body-path: .upstream-mini-mazda/UPSTREAM_CHANGES.md
+          labels: |
+            mini-mazda
+            upstream-sync
+          delete-branch: false

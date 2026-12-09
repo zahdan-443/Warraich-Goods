@@ -1,0 +1,217 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  WARRAICH_MINI_MAZDA_BRANCH_ID,
+  isMiniMazdaBranch,
+} from '../utils/authUtils';
+import {
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+  clearLocalBranchAndAddaCachesSync,
+  getCachedBranchById,
+  setCachedBranches,
+} from '../utils/branchContext';
+import {
+  computeMiniMazdaKiraya,
+  mergeImportedDriverSheets,
+} from '../miniMazda/storage';
+import { buildSavedContactsDirectory } from '../miniMazda/contacts';
+import { clearDriveAccessToken, getDriveAccessToken } from '../miniMazda/driveAuth';
+import type { BiltyRecord, DriverEntry, OrderEntry } from '../miniMazda/types';
+
+function setupMemoryStorage() {
+  const store: Record<string, string> = {};
+  globalThis.localStorage = {
+    getItem: (key: string) => (key in store ? store[key] : null),
+    setItem: (key: string, val: string) => {
+      store[key] = String(val);
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      Object.keys(store).forEach((k) => delete store[k]);
+    },
+    key: (i: number) => Object.keys(store)[i] || null,
+    get length() {
+      return Object.keys(store).length;
+    },
+  } as unknown as Storage;
+}
+
+describe('Warraich Mini Mazda Adda Integration', () => {
+  beforeEach(() => {
+    setupMemoryStorage();
+    localStorage.clear();
+    clearDriveAccessToken();
+  });
+
+  it('seeds canonical Warraich Mini Mazda branch defaults with addaFlavor mini_mazda and startingBiltySeq 300', () => {
+    expect(WARRAICH_MINI_MAZDA_BRANCH_ID).toBe('warraich_mini_mazda');
+    expect(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.id).toBe(WARRAICH_MINI_MAZDA_BRANCH_ID);
+    expect(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.addaFlavor).toBe('mini_mazda');
+    expect(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.branchCode).toBe('WMM');
+    expect(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.startingBiltySeq).toBe(300);
+    expect(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.phoneNumbers).toContain('0300-7285443');
+
+    expect(isMiniMazdaBranch(DEFAULT_WARRAICH_MINI_MAZDA_BRANCH)).toBe(true);
+    expect(isMiniMazdaBranch({ id: 'custom_mini', addaFlavor: 'mini_mazda' })).toBe(true);
+    expect(isMiniMazdaBranch({ id: 'head', addaFlavor: 'standard' })).toBe(false);
+
+    setCachedBranches([
+      {
+        ...DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+        addaFlavor: undefined,
+        startingBiltySeq: 0,
+      },
+    ]);
+    const hydrated = getCachedBranchById(WARRAICH_MINI_MAZDA_BRANCH_ID);
+    expect(hydrated?.addaFlavor).toBe('mini_mazda');
+    expect(hydrated?.startingBiltySeq).toBe(300);
+  });
+
+  it('computes kiraya, base payable, optional bilty/mazdoori extras, and omits zero extra charges', () => {
+    const basic = computeMiniMazdaKiraya({
+      freightAmount: 25000,
+      advancePaid: 10000,
+      biltyFee: 0,
+      mazdooriFee: 0,
+    });
+    expect(basic.totalFreight).toBe(25000);
+    expect(basic.advancePaid).toBe(10000);
+    expect(basic.basePayable).toBe(15000);
+    expect(basic.hasExtraCharges).toBe(false);
+    expect(basic.finalPayable).toBe(15000);
+
+    const withExtras = computeMiniMazdaKiraya({
+      freightAmount: 25000,
+      advancePaid: 10000,
+      biltyFee: 500,
+      mazdooriFee: 1200,
+    });
+    expect(withExtras.hasExtraCharges).toBe(true);
+    expect(withExtras.finalPayable).toBe(16700);
+  });
+
+  it('deduplicates saved contacts across drivers, orders, and bilties', () => {
+    const drivers: DriverEntry[] = [
+      {
+        id: 'd1',
+        date: '2026-12-01',
+        time: '09:00',
+        gariNumber: 'FDK-5488',
+        gariFeet: '18',
+        city: 'Lahore',
+        driverName: 'Niamat',
+        mobileNumber: '0300-7285443',
+        weightCapacity: '5',
+        weightUnit: 'Tons',
+        status: 'Available',
+        notes: '',
+        updatedAt: 1000,
+      },
+    ];
+    const orders: OrderEntry[] = [
+      {
+        id: 'o1',
+        date: '2026-12-01',
+        customerName: 'Usman Traders',
+        customerMobile: '03011234567',
+        goodsType: 'Fertilizer',
+        weight: '4 Tons',
+        pickupLocation: 'Samundri',
+        dropoffLocation: 'Multan',
+        estimateFare: 22000,
+        notes: '',
+        updatedAt: 1000,
+      },
+    ];
+    const bilties: BiltyRecord[] = [
+      {
+        id: 'b1',
+        biltyNumber: '300',
+        date: '2026-12-01',
+        gariNumber: 'FDK-5488',
+        driverName: 'Niamat',
+        driverPhone: '3007285443',
+        senderName: 'Al-Noor',
+        senderPhone: '03219876543',
+        receiverName: 'Bilal Corp',
+        receiverPhone: '03011234567',
+        fromCity: 'Samundri',
+        toCity: 'Lahore',
+        packagesCount: '40',
+        goodsDescription: 'Rice',
+        weight: '5 Tons',
+        freightAmount: 20000,
+        advancePaid: 5000,
+        biltyFee: 0,
+        mazdooriFee: 0,
+        balanceDue: 15000,
+        paymentType: 'To-Pay',
+        notes: '',
+        updatedAt: 1000,
+      },
+    ];
+
+    const directory = buildSavedContactsDirectory(drivers, orders, bilties);
+    const digitsKeys = directory.map((c) => c.id);
+    expect(digitsKeys).toContain('p_3007285443');
+    expect(digitsKeys).toContain('p_3011234567');
+    expect(digitsKeys).toContain('p_3219876543');
+    expect(directory.length).toBe(3);
+  });
+
+  it('respects tombstone IDs when merging pre-imported driver sheet rows', () => {
+    const initial = mergeImportedDriverSheets([], []);
+    expect(initial.merged.length).toBeGreaterThan(10);
+    const firstId = initial.merged[0].id;
+
+    const afterDelete = mergeImportedDriverSheets([], [firstId]);
+    expect(afterDelete.merged.some((d) => d.id === firstId)).toBe(false);
+    expect(afterDelete.merged.length).toBe(initial.merged.length - 1);
+  });
+
+  it('clears wg_v3_mini_mazda_* caches on branch reset while preserving personal guest data', () => {
+    localStorage.setItem('wg_v3_mini_mazda_branch_warraich_mini_mazda', '{"version":2}');
+    localStorage.setItem('wg_v3_mini_mazda_tombstones_warraich_mini_mazda', '{"drivers":["d1"]}');
+    localStorage.setItem('wg_v2_guest_trips', '[{"id":"guest1"}]');
+
+    clearLocalBranchAndAddaCachesSync({ preserveBranchesMetadata: true });
+
+    expect(localStorage.getItem('wg_v3_mini_mazda_branch_warraich_mini_mazda')).toBeNull();
+    expect(localStorage.getItem('wg_v3_mini_mazda_tombstones_warraich_mini_mazda')).toBeNull();
+    expect(localStorage.getItem('wg_v2_guest_trips')).toBe('[{"id":"guest1"}]');
+  });
+
+  it('keeps Google Drive access tokens strictly in memory and clears cleanly', () => {
+    clearDriveAccessToken();
+    expect(getDriveAccessToken()).toBeNull();
+    const keys = Object.keys(localStorage);
+    expect(keys.some((k) => k.toLowerCase().includes('access_token'))).toBe(false);
+  });
+
+  it('never renders QR codes or touches publicBiltyVerifications in Mini Mazda slip components', () => {
+    const sheetSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/OfficialBiltySheet.tsx'),
+      'utf8'
+    );
+    const pdfSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/pdfGenerator.ts'),
+      'utf8'
+    );
+    const workspaceSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/MiniMazdaWorkspace.tsx'),
+      'utf8'
+    );
+    const storageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/storage.ts'),
+      'utf8'
+    );
+
+    for (const src of [sheetSrc, pdfSrc, workspaceSrc, storageSrc]) {
+      expect(src).not.toMatch(/publicBiltyVerifications/);
+      expect(src).not.toMatch(/QRCode|qrcode/);
+    }
+  });
+});

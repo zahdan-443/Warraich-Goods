@@ -138,6 +138,21 @@ service cloud.firestore {
         (hasBranchAddaBillManager(branchId) || (hasBranchAddaWrite(branchId) && prevStatus == 'pending' && nextStatus in ['pending', 'cancelled']));
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMiniMazdaBase(branchId, docId) {
+      let data = request.resource.data;
+      return isValidId(docId) &&
+        data.id is string &&
+        data.id == docId &&
+        data.branchId is string &&
+        data.branchId == branchId &&
+        (!('updatedAt' in data) || data.updatedAt is number) &&
+        (!('_deleted' in data) || data._deleted is bool);
+    }
+
     // Helper function to prevent non-owners from promoting themselves or setting admin/owner roles
     function isNotSelfPromoting() {
       return isOwner() || (
@@ -307,7 +322,7 @@ service cloud.firestore {
         isBranchOwner(branchId) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'id', 'active', 'startingBiltySeq', 'ownerEmail', 'isHeadOffice', 'createdBy',
-          'branchCode', 'ntn', 'companyHeaderUr', 'companyHeaderEn',
+          'branchCode', 'addaFlavor', 'ntn', 'companyHeaderUr', 'companyHeaderEn',
           'proprietorNameUr', 'proprietorNameEn', 'taglineUr'
         ])
       );
@@ -469,6 +484,52 @@ service cloud.firestore {
       match /khataDailyExpenses/{expenseId} {
         allow read: if isOwner();
         allow write: if false;
+      }
+
+      // Branch-scoped isolated Warraich Mini Mazda workspace collections
+      match /miniMazdaDrivers/{driverId} {
+        allow read: if hasBranchAddaRead(branchId);
+        allow create, update: if hasBranchAddaWrite(branchId) && isValidMiniMazdaBase(branchId, driverId);
+        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+      }
+
+      match /miniMazdaOrders/{orderId} {
+        allow read: if hasBranchAddaRead(branchId);
+        allow create, update: if hasBranchAddaWrite(branchId) && isValidMiniMazdaBase(branchId, orderId);
+        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+      }
+
+      match /miniMazdaRooznamcha/{entryId} {
+        allow read: if hasBranchAddaRead(branchId);
+        allow create, update: if hasBranchAddaBillManager(branchId) &&
+                                 isValidMiniMazdaBase(branchId, entryId) &&
+                                 (!('amount' in request.resource.data) || request.resource.data.amount is number);
+        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+      }
+
+      match /miniMazdaBilties/{biltyId} {
+        allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
+        allow create, update: if hasBranchBiltyWrite(branchId) &&
+                                 isValidMiniMazdaBase(branchId, biltyId) &&
+                                 (!('_deleted' in request.resource.data && request.resource.data._deleted == true) || hasBranchBiltyDelete(branchId));
+        allow delete: if hasBranchBiltyDelete(branchId);
+      }
+
+      match /miniMazdaSettings/{settingId} {
+        allow read: if hasBranchAddaRead(branchId) || hasBranchBiltyRead(branchId);
+        allow create: if (isBranchOwner(branchId) || hasBranchAddaBillManager(branchId) || hasBranchBiltyWrite(branchId)) &&
+                         settingId == 'default' &&
+                         request.resource.data.branchId is string &&
+                         request.resource.data.branchId == branchId;
+        allow update: if settingId == 'default' &&
+                         request.resource.data.branchId is string &&
+                         request.resource.data.branchId == branchId &&
+                         (
+                           isBranchOwner(branchId) ||
+                           hasBranchAddaBillManager(branchId) ||
+                           (hasBranchBiltyWrite(branchId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt']))
+                         );
+        allow delete: if isOwner();
       }
     }
 

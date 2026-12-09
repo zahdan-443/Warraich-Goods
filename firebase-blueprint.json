@@ -203,6 +203,8 @@
       "properties": {
         "id": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
         "code": { "type": "string", "maxLength": 16 },
+        "branchCode": { "type": "string", "maxLength": 16 },
+        "addaFlavor": { "type": "string", "enum": ["standard", "mini_mazda"] },
         "nameUr": { "type": "string", "maxLength": 160 },
         "nameEn": { "type": "string", "maxLength": 160 },
         "addressUr": { "type": "string", "maxLength": 300 },
@@ -224,6 +226,124 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "nameUr", "nameEn", "addressUr", "addressEn", "phone", "startingBiltySeq", "active"]
+    },
+    "MiniMazdaDriver": {
+      "title": "MiniMazdaDriver",
+      "description": "Branch-scoped driver and Mini Mazda vehicle availability register entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "time": { "type": "string", "maxLength": 16 },
+        "gariNumber": { "type": "string", "maxLength": 64 },
+        "gariFeet": { "type": "string", "maxLength": 32 },
+        "city": { "type": "string", "maxLength": 120 },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "mobileNumber": { "type": "string", "maxLength": 64 },
+        "weightCapacity": { "type": "string", "maxLength": 64 },
+        "weightUnit": { "type": "string", "enum": ["Tons", "Mann", "Kg"] },
+        "status": { "type": "string", "enum": ["Available", "Loaded", "Dispatched"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "number" },
+        "_deleted": { "type": "boolean" },
+        "_deletedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "branchId", "updatedAt"]
+    },
+    "MiniMazdaOrder": {
+      "title": "MiniMazdaOrder",
+      "description": "Branch-scoped Mini Mazda booking / order register entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "customerMobile": { "type": "string", "maxLength": 64 },
+        "goodsType": { "type": "string", "maxLength": 200 },
+        "weight": { "type": "string", "maxLength": 64 },
+        "pickupLocation": { "type": "string", "maxLength": 160 },
+        "dropoffLocation": { "type": "string", "maxLength": 160 },
+        "estimateFare": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "number" },
+        "_deleted": { "type": "boolean" },
+        "_deletedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "branchId", "updatedAt"]
+    },
+    "MiniMazdaBilty": {
+      "title": "MiniMazdaBilty",
+      "description": "Branch-scoped Warraich Mini Mazda Goods Urdu bilty record (never mirrored to publicBiltyVerifications)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
+        "biltyNumber": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 32 },
+        "gariNumber": { "type": "string", "maxLength": 64 },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "driverPhone": { "type": "string", "maxLength": 64 },
+        "senderName": { "type": "string", "maxLength": 160 },
+        "senderPhone": { "type": "string", "maxLength": 64 },
+        "receiverName": { "type": "string", "maxLength": 160 },
+        "receiverPhone": { "type": "string", "maxLength": 64 },
+        "fromCity": { "type": "string", "maxLength": 120 },
+        "toCity": { "type": "string", "maxLength": 120 },
+        "packagesCount": { "type": "string", "maxLength": 64 },
+        "goodsDescription": { "type": "string", "maxLength": 300 },
+        "weight": { "type": "string", "maxLength": 64 },
+        "freightAmount": { "type": "number" },
+        "advancePaid": { "type": "number" },
+        "biltyFee": { "type": "number" },
+        "mazdooriFee": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentType": { "type": "string", "enum": ["To-Pay", "Paid"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "number" },
+        "_deleted": { "type": "boolean" },
+        "_deletedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "branchId", "updatedAt"]
+    },
+    "MiniMazdaRooznamcha": {
+      "title": "MiniMazdaRooznamcha",
+      "description": "Branch-scoped Mini Mazda daily cashbook income and expense entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "_deleted": { "type": "boolean" },
+        "_deletedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "branchId", "updatedAt"]
+    },
+    "MiniMazdaSettings": {
+      "title": "MiniMazdaSettings",
+      "description": "Branch-scoped Mini Mazda adda settings, Urdu bilty stationery, WhatsApp templates, and nextBiltyNumber",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
+        "addaName": { "type": "string", "maxLength": 160 },
+        "addaNameUrdu": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "addressUrdu": { "type": "string", "maxLength": 300 },
+        "driveFolderName": { "type": "string", "maxLength": 160 },
+        "nextBiltyNumber": { "type": "number" },
+        "whatsappTemplates": { "type": "array" },
+        "biltyStationery": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["branchId", "nextBiltyNumber"]
     },
     "BranchStaffMember": {
       "title": "BranchStaffMember",
@@ -326,6 +446,26 @@
     "/branches/{branchId}/addaBills/{billId}": {
       "schema": "UserData",
       "description": "Branch-scoped isolated party freight & commission bills inside Adda Panel"
+    },
+    "/branches/{branchId}/miniMazdaDrivers/{driverId}": {
+      "schema": "MiniMazdaDriver",
+      "description": "Branch-scoped Warraich Mini Mazda driver & vehicle register entries"
+    },
+    "/branches/{branchId}/miniMazdaOrders/{orderId}": {
+      "schema": "MiniMazdaOrder",
+      "description": "Branch-scoped Warraich Mini Mazda booking / order entries"
+    },
+    "/branches/{branchId}/miniMazdaBilties/{biltyId}": {
+      "schema": "MiniMazdaBilty",
+      "description": "Branch-scoped Warraich Mini Mazda Urdu bilty records"
+    },
+    "/branches/{branchId}/miniMazdaRooznamcha/{entryId}": {
+      "schema": "MiniMazdaRooznamcha",
+      "description": "Branch-scoped Warraich Mini Mazda daily cashbook entries"
+    },
+    "/branches/{branchId}/miniMazdaSettings/{settingId}": {
+      "schema": "MiniMazdaSettings",
+      "description": "Branch-scoped Warraich Mini Mazda stationery, templates, and counter settings"
     },
     "/branches/{branchId}/khataSettings/{settingId}": {
       "schema": "UserData",

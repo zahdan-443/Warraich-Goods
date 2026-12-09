@@ -9,7 +9,9 @@ import type { BranchConfig } from '../types';
 import {
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   LEGACY_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID,
   isHeadOfficeBranchId,
+  isMiniMazdaBranch,
   isOwnerEmail
 } from './authUtils';
 import { safeStorage } from './storageCore';
@@ -27,6 +29,21 @@ export const DEFAULT_HEAD_OFFICE_BRANCH: BranchConfig = {
   active: true
 };
 
+export const DEFAULT_WARRAICH_MINI_MAZDA_BRANCH: BranchConfig = {
+  id: WARRAICH_MINI_MAZDA_BRANCH_ID,
+  addaFlavor: 'mini_mazda',
+  branchCode: 'WMM',
+  nameUr: 'وڑائچ منی مزدا گڈز (سمندری)',
+  nameEn: 'Warraich Mini Mazda Goods (Samundri)',
+  addressUr: 'گڈز ٹرانسپورٹ کمپنی رجسٹرڈ 466 اڈا اوکاڑہ بائی پاس سمندری',
+  addressEn: 'Goods Transport Company Regd 466 Adda Okara Bypass Samundri',
+  phoneNumbers: '0300-7285443, 0300-7249443, 0324-7220443, 0342-1979443',
+  ntn: '7779394-1',
+  startingBiltySeq: 300,
+  isHeadOffice: false,
+  active: true
+};
+
 /** Backwards-compatible alias for Head Office default config */
 export const DEFAULT_SAMUNDRI_BRANCH = DEFAULT_HEAD_OFFICE_BRANCH;
 
@@ -37,11 +54,15 @@ let inMemoryActiveBranchId: string | null = null;
 
 function normalizeCachedBranchRecord(raw: BranchConfig): BranchConfig {
   const canonicalId = raw.id === LEGACY_HEAD_OFFICE_BRANCH_ID ? DEFAULT_HEAD_OFFICE_BRANCH_ID : raw.id;
+  const isMini = isMiniMazdaBranch({ id: canonicalId, addaFlavor: raw.addaFlavor });
+  const minSeq = isMini ? 1 : 1001;
+  const defaultSeq = isMini ? 300 : 1001;
   return {
     ...raw,
     id: canonicalId,
+    ...(isMini ? { addaFlavor: 'mini_mazda' as const } : raw.addaFlavor ? { addaFlavor: raw.addaFlavor } : {}),
     isHeadOffice: canonicalId === DEFAULT_HEAD_OFFICE_BRANCH_ID || Boolean(raw.isHeadOffice),
-    startingBiltySeq: Math.max(1001, Number(raw.startingBiltySeq) || 1001)
+    startingBiltySeq: Math.max(minSeq, Number(raw.startingBiltySeq) || defaultSeq)
   };
 }
 
@@ -90,7 +111,14 @@ export function getCachedBranchById(branchId?: string | null): BranchConfig | nu
   if (!branchId) return null;
   const canonical = isHeadOfficeBranchId(branchId) ? DEFAULT_HEAD_OFFICE_BRANCH_ID : branchId;
   const list = getCachedBranches();
-  return list.find(b => b.id === canonical) || (canonical === DEFAULT_HEAD_OFFICE_BRANCH_ID ? DEFAULT_HEAD_OFFICE_BRANCH : null);
+  return (
+    list.find(b => b.id === canonical) ||
+    (canonical === DEFAULT_HEAD_OFFICE_BRANCH_ID
+      ? DEFAULT_HEAD_OFFICE_BRANCH
+      : canonical === WARRAICH_MINI_MAZDA_BRANCH_ID
+      ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+      : null)
+  );
 }
 
 export function getActiveBranchId(): string | null {
@@ -152,6 +180,7 @@ function isBranchOrAddaStorageKey(key: string, preserveBranchesMetadata: boolean
     key.startsWith('wg_v3_migrated_branch_') ||
     key.startsWith('wg_v3_premigration_snapshot_branch_') ||
     key.startsWith('wg_v3_adda_') ||
+    key.startsWith('wg_v3_mini_mazda_') ||
     key.startsWith('wg_branch_staff_v1_') ||
     key.startsWith('wg_user_branch_access_v1_') ||
     key.startsWith('wg_offline_block_bilty_') ||
@@ -225,10 +254,32 @@ export async function clearLocalBranchAndAddaCaches(
     for (const k of idbOnlyKeys) {
       if (
         k.includes('_branch_') ||
+        k.includes('_mini_mazda_') ||
         k.includes('adda') ||
         (!preserveBranchesMetadata && k.includes('branches'))
       ) {
         await idbOnlyDelete(k);
+      }
+    }
+
+    if (typeof indexedDB !== 'undefined') {
+      try {
+        const idbFactory = indexedDB as unknown as {
+          databases?: () => Promise<Array<{ name?: string }>>;
+          deleteDatabase?: (name: string) => void;
+        };
+        if (typeof idbFactory.databases === 'function') {
+          const dbs = await idbFactory.databases();
+          for (const entry of dbs) {
+            if (entry?.name && entry.name.startsWith('wmm_adda_branch_')) {
+              indexedDB.deleteDatabase(entry.name);
+            }
+          }
+        } else {
+          indexedDB.deleteDatabase(`wmm_adda_branch_${WARRAICH_MINI_MAZDA_BRANCH_ID}_v1`);
+        }
+      } catch {
+        // ignore IDB database cleanup error
       }
     }
   } catch {

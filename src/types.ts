@@ -563,8 +563,12 @@ export interface BranchPermissions {
   manageBranchStaff: boolean;
 }
 
+export type AddaFlavor = 'standard' | 'mini_mazda';
+
 export interface BranchConfig {
   id: string;
+  /** Workspace flavor for the Adda Panel: standard Driver Dost ledger/bilty OR merged Warraich Mini Mazda Goods */
+  addaFlavor?: AddaFlavor;
   /** Immutable 2-3 uppercase letter branch code for non-Head branches (e.g., LHR, MLT -> WG-LHR-1001) */
   branchCode?: string;
   nameUr: string;

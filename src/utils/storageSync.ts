@@ -3003,7 +3003,10 @@ export function getStoredHighestBiltySeq(branch?: BranchConfig | null): number {
   const canonicalBranchId =
     activeBranch?.id === 'samundri' ? DEFAULT_HEAD_OFFICE_BRANCH_ID : activeBranch?.id;
   const isCustomBranch = Boolean(canonicalBranchId && canonicalBranchId !== DEFAULT_HEAD_OFFICE_BRANCH_ID);
-  const minFloor = Math.max(1000, (Number(activeBranch?.startingBiltySeq) || 1001) - 1);
+  const isMini = activeBranch?.addaFlavor === 'mini_mazda' || canonicalBranchId === 'warraich_mini_mazda';
+  const minFloor = isMini
+    ? Math.max(0, (Number(activeBranch?.startingBiltySeq) || 300) - 1)
+    : Math.max(1000, (Number(activeBranch?.startingBiltySeq) || 1001) - 1);
   let highest = minFloor;
   const maxAllowed = 999_999_999;
 
@@ -3283,7 +3286,10 @@ export async function allocateNextBiltyNumber(
     resolvedBranch?.id === 'samundri'
       ? DEFAULT_HEAD_OFFICE_BRANCH_ID
       : resolvedBranch?.id || DEFAULT_HEAD_OFFICE_BRANCH_ID;
-  const minStart = Math.max(1001, Number(resolvedBranch?.startingBiltySeq) || 1001);
+  const isMini = resolvedBranch?.addaFlavor === 'mini_mazda' || canonicalBranchId === 'warraich_mini_mazda';
+  const minStart = isMini
+    ? Math.max(1, Number(resolvedBranch?.startingBiltySeq) || 300)
+    : Math.max(1001, Number(resolvedBranch?.startingBiltySeq) || 1001);
   const baseline = getStoredHighestBiltySeq(resolvedBranch);
   const minSeed = Math.max(minStart, baseline + 1);
 
@@ -3317,7 +3323,10 @@ export function getNextBiltyNo(branch?: BranchConfig | null): string {
     resolvedBranch?.id === 'samundri'
       ? DEFAULT_HEAD_OFFICE_BRANCH_ID
       : resolvedBranch?.id || DEFAULT_HEAD_OFFICE_BRANCH_ID;
-  const minStart = Math.max(1001, Number(resolvedBranch?.startingBiltySeq) || 1001);
+  const isMini = resolvedBranch?.addaFlavor === 'mini_mazda' || canonicalBranchId === 'warraich_mini_mazda';
+  const minStart = isMini
+    ? Math.max(1, Number(resolvedBranch?.startingBiltySeq) || 300)
+    : Math.max(1001, Number(resolvedBranch?.startingBiltySeq) || 1001);
 
   const localBlock = getLocalNumberBlock(canonicalBranchId, 'bilty');
   if (localBlock) {

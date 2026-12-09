@@ -49,6 +49,7 @@ import {
   PRESET_ROLE_LABELS,
   filterStaffRosterExcludingCreator,
   getPresetPermissions,
+  isMiniMazdaBranch,
   isOwnerEmail,
   normalizeEmail,
   normalizeSalutation
@@ -98,6 +99,12 @@ import { openWhatsAppMessage } from '../../utils/externalLinks';
 import { PrintableAddaBill, formatAddaBillWhatsAppText } from '../PrintableAddaBill';
 import { OwnerBranchesPanel } from '../OwnerBranchesPanel';
 import { ConfirmDialog } from '../ConfirmDialog';
+
+const LazyMiniMazdaWorkspace = React.lazy(() =>
+  import('../../miniMazda/components/MiniMazdaWorkspace').then(m => ({
+    default: m.MiniMazdaWorkspace
+  }))
+);
 
 export type AddaSubModule =
   | 'hub'
@@ -234,6 +241,9 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   };
 
   useEffect(() => {
+    if (subModule !== 'staff' && subModule !== 'branches') {
+      setSubModule('hub');
+    }
     reloadAddaData();
     setSyncingAdda(true);
     void fetchAddaFromFirestore(branchId)
@@ -495,9 +505,15 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
     return false;
   };
 
+  const useMiniMazdaWorkspace =
+    Boolean(activeBranch && isMiniMazdaBranch(activeBranch)) &&
+    subModule !== 'staff' &&
+    subModule !== 'branches';
+
   useEffect(() => {
     const onBack = (e: Event) => {
       if (e.defaultPrevented) return;
+      if (useMiniMazdaWorkspace) return;
       if (stepBackInternal()) {
         e.preventDefault();
       }
@@ -505,6 +521,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
     window.addEventListener('app-back-button', onBack);
     return () => window.removeEventListener('app-back-button', onBack);
   }, [
+    useMiniMazdaWorkspace,
     subModule,
     pendingDeleteItem,
     pendingDeleteStaff,
@@ -1145,6 +1162,47 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       </span>
     );
   };
+
+  if (useMiniMazdaWorkspace && activeBranch) {
+    return (
+      <div
+        className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 animate-in fade-in duration-200"
+        dir={isUr ? 'rtl' : 'ltr'}
+      >
+        <React.Suspense
+          fallback={
+            <div className="p-8 text-center text-xs font-bold text-slate-500">
+              {isUr ? 'منی مزدا سسٹم لوڈ ہو رہا ہے...' : 'Loading Mini Mazda Workspace...'}
+            </div>
+          }
+        >
+          <LazyMiniMazdaWorkspace
+            lang={lang}
+            activeBranch={activeBranch}
+            branches={branches}
+            branchPermissions={branchPermissions}
+            isCreator={isCreator}
+            isBranchOwnerUser={isBranchOwnerUser}
+            canManageStaff={canManageStaff}
+            onSelectBranch={onSelectBranch}
+            onOpenStaff={() => {
+              setSubModule('staff');
+              setNotice(null);
+            }}
+            onOpenBranches={
+              isCreator
+                ? () => {
+                    setSubModule('branches');
+                    setNotice(null);
+                  }
+                : undefined
+            }
+            onStepBack={onStepBack}
+          />
+        </React.Suspense>
+      </div>
+    );
+  }
 
   return (
     <div

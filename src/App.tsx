@@ -67,6 +67,7 @@ import {
 } from './utils/branchContext';
 import {
   ensureSamundriBranchInFirestore,
+  ensureWarraichMiniMazdaBranchInFirestore,
   getCachedUserBranchAccess,
   subscribeToBranchesForOwner,
   subscribeToUserBranchAccess
@@ -1298,6 +1299,7 @@ export default function App() {
             });
           }
           ensureSamundriBranchInFirestore().catch(() => {});
+          ensureWarraichMiniMazdaBranchInFirestore().catch(() => {});
           if (!unsubBranches) {
             unsubBranches = subscribeToBranchesForOwner((list) => {
               setBranches(list);

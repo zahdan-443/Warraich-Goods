@@ -34,9 +34,11 @@ import { auth, db } from './firebase';
 import {
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   LEGACY_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID,
   filterStaffRosterExcludingCreator,
   getPresetPermissions,
   isHeadOfficeBranchId,
+  isMiniMazdaBranch,
   isOwnerEmail,
   normalizeBranchPermissions,
   normalizeEmail,
@@ -44,6 +46,7 @@ import {
 } from './authUtils';
 import {
   DEFAULT_HEAD_OFFICE_BRANCH,
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
   getCachedBranchById,
   getCachedBranches,
   setCachedBranches
@@ -287,6 +290,51 @@ export async function ensureHeadOfficeBranchInFirestore(): Promise<void> {
 /** Backwards-compatible alias */
 export const ensureSamundriBranchInFirestore = ensureHeadOfficeBranchInFirestore;
 
+function normalizeFetchedBranch(raw: BranchConfig, fallbackId?: string): BranchConfig {
+  const canonicalId = (raw.id || fallbackId) === LEGACY_HEAD_OFFICE_BRANCH_ID
+    ? DEFAULT_HEAD_OFFICE_BRANCH_ID
+    : (raw.id || fallbackId || DEFAULT_HEAD_OFFICE_BRANCH_ID);
+  const isMini = isMiniMazdaBranch({ id: canonicalId, addaFlavor: raw.addaFlavor });
+  const minSeq = isMini ? 1 : 1001;
+  const defaultSeq = isMini ? 300 : 1001;
+  return {
+    ...raw,
+    id: canonicalId,
+    ...(isMini ? { addaFlavor: 'mini_mazda' as const } : raw.addaFlavor ? { addaFlavor: raw.addaFlavor } : {}),
+    startingBiltySeq: Math.max(minSeq, Number(raw.startingBiltySeq) || defaultSeq)
+  };
+}
+
+/**
+ * Ensures the canonical Warraich Mini Mazda branch (`branches/warraich_mini_mazda`) exists in Firestore for the App Creator.
+ */
+export async function ensureWarraichMiniMazdaBranchInFirestore(): Promise<void> {
+  if (!db || !auth.currentUser || !isOwnerEmail(auth.currentUser.email)) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+  const miniRef = doc(db, 'branches', WARRAICH_MINI_MAZDA_BRANCH_ID);
+  try {
+    const snap = await getDoc(miniRef);
+    if (!snap.exists()) {
+      const nowIso = new Date().toISOString();
+      await setDoc(
+        miniRef,
+        {
+          ...DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+          createdBy: normalizeEmail(auth.currentUser.email),
+          createdAt: nowIso,
+          updatedAt: nowIso
+        },
+        { merge: true }
+      );
+      const existing = getCachedBranches().filter(b => b.id !== WARRAICH_MINI_MAZDA_BRANCH_ID);
+      setCachedBranches([...existing, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH]);
+    }
+  } catch (err) {
+    logBranchFirestoreWarning(err, BranchFirestoreOp.WRITE, `branches/${WARRAICH_MINI_MAZDA_BRANCH_ID}`);
+  }
+}
+
 export async function fetchAllBranches(): Promise<BranchConfig[]> {
   if (!db || !auth.currentUser || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return getCachedBranches();
@@ -302,11 +350,7 @@ export async function fetchAllBranches(): Promise<BranchConfig[]> {
         // Skip legacy samundri shadow if head exists
         if (docId === LEGACY_HEAD_OFFICE_BRANCH_ID) return;
         if (data && (data.id || docId)) {
-          list.push({
-            ...data,
-            id: data.id || docId,
-            startingBiltySeq: Math.max(1001, Number(data.startingBiltySeq) || 1001)
-          });
+          list.push(normalizeFetchedBranch(data, docId));
         }
       });
       setCachedBranches(list);
@@ -319,11 +363,7 @@ export async function fetchAllBranches(): Promise<BranchConfig[]> {
       const bSnap = await getDoc(doc(db, 'branches', access.branchId));
       if (bSnap.exists()) {
         const data = bSnap.data() as BranchConfig;
-        const normalized: BranchConfig = {
-          ...data,
-          id: data.id || bSnap.id,
-          startingBiltySeq: Math.max(1001, Number(data.startingBiltySeq) || 1001)
-        };
+        const normalized = normalizeFetchedBranch(data, bSnap.id);
         const existing = getCachedBranches().filter(b => b.id !== normalized.id);
         setCachedBranches([...existing, normalized]);
       }
@@ -342,11 +382,7 @@ export async function fetchBranchById(branchId: string): Promise<BranchConfig | 
       const snap = await getDoc(doc(db, 'branches', canonical));
       if (snap.exists()) {
         const data = snap.data() as BranchConfig;
-        const normalized: BranchConfig = {
-          ...data,
-          id: data.id || snap.id,
-          startingBiltySeq: Math.max(1001, Number(data.startingBiltySeq) || 1001)
-        };
+        const normalized = normalizeFetchedBranch(data, snap.id);
         const existing = getCachedBranches().filter(b => b.id !== normalized.id);
         setCachedBranches([...existing, normalized]);
         return normalized;
@@ -372,11 +408,7 @@ export function subscribeToBranchesForOwner(
         if (d.id === LEGACY_HEAD_OFFICE_BRANCH_ID) return;
         const data = d.data() as BranchConfig;
         if (data && (data.id || d.id)) {
-          list.push({
-            ...data,
-            id: data.id || d.id,
-            startingBiltySeq: Math.max(1001, Number(data.startingBiltySeq) || 1001)
-          });
+          list.push(normalizeFetchedBranch(data, d.id));
         }
       });
       setCachedBranches(list);
@@ -425,11 +457,21 @@ export async function saveBranchConfig(
     }
   }
 
-  const startingSeq = Math.max(1001, Math.min(999999, Math.floor(Number(input.startingBiltySeq) || 1001)));
+  const resolvedFlavor = isMiniMazdaBranch({
+    id: branchId,
+    addaFlavor: input.addaFlavor ?? existing?.addaFlavor
+  })
+    ? 'mini_mazda'
+    : input.addaFlavor ?? existing?.addaFlavor;
+  const isMini = resolvedFlavor === 'mini_mazda';
+  const minSeq = isMini ? 1 : 1001;
+  const defaultSeq = isMini ? 300 : 1001;
+  const startingSeq = Math.max(minSeq, Math.min(999999, Math.floor(Number(input.startingBiltySeq) || defaultSeq)));
   const cleanOwnerDisplayName = (input.ownerDisplayName ?? existing?.ownerDisplayName ?? '').trim();
 
   const branchDoc: BranchConfig = {
     id: branchId,
+    ...(resolvedFlavor ? { addaFlavor: resolvedFlavor } : {}),
     ...(!isHead && resolvedBranchCode ? { branchCode: resolvedBranchCode } : {}),
     nameUr: (input.nameUr || '').trim() || input.nameEn.trim(),
     nameEn: (input.nameEn || '').trim() || input.nameUr.trim(),
@@ -487,7 +529,7 @@ export async function saveBranchConfig(
       const biltyCounterRef = doc(db, 'branches', branchId, 'counters', 'bilty');
       const biltyCounterSnap = await getDoc(biltyCounterRef).catch(() => null);
       if (biltyCounterSnap && !biltyCounterSnap.exists()) {
-        const seedVal = Math.max(1000, startingSeq - 1);
+        const seedVal = Math.max(isMini ? 0 : 1000, startingSeq - 1);
         await setDoc(biltyCounterRef, {
           branchId,
           nextSeq: seedVal + 1,
@@ -840,17 +882,20 @@ function normalizeUserBranchAccessDoc(
 function buildFallbackBranchConfigFromAccess(access: UserBranchAccess): BranchConfig {
   const isHead = isHeadOfficeBranchId(access.branchId);
   const canonicalId = isHead ? DEFAULT_HEAD_OFFICE_BRANCH_ID : access.branchId;
+  const isMini = canonicalId === WARRAICH_MINI_MAZDA_BRANCH_ID;
   return {
     ...(isHead ? DEFAULT_HEAD_OFFICE_BRANCH : {}),
+    ...(isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH : {}),
     id: canonicalId,
+    ...(isMini ? { addaFlavor: 'mini_mazda' as const } : {}),
     ...(access.branchCode ? { branchCode: access.branchCode } : {}),
-    nameUr: access.branchNameUr || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameUr : canonicalId),
-    nameEn: access.branchNameEn || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameEn : canonicalId),
-    addressUr: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressUr : '',
-    addressEn: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressEn : '',
-    phoneNumbers: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.phoneNumbers : '',
+    nameUr: access.branchNameUr || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameUr : isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.nameUr : canonicalId),
+    nameEn: access.branchNameEn || (isHead ? DEFAULT_HEAD_OFFICE_BRANCH.nameEn : isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.nameEn : canonicalId),
+    addressUr: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressUr : isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.addressUr : '',
+    addressEn: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.addressEn : isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.addressEn : '',
+    phoneNumbers: isHead ? DEFAULT_HEAD_OFFICE_BRANCH.phoneNumbers : isMini ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.phoneNumbers : '',
     ntn: DEFAULT_HEAD_OFFICE_BRANCH.ntn,
-    startingBiltySeq: 1001,
+    startingBiltySeq: isMini ? 300 : 1001,
     ...(access.branchOwnerEmail ? { ownerEmail: access.branchOwnerEmail } : {}),
     isHeadOffice: isHead,
     active: access.branchActive !== false

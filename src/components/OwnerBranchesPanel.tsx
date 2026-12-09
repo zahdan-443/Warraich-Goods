@@ -18,6 +18,7 @@ import {
   UserX
 } from 'lucide-react';
 import type {
+  AddaFlavor,
   BranchConfig,
   BranchPermissions,
   BranchPresetRole,
@@ -31,6 +32,7 @@ import {
   filterStaffRosterExcludingCreator,
   getPresetPermissions,
   isHeadOfficeBranchId,
+  isMiniMazdaBranch,
   isOwnerEmail,
   normalizeEmail,
   normalizeSalutation
@@ -38,6 +40,7 @@ import {
 import { getCachedBranches } from '../utils/branchContext';
 import {
   ensureSamundriBranchInFirestore,
+  ensureWarraichMiniMazdaBranchInFirestore,
   fetchAllBranches,
   fetchBranchStaff,
   getCachedBranchStaff,
@@ -111,6 +114,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
   const [branchOwnerEmail, setBranchOwnerEmail] = useState('');
   const [ownerDisplayName, setOwnerDisplayName] = useState('');
   const [branchActive, setBranchActive] = useState(true);
+  const [addaFlavor, setAddaFlavor] = useState<AddaFlavor>('standard');
 
   // Staff Form
   const [staffEmail, setStaffEmail] = useState('');
@@ -127,6 +131,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     setLoading(true);
     try {
       await ensureSamundriBranchInFirestore();
+      await ensureWarraichMiniMazdaBranchInFirestore();
       const fetchedBranches = await fetchAllBranches();
       setBranches(fetchedBranches);
       onBranchesUpdated?.(fetchedBranches);
@@ -163,6 +168,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     setBranchOwnerEmail('');
     setOwnerDisplayName('');
     setBranchActive(true);
+    setAddaFlavor('standard');
   };
 
   const handleEditBranch = (b: BranchConfig) => {
@@ -173,7 +179,8 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     setAddressUr(b.addressUr);
     setAddressEn(b.addressEn);
     setPhoneNumbers(b.phoneNumbers);
-    setStartingBiltySeq(b.startingBiltySeq || 1001);
+    setAddaFlavor(isMiniMazdaBranch(b) ? 'mini_mazda' : 'standard');
+    setStartingBiltySeq(b.startingBiltySeq || (isMiniMazdaBranch(b) ? 300 : 1001));
     setBranchOwnerEmail(b.ownerEmail && !isOwnerEmail(b.ownerEmail) ? b.ownerEmail : '');
     setOwnerDisplayName(b.ownerDisplayName || '');
     setBranchActive(b.active !== false);
@@ -226,6 +233,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     setSavingBranch(true);
     setFeedback(null);
     try {
+      const minSeq = addaFlavor === 'mini_mazda' ? 1 : 1001;
       const saved = await saveBranchConfig({
         ...(editingBranchId ? { id: editingBranchId } : {}),
         ...(!editingIsHead && normalizedCode ? { branchCode: normalizedCode } : {}),
@@ -235,9 +243,10 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
         addressEn: addressEn.trim() || addressUr.trim(),
         phoneNumbers: phoneNumbers.trim(),
         ntn: '7779394-1',
-        startingBiltySeq: Math.max(1001, Number(startingBiltySeq) || 1001),
+        startingBiltySeq: Math.max(minSeq, Number(startingBiltySeq) || minSeq),
         ownerEmail: cleanOwner || undefined,
         ownerDisplayName: ownerDisplayName.trim() || undefined,
+        addaFlavor: editingIsHead ? 'standard' : addaFlavor,
         active: branchActive
       });
       const updated = await fetchAllBranches();
@@ -500,6 +509,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                           HQ
                         </span>
                       )}
+                      {isMiniMazdaBranch(b) && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[9px] font-bold">
+                          Mini Mazda
+                        </span>
+                      )}
                       <span
                         className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
                           b.active !== false
@@ -693,19 +707,56 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
 
           <div>
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
-              {isUr ? 'ابتدائی بلٹی نمبر (کم از کم 1001) *' : 'Starting Bilty Number (min 1001) *'}
+              {addaFlavor === 'mini_mazda'
+                ? isUr
+                  ? 'ابتدائی بلٹی نمبر (کم از کم 1) *'
+                  : 'Starting Bilty Number (min 1) *'
+                : isUr
+                ? 'ابتدائی بلٹی نمبر (کم از کم 1001) *'
+                : 'Starting Bilty Number (min 1001) *'}
             </label>
             <input
               type="number"
-              min={1001}
+              min={addaFlavor === 'mini_mazda' ? 1 : 1001}
               max={999999}
               required
               value={startingBiltySeq}
-              onChange={e => setStartingBiltySeq(Math.max(1001, parseInt(e.target.value, 10) || 1001))}
+              onChange={e => {
+                const minSeq = addaFlavor === 'mini_mazda' ? 1 : 1001;
+                setStartingBiltySeq(Math.max(minSeq, parseInt(e.target.value, 10) || minSeq));
+              }}
               dir="ltr"
               className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
             />
           </div>
+
+          {(!editingBranchId || !isHeadOfficeBranchId(editingBranchId)) && (
+            <div>
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {isUr ? 'اڈہ سسٹم / بلٹی فارمیٹ' : 'Adda System / Bilty Format'}
+              </label>
+              <select
+                value={addaFlavor}
+                onChange={e => {
+                  const next = e.target.value === 'mini_mazda' ? 'mini_mazda' : 'standard';
+                  setAddaFlavor(next);
+                  if (next === 'mini_mazda' && startingBiltySeq === 2001) {
+                    setStartingBiltySeq(300);
+                  } else if (next === 'standard' && startingBiltySeq < 1001) {
+                    setStartingBiltySeq(2001);
+                  }
+                }}
+                className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
+              >
+                <option value="standard">
+                  {isUr ? 'اسٹینڈرڈ وڑائچ گڈز (QR بلٹی و کھاتہ)' : 'Standard Warraich Goods (QR Bilty & Khata)'}
+                </option>
+                <option value="mini_mazda">
+                  {isUr ? 'منی مزدا گڈز (روزنامچہ، ڈرائیو و اردو بلٹی)' : 'Mini Mazda Goods (Rooznamcha, Drive & Urdu Bilty)'}
+                </option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">

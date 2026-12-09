@@ -160,6 +160,13 @@ check('signedInDirectory and userBranchAccess are deleted; members subcollection
   assert.ok(branchBlock.includes('match /adda_bills/{billId}'));
   assert.ok(branchBlock.includes('match /adda_parties/{partyId}'));
   assert.ok(branchBlock.includes('resource.data.paidAmountPaisa == 0'));
+  assert.ok(branchBlock.includes("'addaFlavor'"));
+  assert.ok(branchBlock.includes('match /miniMazdaDrivers/{driverId}'));
+  assert.ok(branchBlock.includes('match /miniMazdaOrders/{orderId}'));
+  assert.ok(branchBlock.includes('match /miniMazdaRooznamcha/{entryId}'));
+  assert.ok(branchBlock.includes('match /miniMazdaBilties/{biltyId}'));
+  assert.ok(branchBlock.includes('match /miniMazdaSettings/{settingId}'));
+  assert.ok(branchBlock.includes("affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt'])"));
 });
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,47 @@
+{
+  "upstreamRepo": "imranhaider443786/Warracich-Mini-Mazda",
+  "upstreamUrl": "https://github.com/imranhaider443786/Warracich-Mini-Mazda",
+  "upstreamBranch": "main",
+  "lastSyncedCommit": "902ce55d67e7687ef3e0b199068141706bad19f2",
+  "lastSyncedAt": "2026-12-09T09:58:00Z",
+  "protectedPaths": [
+    "android/app/src/main/AndroidManifest.xml",
+    "public/*.png",
+    "src/components/views/BiltyView.tsx",
+    "src/components/PrintableBilty.tsx",
+    "src/utils/biltyVerificationService.ts"
+  ],
+  "invariants": [
+    "Never overwrite Driver Dost core files, AndroidManifest.xml, or /public/*.png assets.",
+    "Never render a QR code on OfficialBiltySheet or generateBiltyPdfBlob for Warraich Mini Mazda.",
+    "Never write Warraich Mini Mazda bilties into publicBiltyVerifications.",
+    "Preserve Capacitor-safe shareOrDownloadBlob / shareOrDownloadText / openWhatsAppMessage / openExternalUrl adapters.",
+    "Preserve branch-isolated Firestore storage under branches/{branchId}/miniMazda*."
+  ],
+  "fileMappings": {
+    "src/App.tsx": "src/miniMazda/components/MiniMazdaWorkspace.tsx",
+    "src/types.ts": "src/miniMazda/types.ts",
+    "src/i18n.ts": "src/miniMazda/i18n.ts",
+    "src/index.css": "src/index.css",
+    "src/data/importedDriverSheets.ts": "src/miniMazda/importedDriverSheets.ts",
+    "src/services/auth.ts": "src/miniMazda/driveAuth.ts",
+    "src/services/biltyArtwork.ts": "src/miniMazda/biltyArtwork.ts",
+    "src/services/contacts.ts": "src/miniMazda/contacts.ts",
+    "src/services/driveSync.ts": "src/miniMazda/driveSync.ts",
+    "src/services/offlineDb.ts": "src/miniMazda/storage.ts",
+    "src/services/pdfGenerator.ts": "src/miniMazda/pdfGenerator.ts",
+    "src/components/Dashboard.tsx": "src/miniMazda/components/Dashboard.tsx",
+    "src/components/DriverRegister.tsx": "src/miniMazda/components/DriverRegister.tsx",
+    "src/components/OrderRegister.tsx": "src/miniMazda/components/OrderRegister.tsx",
+    "src/components/Rooznamcha.tsx": "src/miniMazda/components/Rooznamcha.tsx",
+    "src/components/BiltyMaker.tsx": "src/miniMazda/components/BiltyMaker.tsx",
+    "src/components/OfficialBiltySheet.tsx": "src/miniMazda/components/OfficialBiltySheet.tsx",
+    "src/components/DriveSettings.tsx": "src/miniMazda/components/DriveSettings.tsx",
+    "src/components/StepEntryWizard.tsx": "src/miniMazda/components/StepEntryWizard.tsx",
+    "src/components/ContactPickerFieldPanel.tsx": "src/miniMazda/components/ContactPickerFieldPanel.tsx",
+    "src/components/MobileBottomSheet.tsx": "src/miniMazda/components/MobileBottomSheet.tsx",
+    "src/components/ConfirmModal.tsx": "src/miniMazda/components/ConfirmModal.tsx",
+    "src/assets/images/mazda_side_watermark_1796807284244.jpg": "src/assets/images/mazda_side_watermark.jpg",
+    "src/assets/images/mazda_stamp_sketch_1796808064373.jpg": "src/assets/images/mazda_stamp_sketch.jpg"
+  }
+}
