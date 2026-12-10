@@ -125,5 +125,35 @@ describe('Navigation Architecture & Store Quality Compliance Test Suite', () => 
       expect(isAuth(guestUser)).toBe(false);
       expect(isAuth(otherUser)).toBe(false);
     });
+
+    it('keeps Android status bar color and icon brightness contrast-paired so clock/signals/battery never vanish', () => {
+      const root = process.cwd();
+      const lightStyles = fs.readFileSync(
+        path.join(root, 'android/app/src/main/res/values/styles.xml'),
+        'utf8'
+      );
+      const nightStyles = fs.readFileSync(
+        path.join(root, 'android/app/src/main/res/values-night/styles.xml'),
+        'utf8'
+      );
+      const mainActivity = fs.readFileSync(
+        path.join(root, 'android/app/src/main/java/com/warraichgoods/driverdost/MainActivity.java'),
+        'utf8'
+      );
+
+      // Light mode must use light cream status bar with dark icons (windowLightStatusBar = true)
+      expect(lightStyles).toContain('<item name="android:statusBarColor">#FDFBF7</item>');
+      expect(lightStyles).toContain('<item name="android:windowLightStatusBar">true</item>');
+      expect(lightStyles).not.toMatch(/NoActionBar[\s\S]*?#121316/);
+
+      // Night mode must use dark charcoal status bar with light/white icons (windowLightStatusBar = false)
+      expect(nightStyles).toContain('<item name="android:statusBarColor">#121316</item>');
+      expect(nightStyles).toContain('<item name="android:windowLightStatusBar">false</item>');
+
+      // MainActivity must enforce contrast & sync via WindowInsetsControllerCompat and JS bridge
+      expect(mainActivity).toContain('setAppearanceLightStatusBars(!isDark)');
+      expect(mainActivity).toContain('setSystemBarsAppearance');
+      expect(mainActivity).toContain('rootContent.setBackgroundColor(barColor)');
+    });
   });
 });

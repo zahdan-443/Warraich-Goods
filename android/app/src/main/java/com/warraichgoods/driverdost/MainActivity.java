@@ -1,12 +1,14 @@
 package com.warraichgoods.driverdost;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import androidx.core.graphics.Insets;
@@ -21,6 +23,10 @@ import io.capawesome.capacitorjs.plugins.firebase.authentication.FirebaseAuthent
 import com.warraichgoods.driverdost.dashcam.DashcamPlugin;
 
 public class MainActivity extends BridgeActivity {
+
+    private static final int LIGHT_BAR_COLOR = 0xFFFDFBF7;
+    private static final int DARK_BAR_COLOR = 0xFF121316;
+    private volatile Boolean preferredDarkBars = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -58,6 +64,7 @@ public class MainActivity extends BridgeActivity {
         // so that the WebView fits precisely between system bars and open soft keyboard with ZERO cropping
         View rootContent = findViewById(android.R.id.content);
         if (rootContent != null) {
+            rootContent.setBackgroundColor(resolveDarkBars() ? DARK_BAR_COLOR : LIGHT_BAR_COLOR);
             ViewCompat.setOnApplyWindowInsetsListener(rootContent, (v, windowInsets) -> {
                 Insets systemInsets = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
@@ -75,6 +82,20 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        ensureSystemBarsVisible();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (preferredDarkBars == null) {
+            ensureSystemBarsVisible();
+        }
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
@@ -82,22 +103,75 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private boolean resolveDarkBars() {
+        Boolean pref = preferredDarkBars;
+        if (pref != null) {
+            return pref;
+        }
+        int nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return nightMode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void applySystemBarsAppearance(boolean isDark) {
+        try {
+            int barColor = isDark ? DARK_BAR_COLOR : LIGHT_BAR_COLOR;
+            Window window = getWindow();
+            if (window == null) {
+                return;
+            }
+
+            WindowCompat.setDecorFitsSystemWindows(window, false);
+            window.clearFlags(
+                WindowManager.LayoutParams.FLAG_FULLSCREEN |
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS |
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+            );
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+
+            View decorView = window.getDecorView();
+            decorView.setBackgroundColor(barColor);
+
+            View rootContent = findViewById(android.R.id.content);
+            if (rootContent != null) {
+                rootContent.setBackgroundColor(barColor);
+            }
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                window.setStatusBarColor(barColor);
+                window.setNavigationBarColor(barColor);
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+            }
+
+            WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(window, decorView);
+            if (insetsController != null) {
+                insetsController.show(WindowInsetsCompat.Type.statusBars());
+                insetsController.show(WindowInsetsCompat.Type.navigationBars());
+                insetsController.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                );
+                insetsController.setAppearanceLightStatusBars(!isDark);
+                insetsController.setAppearanceLightNavigationBars(!isDark);
+            }
+        } catch (Exception ignored) {
+            try {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            } catch (Exception ignoredInner) {
+            }
+        }
+    }
+
     private void ensureSystemBarsVisible() {
         runOnUiThread(() -> {
-            try {
-                WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                WindowInsetsControllerCompat insetsController =
-                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-                if (insetsController != null) {
-                    insetsController.show(WindowInsetsCompat.Type.statusBars());
-                    insetsController.show(WindowInsetsCompat.Type.navigationBars());
-                    insetsController.setSystemBarsBehavior(
-                        WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-                    );
-                }
-            } catch (Exception e) {
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            applySystemBarsAppearance(resolveDarkBars());
+            Window window = getWindow();
+            if (window != null) {
+                // Re-apply after Capacitor's SystemBars plugin init runnable executes on main thread
+                window.getDecorView().post(() -> applySystemBarsAppearance(resolveDarkBars()));
             }
         });
     }
@@ -118,6 +192,12 @@ public class MainActivity extends BridgeActivity {
                             e.printStackTrace();
                         }
                     });
+                }
+
+                @JavascriptInterface
+                public void setSystemBarsAppearance(final boolean isDark) {
+                    preferredDarkBars = isDark;
+                    ensureSystemBarsVisible();
                 }
             };
 

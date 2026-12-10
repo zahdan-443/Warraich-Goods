@@ -29,6 +29,7 @@ import { getCrashReportingConsent, setCrashReportingConsent } from '../utils/cra
 import { isOwnerEmail } from '../utils/authUtils';
 import { APP_VERSION } from '../constants/version';
 import { PALM_STORE_URL, shareTextOrUrl } from '../utils/externalLinks';
+import { syncSystemBarsAppearance } from '../utils/systemBars';
 
 interface HeaderProps {
   lang: Language;
@@ -200,18 +201,24 @@ export const Header: React.FC<HeaderProps> = ({
     } catch {}
 
     const applyTheme = () => {
+      let isDark = false;
       if (themePref === 'dark') {
         root.classList.add('dark');
+        isDark = true;
       } else if (themePref === 'light') {
         root.classList.remove('dark');
+        isDark = false;
       } else if (themePref === 'system') {
         const prefersDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (prefersDark) {
           root.classList.add('dark');
+          isDark = true;
         } else {
           root.classList.remove('dark');
+          isDark = false;
         }
       }
+      syncSystemBarsAppearance(isDark);
     };
 
     applyTheme();

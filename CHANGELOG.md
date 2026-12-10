@@ -7,6 +7,7 @@ All notable changes to the "Driver Dost" transport & logistics application will 
 - **Warraich Mini Mazda Mobile-First Rebuild**: Rebuilt the Mini Mazda workspace with a unified slim mobile header + Back/Home button, mobile slide-out drawer, fixed 5-tab mobile bottom bar (`Dashboard`, `Drivers`, `Orders`, `Rooznamcha`, `Bilty`), and compact fit-to-screen 2×2 book tiles with separate tap-to-open and `+ New` wizard buttons across both portrait and short landscape screens.
 - **Instant Branch Employee Access**: Added direct zero-index member subscription on `branches/warraich_mini_mazda/members/{email}` so newly added active members receive all 4 counter books immediately upon signing in, while keeping branch selection strictly inside Owner/Adda views instead of the Home screen.
 - **Entry & Bilty PDF Parity**: Restored `toCity` autofill when picking a driver in the Bilty wizard, preloaded Urdu Nastaliq/Gulzar/Oswald/Mono fonts before drawing the A4 PDF slip, hardened 1-page `@media print` height bounds (`290mm`), and aligned the Rooznamcha summary strip.
+- **Android Status Bar & Icon Contrast Fix**: Fixed the top status bar turning black with hidden signal/battery/time icons on launch by pairing `#FDFBF7` light and `#121316` dark bar backgrounds with matching `windowLightStatusBar` / `WindowInsetsControllerCompat` icon contrast across `styles.xml`, `values-night/styles.xml`, `MainActivity`, and WebView theme synchronization.
 - **Version Bump**: Bumped app version to `1.3.3` (`versionCode 10303`).
 
 ## [1.3.2] - 2026-11-27
