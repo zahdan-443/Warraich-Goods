@@ -36,8 +36,17 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDirectoryOpen(false);
     };
+    const handleModalBack = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      setDirectoryOpen(false);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('app-modal-back', handleModalBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('app-modal-back', handleModalBack);
+    };
   }, [directoryOpen]);
 
   const filteredContacts = useMemo(() => {

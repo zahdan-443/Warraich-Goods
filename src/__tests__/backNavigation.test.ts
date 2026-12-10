@@ -8,6 +8,13 @@ import {
   popTabHistory,
   pushTabHistory
 } from '../utils/backNavigation';
+import {
+  popWorkspaceRoute,
+  pushWorkspaceRoute,
+  replaceTopWorkspaceRoute,
+  ROOT_WORKSPACE_ROUTE,
+  WorkspaceRoute
+} from '../miniMazda/navigation';
 
 function readProjectFile(relPath: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
@@ -98,6 +105,47 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     });
   });
 
+  it('traces Mini Mazda workspace history step-by-step and handles replace on wizard save', () => {
+    let stack: WorkspaceRoute[] = [ROOT_WORKSPACE_ROUTE];
+    stack = pushWorkspaceRoute(stack, { tab: 'drivers', subView: 'list' });
+    stack = pushWorkspaceRoute(stack, { tab: 'orders', subView: 'list' });
+    stack = pushWorkspaceRoute(stack, { tab: 'bilty', subView: 'list' });
+    stack = pushWorkspaceRoute(stack, { tab: 'bilty', subView: 'wizard' });
+    // Consecutive duplicate is ignored
+    stack = pushWorkspaceRoute(stack, { tab: 'bilty', subView: 'wizard' });
+
+    // Saving a Bilty replaces wizard -> preview so Back skips wizard and returns to list
+    stack = replaceTopWorkspaceRoute(stack, { tab: 'bilty', subView: 'preview' });
+    expect(stack).toEqual([
+      ROOT_WORKSPACE_ROUTE,
+      { tab: 'drivers', subView: 'list' },
+      { tab: 'orders', subView: 'list' },
+      { tab: 'bilty', subView: 'list' },
+      { tab: 'bilty', subView: 'preview' }
+    ]);
+
+    const step1 = popWorkspaceRoute(stack);
+    expect(step1.didStepBack).toBe(true);
+    expect(step1.nextRoute).toEqual({ tab: 'bilty', subView: 'list' });
+
+    const step2 = popWorkspaceRoute(step1.nextStack);
+    expect(step2.didStepBack).toBe(true);
+    expect(step2.nextRoute).toEqual({ tab: 'orders', subView: 'list' });
+
+    const step3 = popWorkspaceRoute(step2.nextStack);
+    expect(step3.didStepBack).toBe(true);
+    expect(step3.nextRoute).toEqual({ tab: 'drivers', subView: 'list' });
+
+    const step4 = popWorkspaceRoute(step3.nextStack);
+    expect(step4.didStepBack).toBe(true);
+    expect(step4.nextRoute).toEqual(ROOT_WORKSPACE_ROUTE);
+
+    // At Mini Mazda dashboard root -> must yield didStepBack: false so App.tsx pops to Home
+    const step5 = popWorkspaceRoute(step4.nextStack);
+    expect(step5.didStepBack).toBe(false);
+    expect(step5.nextRoute).toEqual(ROOT_WORKSPACE_ROUTE);
+  });
+
   it('keeps App.tsx unified 2-slot history guard, modal-first dispatch, and step-back routing', () => {
     const appSrc = readProjectFile('src/App.tsx');
 
@@ -107,6 +155,32 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(appSrc).toContain('__wgGuard: true');
     expect(appSrc).toContain('onBackToDashboard={handleUiStepBack}');
     expect(appSrc).toContain('onStepBack={handleUiStepBack}');
+  });
+
+  it('prevents infinite recursion in MiniMazdaWorkspace app-back-button and closes overlays modal-first', () => {
+    const wmmSrc = readProjectFile('src/miniMazda/components/MiniMazdaWorkspace.tsx');
+    const confirmSrc = readProjectFile('src/miniMazda/components/ConfirmModal.tsx');
+    const sheetSrc = readProjectFile('src/miniMazda/components/MobileBottomSheet.tsx');
+    const pickerSrc = readProjectFile('src/miniMazda/components/ContactPickerFieldPanel.tsx');
+
+    expect(wmmSrc).toContain("window.addEventListener('app-modal-back', handleModalBack)");
+    expect(wmmSrc).toContain("window.addEventListener('app-back-button', handleBack)");
+    expect(wmmSrc).toContain('popWorkspaceRoute');
+    expect(wmmSrc).toContain('pushWorkspaceRoute');
+    expect(wmmSrc).toContain('replaceTopWorkspaceRoute');
+
+    // Critical: app-back-button handler inside MiniMazdaWorkspace must NEVER call onStepBack()
+    const backListenerStart = wmmSrc.indexOf('// Android / header back button coordination inside workspace');
+    const backListenerEnd = wmmSrc.indexOf('window.addEventListener(\'app-back-button\', handleBack);');
+    expect(backListenerStart).toBeGreaterThan(-1);
+    expect(backListenerEnd).toBeGreaterThan(backListenerStart);
+    const listenerBlock = wmmSrc.slice(backListenerStart, backListenerEnd);
+    expect(listenerBlock).not.toContain('onStepBack(');
+    expect(listenerBlock).not.toContain('onBackToHome(');
+
+    expect(confirmSrc).toContain("window.addEventListener('app-modal-back', handleModalBack)");
+    expect(sheetSrc).toContain("window.addEventListener('app-modal-back', handleModalBack)");
+    expect(pickerSrc).toContain("window.addEventListener('app-modal-back', handleModalBack)");
   });
 
   it('handles AddaPanelView and OwnerBranchesPanel nested step-back with defaultPrevented guard', () => {

@@ -19,8 +19,17 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const handleModalBack = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('app-modal-back', handleModalBack);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('app-modal-back', handleModalBack);
+    };
   }, [open, onClose]);
 
   if (!open) return null;

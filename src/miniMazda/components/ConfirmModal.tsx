@@ -27,8 +27,17 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
     };
+    const handleModalBack = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      onCancel();
+    };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('app-modal-back', handleModalBack);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('app-modal-back', handleModalBack);
+    };
   }, [open, onCancel]);
 
   if (!open) return null;

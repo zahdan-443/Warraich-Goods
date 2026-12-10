@@ -75,6 +75,14 @@ import {
   RooznamchaEntry,
   WorkspaceTab,
 } from '../types';
+import {
+  popWorkspaceRoute,
+  pushWorkspaceRoute,
+  replaceTopWorkspaceRoute,
+  ROOT_WORKSPACE_ROUTE,
+  WorkspaceRoute,
+  WorkspaceSubView,
+} from '../navigation';
 import { BiltyMaker } from './BiltyMaker';
 import { ConfirmModal } from './ConfirmModal';
 import { Dashboard } from './Dashboard';
@@ -82,8 +90,6 @@ import { DriveSettings } from './DriveSettings';
 import { DriverRegister } from './DriverRegister';
 import { OrderRegister } from './OrderRegister';
 import { Rooznamcha } from './Rooznamcha';
-
-type SubViewMode = 'main' | 'list' | 'wizard' | 'preview';
 
 interface MiniMazdaWorkspaceProps {
   lang: Language;
@@ -134,9 +140,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const canManageSettings = true;
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('dashboard');
-  const [subView, setSubView] = useState<SubViewMode>('main');
+  const activeTabRef = useRef<WorkspaceTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const [subView, setSubView] = useState<WorkspaceSubView>('main');
   const [startWizardTab, setStartWizardTab] = useState<WorkspaceTab | null>(null);
+  const [workspaceHistory, setWorkspaceHistory] = useState<WorkspaceRoute[]>([
+    ROOT_WORKSPACE_ROUTE,
+  ]);
+  const historyRef = useRef<WorkspaceRoute[]>(workspaceHistory);
+  historyRef.current = workspaceHistory;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const activeBranchRef = useRef(activeBranch);
+  activeBranchRef.current = activeBranch;
 
   const [ledger, setLedger] = useState<LedgerDatabase>(
     () => readQuickLedgerSnapshot(branchId, activeBranch) ?? createEmptyDatabase(branchId, activeBranch)
@@ -182,24 +198,45 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Reset sub-tab and hydrate branch-isolated ledger + Firestore sync when branch switches
+  const applyWorkspaceHistory = useCallback(
+    (nextStack: WorkspaceRoute[], nextWizardTab: WorkspaceTab | null = null) => {
+      historyRef.current = nextStack;
+      setWorkspaceHistory(nextStack);
+      const top = nextStack[nextStack.length - 1] || ROOT_WORKSPACE_ROUTE;
+      activeTabRef.current = top.tab;
+      setActiveTab(top.tab);
+      setSubView(top.subView);
+      setStartWizardTab(nextWizardTab);
+    },
+    []
+  );
+
+  const stepBackWorkspaceRoute = useCallback((): boolean => {
+    const result = popWorkspaceRoute(historyRef.current);
+    if (!result.didStepBack) {
+      return false;
+    }
+    applyWorkspaceHistory(result.nextStack, null);
+    return true;
+  }, [applyWorkspaceHistory]);
+
+  // Reset sub-tab and hydrate branch-isolated ledger + Firestore sync when branchId switches
   useEffect(() => {
+    const currentBranch = activeBranchRef.current;
     folderTreeRef.current = null;
     setDriveFiles([]);
     setMobileMenuOpen(false);
-    setActiveTab('dashboard');
-    setSubView('main');
-    setStartWizardTab(null);
+    applyWorkspaceHistory([ROOT_WORKSPACE_ROUTE], null);
 
     const immediate =
-      readQuickLedgerSnapshot(branchId, activeBranch) ??
-      createEmptyDatabase(branchId, activeBranch);
+      readQuickLedgerSnapshot(branchId, currentBranch) ??
+      createEmptyDatabase(branchId, currentBranch);
     setLedger(immediate);
     ledgerRef.current = immediate;
 
     let cancelled = false;
     void (async () => {
-      const localDb = await loadLedgerFromIndexedDb(branchId, activeBranch);
+      const localDb = await loadLedgerFromIndexedDb(branchId, currentBranch);
       if (cancelled) return;
       setLedger(localDb);
       ledgerRef.current = localDb;
@@ -210,7 +247,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       const cloudReconciled = await fetchMiniMazdaBranchFromFirestore(
         branchId,
         localDb,
-        activeBranch
+        currentBranch
       );
       if (!cancelled) {
         setLedger(cloudReconciled);
@@ -220,7 +257,12 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
     const unsubRealtime = subscribeMiniMazdaBranchRealtime(branchId, (patch) => {
       if (cancelled) return;
-      const merged = applyRemotePatchToLedger(branchId, ledgerRef.current, patch, activeBranch);
+      const merged = applyRemotePatchToLedger(
+        branchId,
+        ledgerRef.current,
+        patch,
+        activeBranchRef.current
+      );
       ledgerRef.current = merged;
       setLedger(merged);
       void saveLedgerToIndexedDb(branchId, merged);
@@ -230,29 +272,33 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       cancelled = true;
       unsubRealtime();
     };
-  }, [branchId, activeBranch]);
+  }, [branchId, applyWorkspaceHistory]);
 
   // Honor direct "Create New Bilty" launch intent from Home dashboard
   useEffect(() => {
     if (initialAction !== 'create') return;
-    setActiveTab('bilty');
-    setSubView('wizard');
-    setStartWizardTab('bilty');
+    const nextStack = pushWorkspaceRoute(historyRef.current, {
+      tab: 'bilty',
+      subView: 'wizard',
+    });
+    applyWorkspaceHistory(nextStack, 'bilty');
     setMobileMenuOpen(false);
     onClearInitialAction?.();
-  }, [initialAction, onClearInitialAction]);
+  }, [initialAction, onClearInitialAction, applyWorkspaceHistory]);
 
   // Subscribe to online/offline & Drive OAuth status
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true);
       if (ledgerRef.current.syncMeta.pendingChanges > 0) {
-        void fetchMiniMazdaBranchFromFirestore(branchId, ledgerRef.current, activeBranch).then(
-          (reconciled) => {
-            ledgerRef.current = reconciled;
-            setLedger(reconciled);
-          }
-        );
+        void fetchMiniMazdaBranchFromFirestore(
+          branchId,
+          ledgerRef.current,
+          activeBranchRef.current
+        ).then((reconciled) => {
+          ledgerRef.current = reconciled;
+          setLedger(reconciled);
+        });
       }
     };
     const onOffline = () => setIsOnline(false);
@@ -272,7 +318,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       window.removeEventListener('offline', onOffline);
       unsubDrive();
     };
-  }, [branchId, activeBranch]);
+  }, [branchId]);
+
+  // Close mobile slide-out drawer on modal-level back first
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleModalBack = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      setMobileMenuOpen(false);
+    };
+    window.addEventListener('app-modal-back', handleModalBack);
+    return () => window.removeEventListener('app-modal-back', handleModalBack);
+  }, [mobileMenuOpen]);
 
   // Android / header back button coordination inside workspace
   useEffect(() => {
@@ -288,31 +346,17 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         e.preventDefault();
         return;
       }
-      if (subView === 'wizard' || subView === 'preview') {
-        setSubView('list');
-        setStartWizardTab(null);
+      if (stepBackWorkspaceRoute()) {
         e.preventDefault();
         return;
       }
-      if (activeTab !== 'dashboard') {
-        setActiveTab('dashboard');
-        setSubView('main');
-        setStartWizardTab(null);
-        e.preventDefault();
-        return;
-      }
-      if (onStepBack) {
-        onStepBack();
-        e.preventDefault();
-      } else if (onBackToHome) {
-        onBackToHome();
-        e.preventDefault();
-      }
+      // At Mini Mazda Dashboard root: let the event bubble un-prevented so App.tsx
+      // steps back one Driver Dost tab cleanly without re-entering handleBack.
     };
 
     window.addEventListener('app-back-button', handleBack);
     return () => window.removeEventListener('app-back-button', handleBack);
-  }, [mobileMenuOpen, overwriteConflict, subView, activeTab, onStepBack, onBackToHome]);
+  }, [mobileMenuOpen, overwriteConflict, stepBackWorkspaceRoute]);
 
   const savedContacts = useMemo(
     () => buildSavedContactsDirectory(ledger.drivers, ledger.orders, ledger.bilties),
@@ -971,39 +1015,50 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     });
   };
 
-  const handleDashboardNavigate = (tab: WorkspaceTab, startWizard = false) => {
-    const nextSubView: SubViewMode =
-      tab === 'dashboard' || tab === 'drive'
-        ? 'main'
-        : startWizard
-          ? 'wizard'
-          : tab === 'bilty' && ledger.bilties.length === 0
+  const handleDashboardNavigate = useCallback(
+    (tab: WorkspaceTab, startWizard = false) => {
+      const nextSubView: WorkspaceSubView =
+        tab === 'dashboard' || tab === 'drive'
+          ? 'main'
+          : startWizard
             ? 'wizard'
-            : 'list';
-    setStartWizardTab(startWizard ? tab : null);
-    setActiveTab(tab);
-    setSubView(nextSubView);
-    setMobileMenuOpen(false);
-  };
+            : tab === 'bilty' && ledgerRef.current.bilties.length === 0
+              ? 'wizard'
+              : 'list';
+      const nextStack = pushWorkspaceRoute(historyRef.current, {
+        tab,
+        subView: nextSubView,
+      });
+      applyWorkspaceHistory(nextStack, startWizard ? tab : null);
+      setMobileMenuOpen(false);
+    },
+    [applyWorkspaceHistory]
+  );
 
-  const handleHeaderBack = () => {
-    if (subView === 'wizard' || subView === 'preview') {
-      setSubView('list');
-      setStartWizardTab(null);
+  const handleSubViewChange = useCallback(
+    (nextSubView: WorkspaceSubView, options?: { replace?: boolean }) => {
+      const route: WorkspaceRoute = {
+        tab: activeTabRef.current,
+        subView: nextSubView,
+      };
+      const nextStack = options?.replace
+        ? replaceTopWorkspaceRoute(historyRef.current, route)
+        : pushWorkspaceRoute(historyRef.current, route);
+      applyWorkspaceHistory(nextStack, null);
+    },
+    [applyWorkspaceHistory]
+  );
+
+  const handleHeaderBack = useCallback(() => {
+    if (stepBackWorkspaceRoute()) {
       return;
     }
-    if (activeTab !== 'dashboard') {
-      setActiveTab('dashboard');
-      setSubView('main');
-      setStartWizardTab(null);
-      return;
-    }
-    if (onBackToHome) {
-      onBackToHome();
-    } else if (onStepBack) {
+    if (onStepBack) {
       onStepBack();
+    } else if (onBackToHome) {
+      onBackToHome();
     }
-  };
+  }, [stepBackWorkspaceRoute, onStepBack, onBackToHome]);
 
   const navItems: Array<{
     id: WorkspaceTab;
@@ -1053,7 +1108,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const activeNavItem = navItems.find((item) => item.id === activeTab) || navItems[0];
   const branchDisplayName = lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn;
   const totalPendingCount = ledger.syncMeta.pendingChanges + pendingPdfs.length;
-  const showBackHomeLabel = activeTab === 'dashboard' && subView === 'main';
+  const showBackHomeLabel =
+    workspaceHistory.length <= 1 && activeTab === 'dashboard' && subView === 'main';
 
   return (
     <div
@@ -1514,7 +1570,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 lang={lang}
                 autoStartWizard={startWizardTab === 'drivers'}
                 externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-                onSubViewChange={(next) => setSubView(next)}
+                onSubViewChange={handleSubViewChange}
                 onWizardClosed={() => setStartWizardTab(null)}
                 onAddDriver={handleAddDriver}
                 onUpdateDriver={handleUpdateDriver}
@@ -1531,7 +1587,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 lang={lang}
                 autoStartWizard={startWizardTab === 'orders'}
                 externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-                onSubViewChange={(next) => setSubView(next)}
+                onSubViewChange={handleSubViewChange}
                 onWizardClosed={() => setStartWizardTab(null)}
                 onAddOrder={handleAddOrder}
                 onUpdateOrder={handleUpdateOrder}
@@ -1547,7 +1603,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 lang={lang}
                 autoStartWizard={startWizardTab === 'rooznamcha'}
                 externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-                onSubViewChange={(next) => setSubView(next)}
+                onSubViewChange={handleSubViewChange}
                 onWizardClosed={() => setStartWizardTab(null)}
                 onAddEntry={handleAddRooznamcha}
                 onUpdateEntry={handleUpdateRooznamcha}
@@ -1570,7 +1626,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 externalSubView={
                   subView === 'wizard' || subView === 'preview' ? subView : 'list'
                 }
-                onSubViewChange={(next) => setSubView(next)}
+                onSubViewChange={handleSubViewChange}
                 onWizardClosed={() => setStartWizardTab(null)}
                 onSaveBilty={handleSaveBilty}
                 onUpdateBilty={handleUpdateBilty}
