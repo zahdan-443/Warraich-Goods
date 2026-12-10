@@ -167,6 +167,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
   const folderTreeRef = useRef<DriveFolderTree | null>(null);
   const autoSyncTimerRef = useRef<number | null>(null);
+  const lastDriveSyncedEditAtRef = useRef<number>(0);
 
   const notify = useCallback(
     (msg: string, type: 'success' | 'info' | 'error' = 'info') => {
@@ -243,7 +244,17 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
   // Subscribe to online/offline & Drive OAuth status
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      setIsOnline(true);
+      if (ledgerRef.current.syncMeta.pendingChanges > 0) {
+        void fetchMiniMazdaBranchFromFirestore(branchId, ledgerRef.current, activeBranch).then(
+          (reconciled) => {
+            ledgerRef.current = reconciled;
+            setLedger(reconciled);
+          }
+        );
+      }
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -261,7 +272,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       window.removeEventListener('offline', onOffline);
       unsubDrive();
     };
-  }, []);
+  }, [branchId, activeBranch]);
 
   // Android / header back button coordination inside workspace
   useEffect(() => {
@@ -439,6 +450,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         );
 
         const now = Date.now();
+        lastDriveSyncedEditAtRef.current = ledgerRef.current.syncMeta.lastLocalEditAt || now;
         updateLedger((prev) => ({
           ...prev,
           syncMeta: {
@@ -472,7 +484,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
   // Debounced auto-sync to Google Drive whenever connected, enabled & online
   useEffect(() => {
-    if (!hasDriveToken || !isOnline || driveActivationUrl || ledger.syncMeta.pendingChanges === 0) {
+    const hasUnsyncedDriveEdit =
+      ledger.syncMeta.pendingChanges > 0 ||
+      ledger.syncMeta.lastLocalEditAt > lastDriveSyncedEditAtRef.current;
+    if (!hasDriveToken || !isOnline || driveActivationUrl || !hasUnsyncedDriveEdit) {
       return;
     }
     if (autoSyncTimerRef.current) {
@@ -486,7 +501,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         window.clearTimeout(autoSyncTimerRef.current);
       }
     };
-  }, [hasDriveToken, isOnline, driveActivationUrl, ledger.syncMeta.pendingChanges, handleSyncToDrive]);
+  }, [
+    hasDriveToken,
+    isOnline,
+    driveActivationUrl,
+    ledger.syncMeta.pendingChanges,
+    ledger.syncMeta.lastLocalEditAt,
+    handleSyncToDrive,
+  ]);
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
@@ -629,6 +651,26 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     );
   };
 
+  const markFirestoreChangeSynced = useCallback(
+    (count = 1) => {
+      updateLedger((prev) => {
+        const nextPending = Math.max(0, prev.syncMeta.pendingChanges - count);
+        if (nextPending === prev.syncMeta.pendingChanges && prev.syncMeta.lastSyncedAt) {
+          return prev;
+        }
+        return {
+          ...prev,
+          syncMeta: {
+            ...prev.syncMeta,
+            pendingChanges: nextPending,
+            lastSyncedAt: Date.now(),
+          },
+        };
+      });
+    },
+    [updateLedger]
+  );
+
   // Cloud Firestore refresh button handler (+ optional Drive sync if already connected)
   const handleCloudResync = async () => {
     if (cloudRefreshing || !navigator.onLine) return;
@@ -637,7 +679,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       const updated = await fetchMiniMazdaBranchFromFirestore(
         branchId,
         ledgerRef.current,
-        activeBranch
+        activeBranch,
+        { throwOnError: true }
       );
       ledgerRef.current = updated;
       setLedger(updated);
@@ -662,10 +705,11 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
   // CRUD handlers (Local IndexedDB + Branch-isolated Firestore)
   const handleAddDriver = (entry: Omit<DriverEntry, 'id' | 'updatedAt'>) => {
+    const now = Date.now();
     const created: DriverEntry = {
       ...entry,
       id: createId('drv'),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
     updateLedger((prev) => ({
       ...prev,
@@ -673,44 +717,55 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaDrivers', created);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaDrivers', created).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleUpdateDriver = (entry: DriverEntry) => {
-    const updated: DriverEntry = { ...entry, updatedAt: Date.now() };
+    const now = Date.now();
+    const updated: DriverEntry = { ...entry, updatedAt: now };
     updateLedger((prev) => ({
       ...prev,
       drivers: prev.drivers.map((d) => (d.id === updated.id ? updated : d)),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaDrivers', updated);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaDrivers', updated).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleDeleteDriver = (id: string) => {
-    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaDrivers', 'drivers', id);
+    const now = Date.now();
     updateLedger((prev) => ({
       ...prev,
       drivers: prev.drivers.filter((d) => d.id !== id),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
+    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaDrivers', 'drivers', id).then(
+      (ok) => {
+        if (ok) markFirestoreChangeSynced();
+      }
+    );
   };
 
   const handleAddOrder = (entry: Omit<OrderEntry, 'id' | 'updatedAt'>) => {
+    const now = Date.now();
     const created: OrderEntry = {
       ...entry,
       id: createId('ord'),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
     updateLedger((prev) => ({
       ...prev,
@@ -718,37 +773,47 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', created);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', created).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleUpdateOrder = (entry: OrderEntry) => {
-    const updated: OrderEntry = { ...entry, updatedAt: Date.now() };
+    const now = Date.now();
+    const updated: OrderEntry = { ...entry, updatedAt: now };
     updateLedger((prev) => ({
       ...prev,
       orders: prev.orders.map((o) => (o.id === updated.id ? updated : o)),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', updated);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', updated).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleDeleteOrder = (id: string) => {
-    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaOrders', 'orders', id);
+    const now = Date.now();
     updateLedger((prev) => ({
       ...prev,
       orders: prev.orders.filter((o) => o.id !== id),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
+    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaOrders', 'orders', id).then(
+      (ok) => {
+        if (ok) markFirestoreChangeSynced();
+      }
+    );
   };
 
   const handleSaveBilty = (
@@ -780,45 +845,59 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       },
     }));
 
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaBilties', created);
-    if (incrementCounter) {
-      void syncMiniMazdaSettingsToFirestore(branchId, nextSettings);
-    }
+    void (async () => {
+      const biltyOk = await syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaBilties', created);
+      const settingsOk = incrementCounter
+        ? await syncMiniMazdaSettingsToFirestore(branchId, nextSettings)
+        : true;
+      if (biltyOk && settingsOk) {
+        markFirestoreChangeSynced();
+      }
+    })();
     return created;
   };
 
   const handleUpdateBilty = (record: BiltyRecord) => {
-    const updated: BiltyRecord = { ...record, updatedAt: Date.now() };
+    const now = Date.now();
+    const updated: BiltyRecord = { ...record, updatedAt: now };
     updateLedger((prev) => ({
       ...prev,
       bilties: prev.bilties.map((b) => (b.id === updated.id ? updated : b)),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaBilties', updated);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaBilties', updated).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleDeleteBilty = (id: string) => {
-    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaBilties', 'bilties', id);
+    const now = Date.now();
     updateLedger((prev) => ({
       ...prev,
       bilties: prev.bilties.filter((b) => b.id !== id),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
+    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaBilties', 'bilties', id).then(
+      (ok) => {
+        if (ok) markFirestoreChangeSynced();
+      }
+    );
   };
 
   const handleAddRooznamcha = (entry: Omit<RooznamchaEntry, 'id' | 'updatedAt'>) => {
+    const now = Date.now();
     const created: RooznamchaEntry = {
       ...entry,
       id: createId('rooz'),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
     updateLedger((prev) => ({
       ...prev,
@@ -826,46 +905,57 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaRooznamcha', created);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaRooznamcha', created).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleUpdateRooznamcha = (entry: RooznamchaEntry) => {
-    const updated: RooznamchaEntry = { ...entry, updatedAt: Date.now() };
+    const now = Date.now();
+    const updated: RooznamchaEntry = { ...entry, updatedAt: now };
     updateLedger((prev) => ({
       ...prev,
       rooznamcha: prev.rooznamcha.map((r) => (r.id === updated.id ? updated : r)),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaRooznamcha', updated);
+    void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaRooznamcha', updated).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleDeleteRooznamcha = (id: string) => {
-    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaRooznamcha', 'rooznamcha', id);
+    const now = Date.now();
     updateLedger((prev) => ({
       ...prev,
       rooznamcha: prev.rooznamcha.filter((r) => r.id !== id),
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
+    void softDeleteMiniMazdaRecordInFirestore(branchId, 'miniMazdaRooznamcha', 'rooznamcha', id).then(
+      (ok) => {
+        if (ok) markFirestoreChangeSynced();
+      }
+    );
   };
 
   const handleUpdateSettings = (nextSettings: AddaSettings) => {
     if (nextSettings.driveFolderName !== ledgerRef.current.settings.driveFolderName) {
       folderTreeRef.current = null;
     }
+    const now = Date.now();
     const stamped: AddaSettings = {
       ...nextSettings,
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
     updateLedger((prev) => ({
       ...prev,
@@ -873,10 +963,12 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       syncMeta: {
         ...prev.syncMeta,
         pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: Date.now(),
+        lastLocalEditAt: now,
       },
     }));
-    void syncMiniMazdaSettingsToFirestore(branchId, stamped);
+    void syncMiniMazdaSettingsToFirestore(branchId, stamped).then((ok) => {
+      if (ok) markFirestoreChangeSynced();
+    });
   };
 
   const handleDashboardNavigate = (tab: WorkspaceTab, startWizard = false) => {

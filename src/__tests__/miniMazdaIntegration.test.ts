@@ -285,6 +285,9 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     }
     expect(workspaceSrc).toContain('data-testid="wmm-header-sync"');
     expect(workspaceSrc).not.toContain('t.signInShort');
+    expect(workspaceSrc).toContain('markFirestoreChangeSynced');
+    expect(workspaceSrc).toContain('throwOnError: true');
+    expect(storageSrc).toContain('pendingChanges: 0');
   });
 
   it('keeps HomeView free of any branch switcher dropdown even when multiple branches exist', async () => {

@@ -524,11 +524,15 @@ function mergeRecordsLww<T extends { id: string; updatedAt?: number; _deleted?: 
   return Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
+const IMPORTED_SEED_UPDATED_AT = new Map<string, number>(
+  IMPORTED_DRIVER_SHEET_ENTRIES.map((d) => [d.id, d.updatedAt])
+);
+
 export async function syncMiniMazdaRecordToFirestore<
   T extends { id: string; updatedAt: number; _deleted?: boolean }
->(branchId: string, collectionName: MiniMazdaCollectionName, item: T): Promise<void> {
-  if (!db || !auth.currentUser || !branchId) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+>(branchId: string, collectionName: MiniMazdaCollectionName, item: T): Promise<boolean> {
+  if (!db || !auth.currentUser || !branchId) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     const ref = doc(db, 'branches', branchId, collectionName, item.id);
     await setDoc(
@@ -540,8 +544,10 @@ export async function syncMiniMazdaRecordToFirestore<
       }),
       { merge: true }
     );
+    return true;
   } catch (err) {
     console.warn(`[MiniMazdaSync] write warning (${collectionName}/${item.id}):`, err);
+    return false;
   }
 }
 
@@ -550,10 +556,10 @@ export async function softDeleteMiniMazdaRecordInFirestore(
   collectionName: MiniMazdaCollectionName,
   tombstoneKind: keyof MiniMazdaTombstones,
   id: string
-): Promise<void> {
+): Promise<boolean> {
   addMiniMazdaTombstone(branchId, tombstoneKind, id);
-  if (!db || !auth.currentUser || !branchId) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  if (!db || !auth.currentUser || !branchId) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     const now = Date.now();
     const ref = doc(db, 'branches', branchId, collectionName, id);
@@ -568,17 +574,19 @@ export async function softDeleteMiniMazdaRecordInFirestore(
       },
       { merge: true }
     );
+    return true;
   } catch (err) {
     console.warn(`[MiniMazdaSync] delete warning (${collectionName}/${id}):`, err);
+    return false;
   }
 }
 
 export async function syncMiniMazdaSettingsToFirestore(
   branchId: string,
   settings: AddaSettings
-): Promise<void> {
-  if (!db || !auth.currentUser || !branchId) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+): Promise<boolean> {
+  if (!db || !auth.currentUser || !branchId) return false;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     const ref = doc(db, 'branches', branchId, 'miniMazdaSettings', 'default');
     await setDoc(
@@ -590,18 +598,31 @@ export async function syncMiniMazdaSettingsToFirestore(
       }),
       { merge: true }
     );
+    return true;
   } catch (err) {
     console.warn('[MiniMazdaSync] settings write warning:', err);
+    return false;
   }
 }
 
 export async function fetchMiniMazdaBranchFromFirestore(
   branchId: string,
   currentLedger: LedgerDatabase,
-  branch?: BranchConfig | null
+  branch?: BranchConfig | null,
+  options?: { throwOnError?: boolean }
 ): Promise<LedgerDatabase> {
-  if (!db || !auth.currentUser || !branchId) return currentLedger;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return currentLedger;
+  if (!db || !auth.currentUser || !branchId) {
+    if (options?.throwOnError) {
+      throw new Error('Cloud sync requires an active signed-in session.');
+    }
+    return currentLedger;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (options?.throwOnError) {
+      throw new Error('Offline');
+    }
+    return currentLedger;
+  }
 
   try {
     const [driversSnap, ordersSnap, biltiesSnap, roozSnap, settingsSnap] = await Promise.all([
@@ -629,6 +650,102 @@ export async function fetchMiniMazdaBranchFromFirestore(
     const remoteSettings = settingsSnap.exists()
       ? (settingsSnap.data() as Partial<AddaSettings>)
       : null;
+
+    // If there are pending local edits (e.g., created offline), push unsynced local records & tombstones first
+    if (currentLedger.syncMeta.pendingChanges > 0) {
+      const lastSynced = currentLedger.syncMeta.lastSyncedAt || 0;
+      const pushOps: Array<Promise<boolean>> = [];
+
+      const queueUnsyncedCollection = <
+        T extends { id: string; updatedAt?: number; _deleted?: boolean }
+      >(
+        collectionName: MiniMazdaCollectionName,
+        tombstoneKind: keyof MiniMazdaTombstones,
+        localItems: T[],
+        remoteItems: T[],
+        deletedIds: string[]
+      ) => {
+        const deletedSet = new Set(deletedIds);
+        const remoteById = new Map(remoteItems.map((r) => [r.id, r]));
+
+        for (const item of localItems) {
+          if (!item?.id || item._deleted || deletedSet.has(item.id)) continue;
+          const isUneditedSeed =
+            collectionName === 'miniMazdaDrivers' &&
+            IMPORTED_SEED_UPDATED_AT.get(item.id) === (item.updatedAt || 0);
+          if (isUneditedSeed) continue;
+
+          const remoteItem = remoteById.get(item.id);
+          const localUpdatedAt = item.updatedAt || 0;
+          if (remoteItem && (remoteItem.updatedAt || 0) >= localUpdatedAt) continue;
+          if (!remoteItem || localUpdatedAt > lastSynced) {
+            pushOps.push(
+              syncMiniMazdaRecordToFirestore(branchId, collectionName, {
+                ...item,
+                updatedAt: localUpdatedAt || Date.now(),
+              })
+            );
+          }
+        }
+
+        for (const deletedId of deletedIds) {
+          const remoteItem = remoteById.get(deletedId);
+          if (remoteItem && !remoteItem._deleted) {
+            pushOps.push(
+              softDeleteMiniMazdaRecordInFirestore(
+                branchId,
+                collectionName,
+                tombstoneKind,
+                deletedId
+              )
+            );
+          }
+        }
+      };
+
+      queueUnsyncedCollection(
+        'miniMazdaDrivers',
+        'drivers',
+        currentLedger.drivers,
+        remoteDrivers,
+        tombstones.drivers
+      );
+      queueUnsyncedCollection(
+        'miniMazdaOrders',
+        'orders',
+        currentLedger.orders,
+        remoteOrders,
+        tombstones.orders
+      );
+      queueUnsyncedCollection(
+        'miniMazdaBilties',
+        'bilties',
+        currentLedger.bilties,
+        remoteBilties,
+        tombstones.bilties
+      );
+      queueUnsyncedCollection(
+        'miniMazdaRooznamcha',
+        'rooznamcha',
+        currentLedger.rooznamcha,
+        remoteRooz,
+        tombstones.rooznamcha
+      );
+
+      if (
+        (currentLedger.settings.updatedAt || 0) >
+        Math.max(lastSynced, remoteSettings?.updatedAt || 0)
+      ) {
+        pushOps.push(syncMiniMazdaSettingsToFirestore(branchId, currentLedger.settings));
+      }
+
+      if (pushOps.length > 0) {
+        const pushResults = await Promise.all(pushOps);
+        if (pushResults.some((ok) => !ok)) {
+          throw new Error('Partial Firestore sync failure');
+        }
+      }
+    }
 
     const mergedDrivers = mergeRecordsLww(
       currentLedger.drivers,
@@ -679,6 +796,11 @@ export async function fetchMiniMazdaBranchFromFirestore(
         bilties: mergedBilties,
         rooznamcha: mergedRooz,
         settings: nextSettings,
+        syncMeta: {
+          ...currentLedger.syncMeta,
+          pendingChanges: 0,
+          lastSyncedAt: Date.now(),
+        },
       },
       branchId,
       branch
@@ -688,6 +810,9 @@ export async function fetchMiniMazdaBranchFromFirestore(
     return reconciled;
   } catch (err) {
     console.warn('[MiniMazdaSync] fetch warning:', err);
+    if (options?.throwOnError) {
+      throw err;
+    }
     return currentLedger;
   }
 }
