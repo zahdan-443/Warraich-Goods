@@ -127,6 +127,9 @@ interface AddaPanelViewProps {
   companyProfile?: CompanyProfile | null;
   onNavigate: (tab: ActiveTab, subSection?: string) => void;
   onStepBack?: () => void;
+  onToggleLang?: () => void;
+  initialAction?: 'create' | null;
+  onClearInitialAction?: () => void;
   onSelectBranch?: (branchId: string) => void;
   onBranchesUpdated?: (branches: BranchConfig[]) => void;
   onOpenBiltyAccess?: () => void;
@@ -166,6 +169,9 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   companyProfile,
   onNavigate,
   onStepBack,
+  onToggleLang,
+  initialAction = null,
+  onClearInitialAction,
   onSelectBranch,
   onBranchesUpdated,
   onOpenBiltyAccess
@@ -1166,7 +1172,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   if (useMiniMazdaWorkspace && activeBranch) {
     return (
       <div
-        className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 animate-in fade-in duration-200"
+        className="flex-1 flex flex-col w-full min-h-0 bg-slate-50 animate-in fade-in duration-200"
         dir={isUr ? 'rtl' : 'ltr'}
       >
         <React.Suspense
@@ -1184,6 +1190,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             isCreator={isCreator}
             isBranchOwnerUser={isBranchOwnerUser}
             canManageStaff={canManageStaff}
+            initialAction={initialAction}
+            onClearInitialAction={onClearInitialAction}
+            onToggleLang={onToggleLang}
+            onBackToHome={() => onNavigate('home')}
             onSelectBranch={onSelectBranch}
             onOpenStaff={() => {
               setSubModule('staff');

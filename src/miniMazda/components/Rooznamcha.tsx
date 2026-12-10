@@ -378,29 +378,39 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
         </div>
       </div>
 
-      {/* 4 Financial KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
-        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-          <div className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">{t.openingBalance}</div>
+      {/* 4-Column Financial Summary Strip (2x2 on Mobile, 4x1 on Desktop) */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
+        <div className="min-w-0 bg-white p-3 sm:p-4">
+          <div className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            {t.openingBalance}
+          </div>
           <div className="mt-1 truncate font-mono text-base font-bold text-slate-900 tabular-nums sm:text-xl">
             {formatCurrencyPKR(openingBalance)}
           </div>
         </div>
-        <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4">
-          <div className="truncate text-[11px] font-medium text-emerald-800 sm:text-xs">{t.totalIncome}</div>
+        <div className="min-w-0 bg-white p-3 sm:p-4">
+          <div className="flex items-center gap-1 truncate text-[11px] font-medium text-emerald-700 sm:gap-1.5 sm:text-xs">
+            <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t.totalIncome}</span>
+          </div>
           <div className="mt-1 truncate font-mono text-base font-bold text-emerald-700 tabular-nums sm:text-xl">
-            + {formatCurrencyPKR(totalIncome)}
+            {formatCurrencyPKR(totalIncome)}
           </div>
         </div>
-        <div className="min-w-0 rounded-xl border border-red-200 bg-red-50/50 p-3 sm:p-4">
-          <div className="truncate text-[11px] font-medium text-red-800 sm:text-xs">{t.totalExpense}</div>
-          <div className="mt-1 truncate font-mono text-base font-bold text-red-700 tabular-nums sm:text-xl">
-            - {formatCurrencyPKR(totalExpense)}
+        <div className="min-w-0 bg-white p-3 sm:p-4">
+          <div className="flex items-center gap-1 truncate text-[11px] font-medium text-red-600 sm:gap-1.5 sm:text-xs">
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t.totalExpense}</span>
+          </div>
+          <div className="mt-1 truncate font-mono text-base font-bold text-red-600 tabular-nums sm:text-xl">
+            {formatCurrencyPKR(totalExpense)}
           </div>
         </div>
-        <div className="min-w-0 rounded-xl border border-blue-900 bg-blue-900 p-3 text-white sm:p-4">
-          <div className="truncate text-[11px] font-medium text-blue-100 sm:text-xs">{t.closingBalance}</div>
-          <div className="mt-1 truncate font-mono text-base font-bold tabular-nums sm:text-xl">
+        <div className="min-w-0 bg-slate-50 p-3 sm:p-4">
+          <div className="truncate text-[11px] font-semibold text-blue-900 sm:text-xs">
+            {t.closingBalance}
+          </div>
+          <div className="mt-1 truncate font-mono text-base font-bold text-slate-900 tabular-nums sm:text-xl">
             {formatCurrencyPKR(closingBalance)}
           </div>
         </div>
@@ -663,29 +673,25 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                   <div key={entry.id} className="space-y-2 p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                              entry.type === 'income'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-red-50 text-red-700'
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${
+                              entry.type === 'income' ? 'text-emerald-700' : 'text-red-600'
                             }`}
                           >
                             {entry.type === 'income' ? (
-                              <ArrowDownLeft className="h-3 w-3" />
+                              <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" />
                             ) : (
-                              <ArrowUpRight className="h-3 w-3" />
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                             )}
-                            {translateCategory(entry.category, lang)}
-                          </span>
-                          {entry.reference && (
-                            <span className="font-mono text-[11px] text-slate-500">
-                              {entry.reference}
+                            <span className="truncate">
+                              {translateCategory(entry.category, lang)}
                             </span>
-                          )}
+                          </span>
                         </div>
-                        <div className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
+                        <div className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
                           {entry.date}
+                          {entry.reference ? ` · ${entry.reference}` : ''}
                         </div>
                       </div>
 

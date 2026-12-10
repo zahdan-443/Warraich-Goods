@@ -52,13 +52,16 @@ import {
   OWNER_EMAIL,
   DEFAULT_AUTHORIZED_EMAILS,
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID,
   FULL_OWNER_PERMISSIONS,
   hasAnyBiltyPermission,
+  isMiniMazdaBranch,
   isOwnerEmail,
   resolveEffectivePermissions
 } from './utils/authUtils';
 import {
   DEFAULT_SAMUNDRI_BRANCH,
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
   clearLocalBranchAndAddaCaches,
   getActiveBranchId,
   getCachedBranchById,
@@ -262,18 +265,20 @@ export default function App() {
       );
     }
     if (userBranchAccess && userBranchAccess.status === 'active') {
+      const isMiniAccess = userBranchAccess.branchId === WARRAICH_MINI_MAZDA_BRANCH_ID;
       return (
         staffBranchConfig ||
         getCachedBranchById(userBranchAccess.branchId) || {
-          ...DEFAULT_SAMUNDRI_BRANCH,
+          ...(isMiniAccess ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH : DEFAULT_SAMUNDRI_BRANCH),
           id: userBranchAccess.branchId,
+          ...(isMiniAccess ? { addaFlavor: 'mini_mazda' as const } : {}),
           nameUr: userBranchAccess.branchNameUr || userBranchAccess.branchId,
           nameEn: userBranchAccess.branchNameEn || userBranchAccess.branchId,
-          addressUr: DEFAULT_SAMUNDRI_BRANCH.addressUr,
-          addressEn: DEFAULT_SAMUNDRI_BRANCH.addressEn,
-          phoneNumbers: DEFAULT_SAMUNDRI_BRANCH.phoneNumbers,
-          startingBiltySeq: 1001,
-          active: true,
+          addressUr: isMiniAccess ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.addressUr : DEFAULT_SAMUNDRI_BRANCH.addressUr,
+          addressEn: isMiniAccess ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.addressEn : DEFAULT_SAMUNDRI_BRANCH.addressEn,
+          phoneNumbers: isMiniAccess ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH.phoneNumbers : DEFAULT_SAMUNDRI_BRANCH.phoneNumbers,
+          startingBiltySeq: isMiniAccess ? 300 : 1001,
+          active: userBranchAccess.branchActive !== false,
           createdAt: userBranchAccess.updatedAt,
           updatedAt: userBranchAccess.updatedAt
         }
@@ -287,12 +292,24 @@ export default function App() {
     return resolveEffectivePermissions(userEmail, userBranchAccess, activeBranch);
   }, [isOwner, userEmail, userBranchAccess, activeBranch]);
 
-  const isBiltyAuthorized = isOwner || hasAnyBiltyPermission(effectiveBranchPermissions);
+  const isActiveMiniMazdaMember =
+    !isOwner &&
+    Boolean(
+      userBranchAccess &&
+      userBranchAccess.status === 'active' &&
+      activeBranch &&
+      activeBranch.active !== false &&
+      isMiniMazdaBranch(activeBranch)
+    );
+  const isBiltyAuthorized =
+    isOwner || hasAnyBiltyPermission(effectiveBranchPermissions) || isActiveMiniMazdaMember;
   const canManageBranchStaff = !isOwner && Boolean(effectiveBranchPermissions.manageBranchStaff && activeBranch);
   const khataAllowed =
     !isOwner && userBranchAccess && userBranchAccess.status === 'active'
       ? effectiveBranchPermissions.khataAccess
       : true;
+  const isMiniMazdaScreenActive =
+    activeTab === 'addaPanel' && Boolean(activeBranch && isMiniMazdaBranch(activeBranch));
 
   const selectedOwnerBranchIdRef = useRef(selectedOwnerBranchId);
   selectedOwnerBranchIdRef.current = selectedOwnerBranchId;
@@ -389,6 +406,7 @@ export default function App() {
 
   const [verifySubSection, setVerifySubSection] = useState<'vehicle' | 'license' | 'challan' | 'history' | 'bilty'>('vehicle');
   const [biltySubTab, setBiltySubTab] = useState<'all' | 'create' | 'search'>('all');
+  const [addaInitialAction, setAddaInitialAction] = useState<'create' | null>(null);
   const [initialBiltySearch, setInitialBiltySearch] = useState<string>('');
   const [initialBiltyToken, setInitialBiltyToken] = useState<string>('');
 
@@ -522,6 +540,11 @@ export default function App() {
       if (subSection === 'create') setBiltySubTab('create');
       else if (subSection === 'ledger' || subSection === 'all') setBiltySubTab('all');
       else if (subSection === 'search') setBiltySubTab('search');
+    }
+    if (target === 'addaPanel') {
+      setAddaInitialAction(subSection === 'create' ? 'create' : null);
+    } else {
+      setAddaInitialAction(null);
     }
     if (target !== activeTabRef.current) {
       tabHistoryRef.current = pushTabHistory(tabHistoryRef.current, target);
@@ -1903,7 +1926,7 @@ export default function App() {
             />
           )}
 
-          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && (
+          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && !isMiniMazdaScreenActive && (
             <ViewHeader
               title={TAB_HEADER_INFO[activeTab]?.title || 'Driver Dost'}
               titleUr={TAB_HEADER_INFO[activeTab]?.titleUr || 'ڈرائیور دوست'}
@@ -1949,7 +1972,11 @@ export default function App() {
             </div>
           )}
 
-          <main className="flex-1 flex flex-col w-full min-h-0 pb-16 sm:pb-20">
+          <main
+            className={`wmm-print-main-reset flex-1 flex flex-col w-full min-h-0 ${
+              isMiniMazdaScreenActive ? '' : 'pb-16 sm:pb-20'
+            }`}
+          >
             <React.Suspense
               fallback={
                 <div className="flex-1 flex items-center justify-center p-12 text-[#8e8e75] text-sm">
@@ -2147,6 +2174,9 @@ export default function App() {
               companyProfile={companyProfile}
               onNavigate={handleNavigate}
               onStepBack={handleUiStepBack}
+              onToggleLang={handleToggleLang}
+              initialAction={addaInitialAction}
+              onClearInitialAction={() => setAddaInitialAction(null)}
               onSelectBranch={isOwner ? handleSelectOwnerBranch : undefined}
               onBranchesUpdated={(updatedBranches) => setBranches(updatedBranches)}
               onOpenBiltyAccess={isOwner ? () => setShowBiltyAccessModal(true) : undefined}
@@ -2255,8 +2285,8 @@ export default function App() {
         />
       </React.Suspense>
 
-      {/* FLOATING UPPER-LEFT STEP-BACK BUTTON (Appears when scrolled down on any inner screen) */}
-      {activeTab !== 'home' && (
+      {/* FLOATING UPPER-LEFT STEP-BACK BUTTON (Appears when scrolled down on any inner screen except Mini Mazda unified workspace) */}
+      {activeTab !== 'home' && !isMiniMazdaScreenActive && (
         <button
           type="button"
           onClick={handleUiStepBack}

@@ -307,7 +307,18 @@ export async function generateBiltyPdfBlob(
   settings: AddaSettings
 ): Promise<Blob> {
   if (typeof document !== 'undefined' && document.fonts) {
-    await document.fonts.ready;
+    await Promise.allSettled([
+      document.fonts.load('400 18px "Gulzar"'),
+      document.fonts.load('400 24px "Gulzar"'),
+      document.fonts.load('400 72px "Gulzar"'),
+      document.fonts.load('400 18px "Noto Nastaliq Urdu"'),
+      document.fonts.load('700 24px "Noto Nastaliq Urdu"'),
+      document.fonts.load('700 72px "Noto Nastaliq Urdu"'),
+      document.fonts.load('700 32px "Oswald"'),
+      document.fonts.load('700 28px "IBM Plex Mono"'),
+      document.fonts.load('600 22px "Plus Jakarta Sans"'),
+      document.fonts.ready,
+    ]);
   }
 
   const [truckRes, sigRes] = await Promise.allSettled([

@@ -593,6 +593,14 @@ html.dark #wmm-printable-bilty .text-slate-800 {
     z-index: 99999 !important;
   }
 
+  html:has(.wmm-print-sheet-scaler),
+  body:has(.wmm-print-sheet-scaler),
+  .wmm-print-main-reset:has(.wmm-print-sheet-scaler) {
+    height: 290mm !important;
+    max-height: 290mm !important;
+    overflow: hidden !important;
+  }
+
   #wmm-printable-bilty .wmm-print-sheet-scaler {
     position: relative !important;
     width: 100% !important;
@@ -606,6 +614,8 @@ html.dark #wmm-printable-bilty .text-slate-800 {
     background: #ffffff !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
   #wmm-printable-bilty .wmm-print-surface {
@@ -620,6 +630,47 @@ html.dark #wmm-printable-bilty .text-slate-800 {
     border: none !important;
     box-shadow: none !important;
     margin: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   Warraich Mini Mazda Compact Mobile Landscape (Fit 2x2 Grid Without Scroll)
+   ========================================================================== */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wmm-header-landscape {
+    height: 2.5rem !important;
+  }
+
+  .wmm-bottom-nav-landscape {
+    height: 2.75rem !important;
+  }
+
+  .wmm-main-landscape {
+    padding-top: 0.45rem !important;
+    padding-bottom: 3.25rem !important;
+  }
+
+  .wmm-dashboard-wrap {
+    gap: 0.45rem !important;
+  }
+
+  .wmm-dashboard-grid {
+    gap: 0.45rem !important;
+  }
+
+  .wmm-dashboard-card {
+    padding: 0.5rem 0.65rem !important;
+  }
+
+  .wmm-card-icon {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+
+  .wmm-card-new-btn {
+    min-height: 34px !important;
+    padding: 0.3rem 0.5rem !important;
+    font-size: 0.7rem !important;
   }
 }
 

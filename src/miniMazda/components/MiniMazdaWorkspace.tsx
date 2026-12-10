@@ -6,12 +6,15 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
+  Cloud,
   CloudOff,
   FileSpreadsheet,
   FolderSync,
+  Home,
+  Languages,
   LayoutDashboard,
+  Menu,
   RefreshCw,
-  ShieldCheck,
   Truck,
   Users,
   Wifi,
@@ -86,6 +89,10 @@ interface MiniMazdaWorkspaceProps {
   isCreator: boolean;
   isBranchOwnerUser: boolean;
   canManageStaff: boolean;
+  initialAction?: 'create' | null;
+  onClearInitialAction?: () => void;
+  onToggleLang?: () => void;
+  onBackToHome?: () => void;
   onSelectBranch?: (branchId: string) => void;
   onOpenStaff: () => void;
   onOpenBranches?: () => void;
@@ -100,10 +107,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   lang,
   activeBranch,
   branches,
-  branchPermissions,
+  branchPermissions: _branchPermissions,
   isCreator,
-  isBranchOwnerUser,
+  isBranchOwnerUser: _isBranchOwnerUser,
   canManageStaff,
+  initialAction = null,
+  onClearInitialAction,
+  onToggleLang,
+  onBackToHome,
   onSelectBranch,
   onOpenStaff,
   onOpenBranches,
@@ -112,24 +123,16 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const branchId = activeBranch.id;
   const t = TRANSLATIONS[lang];
 
-  const canCreateBilty = isCreator || Boolean(branchPermissions.createBilty);
-  const canEditDeleteBilty = isCreator || Boolean(branchPermissions.editDeleteBilty);
-  const canAccessCashbook =
-    isCreator ||
-    isBranchOwnerUser ||
-    Boolean(branchPermissions.khataAccess || branchPermissions.viewBranchReports);
-  const canManageSettings =
-    isCreator ||
-    isBranchOwnerUser ||
-    Boolean(
-      branchPermissions.khataAccess ||
-        branchPermissions.createBilty ||
-        branchPermissions.manageBranchStaff
-    );
+  // Every active Warraich Mini Mazda branch member gets full access to all 4 counter books + Drive backup
+  const canCreateBilty = true;
+  const canEditDeleteBilty = true;
+  const canAccessCashbook = true;
+  const canManageSettings = true;
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('dashboard');
   const [subView, setSubView] = useState<SubViewMode>('main');
   const [startWizardTab, setStartWizardTab] = useState<WorkspaceTab | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [ledger, setLedger] = useState<LedgerDatabase>(
     () => readQuickLedgerSnapshot(branchId, activeBranch) ?? createEmptyDatabase(branchId, activeBranch)
@@ -177,6 +180,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   useEffect(() => {
     folderTreeRef.current = null;
     setDriveFiles([]);
+    setMobileMenuOpen(false);
     setActiveTab('dashboard');
     setSubView('main');
     setStartWizardTab(null);
@@ -222,6 +226,16 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     };
   }, [branchId, activeBranch]);
 
+  // Honor direct "Create New Bilty" launch intent from Home dashboard
+  useEffect(() => {
+    if (initialAction !== 'create') return;
+    setActiveTab('bilty');
+    setSubView('wizard');
+    setStartWizardTab('bilty');
+    setMobileMenuOpen(false);
+    onClearInitialAction?.();
+  }, [initialAction, onClearInitialAction]);
+
   // Subscribe to online/offline & Drive OAuth status
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -248,6 +262,11 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   useEffect(() => {
     const handleBack = (e: Event) => {
       if (e.defaultPrevented) return;
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        e.preventDefault();
+        return;
+      }
       if (overwriteConflict) {
         setOverwriteConflict(null);
         e.preventDefault();
@@ -269,12 +288,15 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       if (onStepBack) {
         onStepBack();
         e.preventDefault();
+      } else if (onBackToHome) {
+        onBackToHome();
+        e.preventDefault();
       }
     };
 
     window.addEventListener('app-back-button', handleBack);
     return () => window.removeEventListener('app-back-button', handleBack);
-  }, [overwriteConflict, subView, activeTab, onStepBack]);
+  }, [mobileMenuOpen, overwriteConflict, subView, activeTab, onStepBack, onBackToHome]);
 
   const savedContacts = useMemo(
     () => buildSavedContactsDirectory(ledger.drivers, ledger.orders, ledger.bilties),
@@ -516,7 +538,6 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       setLedger(restored);
       await saveLedgerToIndexedDb(branchId, restored);
 
-      // Push restored settings & items cleanly to Firestore
       void syncMiniMazdaSettingsToFirestore(branchId, restored.settings);
       restored.drivers.forEach((d) => void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaDrivers', d));
       restored.orders.forEach((o) => void syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', o));
@@ -834,26 +855,37 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   };
 
   const handleDashboardNavigate = (tab: WorkspaceTab, startWizard = false) => {
-    if (tab === 'rooznamcha' && !canAccessCashbook) {
-      notify(lang === 'ur' ? 'روزنامچہ رسائی محدود ہے۔' : 'Rooznamcha access restricted.', 'error');
-      return;
-    }
-    if (tab === 'drive' && !canManageSettings) {
-      notify(lang === 'ur' ? 'سیٹنگز رسائی محدود ہے۔' : 'Settings access restricted.', 'error');
-      return;
-    }
-
     const nextSubView: SubViewMode =
       tab === 'dashboard' || tab === 'drive'
         ? 'main'
         : startWizard
           ? 'wizard'
-          : tab === 'bilty' && ledger.bilties.length === 0 && canCreateBilty
+          : tab === 'bilty' && ledger.bilties.length === 0
             ? 'wizard'
             : 'list';
     setStartWizardTab(startWizard ? tab : null);
     setActiveTab(tab);
     setSubView(nextSubView);
+    setMobileMenuOpen(false);
+  };
+
+  const handleHeaderBack = () => {
+    if (subView === 'wizard' || subView === 'preview') {
+      setSubView('list');
+      setStartWizardTab(null);
+      return;
+    }
+    if (activeTab !== 'dashboard') {
+      setActiveTab('dashboard');
+      setSubView('main');
+      setStartWizardTab(null);
+      return;
+    }
+    if (onBackToHome) {
+      onBackToHome();
+    } else if (onStepBack) {
+      onStepBack();
+    }
   };
 
   const navItems: Array<{
@@ -861,351 +893,663 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     label: string;
     shortLabel: string;
     icon: React.ReactNode;
-    visible: boolean;
   }> = [
     {
       id: 'dashboard',
       label: t.navDashboard,
       shortLabel: t.navShortDashboard,
       icon: <LayoutDashboard className="h-4 w-4" />,
-      visible: true,
     },
     {
       id: 'drivers',
       label: t.navDrivers,
       shortLabel: t.navShortDrivers,
       icon: <Truck className="h-4 w-4" />,
-      visible: true,
     },
     {
       id: 'orders',
       label: t.navOrders,
       shortLabel: t.navShortOrders,
       icon: <ClipboardList className="h-4 w-4" />,
-      visible: true,
     },
     {
       id: 'rooznamcha',
       label: t.navRooznamcha,
       shortLabel: t.navShortRooznamcha,
       icon: <BookOpen className="h-4 w-4" />,
-      visible: canAccessCashbook,
     },
     {
       id: 'bilty',
       label: t.navBilty,
       shortLabel: t.navShortBilty,
       icon: <FileSpreadsheet className="h-4 w-4" />,
-      visible: true,
     },
     {
       id: 'drive',
       label: t.navDrive,
       shortLabel: 'Drive',
       icon: <FolderSync className="h-4 w-4" />,
-      visible: canManageSettings,
     },
   ];
 
+  const bottomNavItems = navItems.slice(0, 5);
+  const activeNavItem = navItems.find((item) => item.id === activeTab) || navItems[0];
+  const branchDisplayName = lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn;
+  const totalPendingCount = ledger.syncMeta.pendingChanges + pendingPdfs.length;
+  const showBackHomeLabel = activeTab === 'dashboard' && subView === 'main';
+
   return (
-    <div data-wmm-workspace="true" className="space-y-4">
-      {/* Top Workspace Control Header */}
-      <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div
+      data-wmm-workspace="true"
+      className="flex min-h-[100dvh] w-full flex-col bg-slate-50 text-slate-900"
+    >
+      <div className="flex min-h-0 flex-1">
+        {/* Persistent Desktop Left Sidebar */}
+        <aside className="no-print hidden w-64 shrink-0 flex-col border-e border-slate-200 bg-white lg:flex">
+          <div className="flex h-16 items-center justify-between gap-2 border-b border-slate-200 px-4">
             <button
               type="button"
-              onClick={() => {
-                if (activeTab !== 'dashboard') {
-                  setActiveTab('dashboard');
-                  setSubView('main');
-                  setStartWizardTab(null);
-                } else if (onStepBack) {
-                  onStepBack();
-                }
-              }}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+              onClick={() => handleDashboardNavigate('dashboard', false)}
+              className="flex min-w-0 items-center gap-2.5 text-start cursor-pointer"
             >
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-              <span>{activeTab === 'dashboard' ? (lang === 'ur' ? 'واپس' : 'Back') : t.navShortDashboard}</span>
-            </button>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="truncate text-sm sm:text-base font-black text-slate-900">
-                  {lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                  <ShieldCheck className="h-3 w-3" />
-                  Mini Mazda
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
-                  }`}
-                >
-                  {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                  {isOnline ? t.onlineStatus : t.offlineStatus}
-                </span>
+              <Truck className="h-5 w-5 shrink-0 text-blue-900" />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-black tracking-tight text-slate-900">
+                  {branchDisplayName}
+                </div>
+                <div className="truncate text-[11px] text-slate-500">
+                  {lang === 'ur' ? ledger.settings.addaNameUrdu : ledger.settings.addaName}
+                </div>
               </div>
-              <p className="truncate text-[11px] text-slate-500">
-                {lang === 'ur' ? activeBranch.addressUr : activeBranch.addressEn}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isCreator && branches.length > 1 && onSelectBranch && (
-              <select
-                value={branchId}
-                onChange={(e) => onSelectBranch(e.target.value)}
-                aria-label="Switch active branch"
-                className="h-9 rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none"
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {lang === 'ur' ? b.nameUr : b.nameEn}
-                    {b.branchCode ? ` (WG-${b.branchCode})` : ''}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {canManageStaff && (
-              <button
-                type="button"
-                onClick={onOpenStaff}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span>{lang === 'ur' ? 'اسٹاف' : 'Staff'}</span>
-              </button>
-            )}
-
-            {isCreator && onOpenBranches && (
-              <button
-                type="button"
-                onClick={onOpenBranches}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                <span>{lang === 'ur' ? 'برانچز' : 'Branches'}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handleCloudResync()}
-              disabled={cloudRefreshing || !isOnline}
-              title={lang === 'ur' ? 'کلاؤڈ ڈیٹا تازہ کریں' : 'Refresh cloud sync'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{lang === 'ur' ? 'سنک' : 'Resync'}</span>
             </button>
-
-            {canManageSettings && (
-              <button
-                type="button"
-                onClick={() =>
-                  hasDriveToken ? void handleSyncToDrive(false) : void handleGoogleLogin()
-                }
-                disabled={isSyncing || !isOnline}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 ${
-                  hasDriveToken
-                    ? 'bg-blue-900 text-white hover:bg-blue-800'
-                    : 'border border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100'
-                }`}
-              >
-                {hasDriveToken ? (
-                  <FolderSync className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                ) : (
-                  <CloudOff className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {isSyncing
-                    ? t.syncShort
-                    : hasDriveToken
-                      ? ledger.syncMeta.pendingChanges > 0
-                        ? `${t.syncShort} (${ledger.syncMeta.pendingChanges})`
-                        : t.syncedLabel
-                      : t.signInShort}
-                </span>
-              </button>
-            )}
           </div>
-        </div>
 
-        {/* Navigation Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {navItems
-            .filter((item) => item.visible)
-            .map((item) => {
+          <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+            {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleDashboardNavigate(item.id, false)}
-                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-blue-900 text-white shadow-xs'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'bg-blue-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   {item.icon}
-                  <span className="sm:hidden">{item.shortLabel}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
+
+            {(isCreator || canManageStaff || (branches.length > 1 && onSelectBranch)) && (
+              <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+                {isCreator && branches.length > 1 && onSelectBranch && (
+                  <div>
+                    <label className="mb-1 block px-1 text-[11px] font-semibold text-slate-500">
+                      {lang === 'ur' ? 'برانچ منتخب کریں' : 'Active Branch'}
+                    </label>
+                    <select
+                      value={branchId}
+                      onChange={(e) => onSelectBranch(e.target.value)}
+                      aria-label={lang === 'ur' ? 'برانچ تبدیل کریں' : 'Switch active branch'}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none cursor-pointer"
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {lang === 'ur' ? b.nameUr : b.nameEn}
+                          {b.branchCode ? ` (WG-${b.branchCode})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {canManageStaff && (
+                  <button
+                    type="button"
+                    onClick={onOpenStaff}
+                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                  >
+                    <Users className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
+                  </button>
+                )}
+
+                {isCreator && onOpenBranches && (
+                  <button
+                    type="button"
+                    onClick={onOpenBranches}
+                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Building2 className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </nav>
+
+          {/* Connectivity & Back to Home Footer */}
+          <div className="space-y-3 border-t border-slate-200 p-4">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                  {isOnline ? (
+                    <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <WifiOff className="h-3.5 w-3.5 text-amber-600" />
+                  )}
+                  {isOnline ? t.onlineStatus : t.offlineStatus}
+                </span>
+                {totalPendingCount > 0 && (
+                  <span className="font-mono font-semibold text-amber-700 tabular-nums">
+                    {totalPendingCount} {t.pendingChangesLabel}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 text-slate-500">
+                {hasDriveToken ? (
+                  <Cloud className="h-3.5 w-3.5 shrink-0 text-blue-800" />
+                ) : (
+                  <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                )}
+                <span className="truncate">
+                  {hasDriveToken && driveUser?.email ? driveUser.email : t.signInGoogle}
+                </span>
+              </div>
+            </div>
+
+            {onBackToHome && (
+              <button
+                type="button"
+                onClick={onBackToHome}
+                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                <Home className="h-3.5 w-3.5 text-blue-900" />
+                <span>{lang === 'ur' ? 'ہوم ڈیش بورڈ پر واپس' : 'Back to Driver Dost Home'}</span>
+              </button>
+            )}
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Out Drawer */}
+        {mobileMenuOpen && (
+          <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl pb-safe">
+              <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-black text-slate-900">
+                    {branchDisplayName}
+                  </div>
+                  <div className="truncate text-[11px] text-slate-500">{t.appTitle}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+                {navItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleDashboardNavigate(item.id, false)}
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                      activeTab === item.id
+                        ? 'bg-blue-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+
+                {(isCreator || canManageStaff || (branches.length > 1 && onSelectBranch)) && (
+                  <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+                    {isCreator && branches.length > 1 && onSelectBranch && (
+                      <div>
+                        <label className="mb-1 block px-1 text-[11px] font-semibold text-slate-500">
+                          {lang === 'ur' ? 'برانچ منتخب کریں' : 'Switch Branch'}
+                        </label>
+                        <select
+                          value={branchId}
+                          onChange={(e) => {
+                            onSelectBranch(e.target.value);
+                            setMobileMenuOpen(false);
+                          }}
+                          aria-label={lang === 'ur' ? 'برانچ تبدیل کریں' : 'Switch active branch'}
+                          className="h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none"
+                        >
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {lang === 'ur' ? b.nameUr : b.nameEn}
+                              {b.branchCode ? ` (WG-${b.branchCode})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {canManageStaff && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onOpenStaff();
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                      >
+                        <Users className="h-4 w-4 shrink-0" />
+                        <span>{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
+                      </button>
+                    )}
+
+                    {isCreator && onOpenBranches && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onOpenBranches();
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                      >
+                        <Building2 className="h-4 w-4 shrink-0" />
+                        <span>{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </nav>
+
+              <div className="space-y-2.5 border-t border-slate-200 p-4">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    {isOnline ? (
+                      <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <WifiOff className="h-3.5 w-3.5 text-amber-600" />
+                    )}
+                    {isOnline ? t.onlineStatus : t.offlineStatus}
+                  </span>
+                  {totalPendingCount > 0 && (
+                    <span className="font-mono font-semibold text-amber-700 tabular-nums">
+                      {totalPendingCount} {t.pendingChangesLabel}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  {hasDriveToken ? (
+                    <Cloud className="h-3.5 w-3.5 shrink-0 text-blue-800" />
+                  ) : (
+                    <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  )}
+                  <span className="truncate">
+                    {hasDriveToken && driveUser?.email ? driveUser.email : t.signInGoogle}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={cloudRefreshing || !isOnline}
+                    onClick={() => {
+                      void handleCloudResync();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing ? 'animate-spin' : ''}`} />
+                    <span>{lang === 'ur' ? 'کلاؤڈ سنک' : 'Resync'}</span>
+                  </button>
+                  {onBackToHome && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onBackToHome();
+                      }}
+                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-2.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Home className="h-3.5 w-3.5" />
+                      <span>{lang === 'ur' ? 'ہوم' : 'Home'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* Main Viewport */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Single Unified Slim Top Bar (48px mobile portrait, 56px sm, 64px lg) */}
+          <header className="wmm-header-landscape no-print sticky top-0 z-30 flex h-12 items-center justify-between gap-1.5 border-b border-slate-200 bg-white/95 px-2.5 backdrop-blur-md sm:h-14 sm:px-6 lg:h-16 lg:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden cursor-pointer"
+                aria-label={t.moreMenuLabel}
+              >
+                <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleHeaderBack}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                aria-label={showBackHomeLabel ? (lang === 'ur' ? 'ہوم پر واپس' : 'Back to Home') : (lang === 'ur' ? 'واپس' : 'Back')}
+              >
+                {showBackHomeLabel ? (
+                  <Home className="h-3.5 w-3.5 text-blue-900" />
+                ) : (
+                  <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                )}
+                <span>
+                  {showBackHomeLabel
+                    ? lang === 'ur'
+                      ? 'ہوم'
+                      : 'Home'
+                    : lang === 'ur'
+                      ? 'واپس'
+                      : 'Back'}
+                </span>
+              </button>
+
+              <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-800">
+                <button
+                  type="button"
+                  onClick={() => handleDashboardNavigate('dashboard', false)}
+                  className="hidden shrink-0 text-slate-500 hover:text-slate-900 sm:inline cursor-pointer"
+                >
+                  {branchDisplayName}
+                </button>
+                <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
+                  /
+                </span>
+                <span className="truncate text-xs font-bold text-slate-900 sm:text-sm sm:font-semibold">
+                  {activeNavItem.label}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {onToggleLang && (
+                <button
+                  type="button"
+                  onClick={onToggleLang}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer sm:h-9 sm:px-3"
+                >
+                  <Languages className="h-3.5 w-3.5 text-blue-900" />
+                  <span>{lang === 'en' ? 'اردو' : 'EN'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={cloudRefreshing || !isOnline}
+                onClick={() => void handleCloudResync()}
+                title={lang === 'ur' ? 'کلاؤڈ ڈیٹا تازہ کریں' : 'Refresh cloud sync'}
+                className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap cursor-pointer sm:inline-flex"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden md:inline">{lang === 'ur' ? 'سنک' : 'Resync'}</span>
+              </button>
+
+              {hasDriveToken ? (
+                <button
+                  type="button"
+                  disabled={!isOnline || isSyncing}
+                  onClick={() => void handleSyncToDrive(false)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span className="sm:hidden">
+                    {isSyncing
+                      ? '...'
+                      : totalPendingCount > 0
+                        ? `${t.syncShort} (${totalPendingCount})`
+                        : t.syncShort}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {isSyncing
+                      ? t.syncing
+                      : totalPendingCount > 0
+                        ? `${t.syncNow} (${totalPendingCount})`
+                        : t.syncNow}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!isOnline}
+                  onClick={() => void handleGoogleLogin()}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">
+                    {totalPendingCount > 0 ? `${t.syncShort} (${totalPendingCount})` : t.signInShort}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {totalPendingCount > 0 ? t.authNeededBtn : t.signInGoogle}
+                  </span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          {!isOnline && (
+            <div className="no-print border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900 sm:px-6 sm:py-2 sm:text-xs">
+              <div className="flex items-center gap-2">
+                <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700 sm:h-4 sm:w-4" />
+                <span className="min-w-0 leading-snug">{t.offlineBanner}</span>
+              </div>
+            </div>
+          )}
+
+          {isOnline && !hasDriveToken && totalPendingCount > 0 && (
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-medium text-blue-950 sm:gap-3 sm:px-6 sm:py-2 sm:text-xs">
+              <span className="min-w-0 flex-1 leading-snug">{t.backOnlineAuthPrompt}</span>
+              <button
+                type="button"
+                onClick={() => void handleGoogleLogin()}
+                className="shrink-0 rounded-md bg-blue-900 px-3 py-1 font-semibold text-white hover:bg-blue-800 cursor-pointer"
+              >
+                {t.signInShort}
+              </button>
+            </div>
+          )}
+
+          <main className="wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 pb-20 sm:p-6 lg:pb-6">
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                lang={lang}
+                drivers={ledger.drivers}
+                orders={ledger.orders}
+                bilties={ledger.bilties}
+                rooznamcha={ledger.rooznamcha}
+                canCreateBilty={canCreateBilty}
+                canAccessCashbook={canAccessCashbook}
+                canManageSettings={canManageSettings}
+                onNavigate={handleDashboardNavigate}
+              />
+            )}
+
+            {activeTab === 'drivers' && (
+              <DriverRegister
+                drivers={ledger.drivers}
+                contacts={savedContacts}
+                settings={ledger.settings}
+                lang={lang}
+                autoStartWizard={startWizardTab === 'drivers'}
+                externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
+                onSubViewChange={(next) => setSubView(next)}
+                onWizardClosed={() => setStartWizardTab(null)}
+                onAddDriver={handleAddDriver}
+                onUpdateDriver={handleUpdateDriver}
+                onDeleteDriver={handleDeleteDriver}
+                onSavePdfToDrive={handleSavePdfToDrive}
+                onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'orders' && (
+              <OrderRegister
+                orders={ledger.orders}
+                contacts={savedContacts}
+                lang={lang}
+                autoStartWizard={startWizardTab === 'orders'}
+                externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
+                onSubViewChange={(next) => setSubView(next)}
+                onWizardClosed={() => setStartWizardTab(null)}
+                onAddOrder={handleAddOrder}
+                onUpdateOrder={handleUpdateOrder}
+                onDeleteOrder={handleDeleteOrder}
+                onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'rooznamcha' && canAccessCashbook && (
+              <Rooznamcha
+                entries={ledger.rooznamcha}
+                settings={ledger.settings}
+                lang={lang}
+                autoStartWizard={startWizardTab === 'rooznamcha'}
+                externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
+                onSubViewChange={(next) => setSubView(next)}
+                onWizardClosed={() => setStartWizardTab(null)}
+                onAddEntry={handleAddRooznamcha}
+                onUpdateEntry={handleUpdateRooznamcha}
+                onDeleteEntry={handleDeleteRooznamcha}
+                onSavePdfToDrive={handleSavePdfToDrive}
+                onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'bilty' && (
+              <BiltyMaker
+                bilties={ledger.bilties}
+                drivers={ledger.drivers}
+                contacts={savedContacts}
+                settings={ledger.settings}
+                lang={lang}
+                canCreateBilty={canCreateBilty}
+                canEditDeleteBilty={canEditDeleteBilty}
+                autoStartWizard={startWizardTab === 'bilty'}
+                externalSubView={
+                  subView === 'wizard' || subView === 'preview' ? subView : 'list'
+                }
+                onSubViewChange={(next) => setSubView(next)}
+                onWizardClosed={() => setStartWizardTab(null)}
+                onSaveBilty={handleSaveBilty}
+                onUpdateBilty={handleUpdateBilty}
+                onDeleteBilty={handleDeleteBilty}
+                onSavePdfToDrive={handleSavePdfToDrive}
+                onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'drive' && canManageSettings && (
+              <DriveSettings
+                lang={lang}
+                isOnline={isOnline}
+                user={driveUser}
+                hasToken={hasDriveToken}
+                isSyncing={isSyncing}
+                authError={authError}
+                syncMeta={ledger.syncMeta}
+                pendingPdfs={pendingPdfs}
+                driveFiles={driveFiles}
+                settings={ledger.settings}
+                onGoogleLogin={handleGoogleLogin}
+                onGoogleLogout={handleGoogleLogout}
+                onSyncNow={handleSyncToDrive}
+                onRestoreFromDrive={handleRestoreFromDrive}
+                onRefreshDriveFiles={refreshDriveFiles}
+                onFlushPendingPdfs={flushPendingPdfs}
+                onDeleteDriveFile={handleDeleteDriveFile}
+                onUpdateSettings={handleUpdateSettings}
+                onNotify={notify}
+              />
+            )}
+          </main>
         </div>
       </div>
 
-      {/* Offline Banner */}
-      {!isOnline && (
-        <div className="no-print rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
-          {t.offlineBanner}
+      {/* Fixed Mobile Bottom 5-Tab Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
+      >
+        <div className="wmm-bottom-nav-landscape grid h-14 grid-cols-5 items-stretch">
+          {bottomNavItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleDashboardNavigate(item.id, false)}
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer ${
+                  active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                {active && (
+                  <span
+                    className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-blue-900"
+                    aria-hidden="true"
+                  />
+                )}
+                {item.icon}
+                <span className="max-w-full truncate text-[10px] font-semibold tracking-tight">
+                  {item.shortLabel}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
+      </nav>
 
-      {/* Toast Notification */}
+      {/* Non-overlapping Toast Notification */}
       {toast && (
-        <div
-          className={`no-print flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold ${
-            toast.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : toast.type === 'error'
-                ? 'border-red-200 bg-red-50 text-red-900'
-                : 'border-blue-200 bg-blue-50 text-blue-900'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{toast.msg}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="rounded p-0.5 hover:bg-black/5"
-            aria-label="Close"
+        <div className="no-print fixed bottom-16 inset-x-3 z-50 sm:inset-x-auto sm:bottom-16 sm:end-4 lg:bottom-4">
+          <div
+            className={`flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-lg ${
+              toast.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : toast.type === 'error'
+                  ? 'border-red-200 bg-red-50 text-red-900'
+                  : 'border-slate-200 bg-white text-slate-900'
+            }`}
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
+            <span className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 break-words">{toast.msg}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="rounded p-0.5 hover:bg-black/5 cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
-      )}
-
-      {/* Active Mini Mazda Module */}
-      {activeTab === 'dashboard' && (
-        <Dashboard
-          lang={lang}
-          drivers={ledger.drivers}
-          orders={ledger.orders}
-          bilties={ledger.bilties}
-          rooznamcha={ledger.rooznamcha}
-          canCreateBilty={canCreateBilty}
-          canAccessCashbook={canAccessCashbook}
-          canManageSettings={canManageSettings}
-          onNavigate={handleDashboardNavigate}
-        />
-      )}
-
-      {activeTab === 'drivers' && (
-        <DriverRegister
-          drivers={ledger.drivers}
-          contacts={savedContacts}
-          settings={ledger.settings}
-          lang={lang}
-          autoStartWizard={startWizardTab === 'drivers'}
-          externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-          onSubViewChange={(next) => setSubView(next)}
-          onWizardClosed={() => setStartWizardTab(null)}
-          onAddDriver={handleAddDriver}
-          onUpdateDriver={handleUpdateDriver}
-          onDeleteDriver={handleDeleteDriver}
-          onSavePdfToDrive={handleSavePdfToDrive}
-          onNotify={notify}
-        />
-      )}
-
-      {activeTab === 'orders' && (
-        <OrderRegister
-          orders={ledger.orders}
-          contacts={savedContacts}
-          lang={lang}
-          autoStartWizard={startWizardTab === 'orders'}
-          externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-          onSubViewChange={(next) => setSubView(next)}
-          onWizardClosed={() => setStartWizardTab(null)}
-          onAddOrder={handleAddOrder}
-          onUpdateOrder={handleUpdateOrder}
-          onDeleteOrder={handleDeleteOrder}
-          onNotify={notify}
-        />
-      )}
-
-      {activeTab === 'rooznamcha' && canAccessCashbook && (
-        <Rooznamcha
-          entries={ledger.rooznamcha}
-          settings={ledger.settings}
-          lang={lang}
-          autoStartWizard={startWizardTab === 'rooznamcha'}
-          externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-          onSubViewChange={(next) => setSubView(next)}
-          onWizardClosed={() => setStartWizardTab(null)}
-          onAddEntry={handleAddRooznamcha}
-          onUpdateEntry={handleUpdateRooznamcha}
-          onDeleteEntry={handleDeleteRooznamcha}
-          onSavePdfToDrive={handleSavePdfToDrive}
-          onNotify={notify}
-        />
-      )}
-
-      {activeTab === 'bilty' && (
-        <BiltyMaker
-          bilties={ledger.bilties}
-          drivers={ledger.drivers}
-          contacts={savedContacts}
-          settings={ledger.settings}
-          lang={lang}
-          canCreateBilty={canCreateBilty}
-          canEditDeleteBilty={canEditDeleteBilty}
-          autoStartWizard={startWizardTab === 'bilty'}
-          externalSubView={
-            subView === 'wizard' || subView === 'preview' ? subView : 'list'
-          }
-          onSubViewChange={(next) => setSubView(next)}
-          onWizardClosed={() => setStartWizardTab(null)}
-          onSaveBilty={handleSaveBilty}
-          onUpdateBilty={handleUpdateBilty}
-          onDeleteBilty={handleDeleteBilty}
-          onSavePdfToDrive={handleSavePdfToDrive}
-          onNotify={notify}
-        />
-      )}
-
-      {activeTab === 'drive' && canManageSettings && (
-        <DriveSettings
-          lang={lang}
-          isOnline={isOnline}
-          user={driveUser}
-          hasToken={hasDriveToken}
-          isSyncing={isSyncing}
-          authError={authError}
-          syncMeta={ledger.syncMeta}
-          pendingPdfs={pendingPdfs}
-          driveFiles={driveFiles}
-          settings={ledger.settings}
-          onGoogleLogin={handleGoogleLogin}
-          onGoogleLogout={handleGoogleLogout}
-          onSyncNow={handleSyncToDrive}
-          onRestoreFromDrive={handleRestoreFromDrive}
-          onRefreshDriveFiles={refreshDriveFiles}
-          onFlushPendingPdfs={flushPendingPdfs}
-          onDeleteDriveFile={handleDeleteDriveFile}
-          onUpdateSettings={handleUpdateSettings}
-          onNotify={notify}
-        />
       )}
 
       <ConfirmModal

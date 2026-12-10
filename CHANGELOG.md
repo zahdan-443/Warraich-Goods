@@ -2,6 +2,13 @@
 
 All notable changes to the "Driver Dost" transport & logistics application will be documented in this file.
 
+## [1.3.3] - 2026-12-10
+### Added & Improved
+- **Warraich Mini Mazda Mobile-First Rebuild**: Rebuilt the Mini Mazda workspace with a unified slim mobile header + Back/Home button, mobile slide-out drawer, fixed 5-tab mobile bottom bar (`Dashboard`, `Drivers`, `Orders`, `Rooznamcha`, `Bilty`), and compact fit-to-screen 2×2 book tiles with separate tap-to-open and `+ New` wizard buttons across both portrait and short landscape screens.
+- **Instant Branch Employee Access**: Added direct zero-index member subscription on `branches/warraich_mini_mazda/members/{email}` so newly added active members receive all 4 counter books immediately upon signing in, while keeping branch selection strictly inside Owner/Adda views instead of the Home screen.
+- **Entry & Bilty PDF Parity**: Restored `toCity` autofill when picking a driver in the Bilty wizard, preloaded Urdu Nastaliq/Gulzar/Oswald/Mono fonts before drawing the A4 PDF slip, hardened 1-page `@media print` height bounds (`290mm`), and aligned the Rooznamcha summary strip.
+- **Version Bump**: Bumped app version to `1.3.3` (`versionCode 10303`).
+
 ## [1.3.2] - 2026-11-27
 ### Fixed & Improved
 - **Live Fuel Rate Sync & Upgrade Fix**: Upgraded primary live feed from deprecated `eklitre.pk/v1/latest` to `eklitre.pk/v2/latest` (with `v1/latest`, `api2.autoones.com`, and `/api/fuel-prices` fallbacks), updated the official offline benchmark to `27-November-2026` (`HSD Rs. 346.00`, `PMG Rs. 313.00`, `LDO Rs. 220.28`, `SKO Rs. 273.22`), fixed `parseSortableDate` for `DD-Month-YYYY` strings, and ensured stale caches from earlier app versions bypass the 3-hour TTL on startup.

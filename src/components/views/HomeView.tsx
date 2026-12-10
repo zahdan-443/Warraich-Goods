@@ -391,14 +391,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
             return resolvedCompany.proprietorEn || 'Zahdan Nasar Warraich';
           })();
 
-          const canCreateBilty = branchPermissions ? branchPermissions.createBilty : true;
+          const canCreateBilty = isMiniMazdaBranch(activeBranch)
+            ? Boolean(isBiltyAuthorized)
+            : branchPermissions
+              ? branchPermissions.createBilty
+              : true;
 
           return (
             <div
               data-testid="home-owner-adda-panel"
               className="rounded-3xl bg-[#0f2942] text-white p-4 sm:p-5 shadow-sm border border-[#1e4068] space-y-3.5 animate-in fade-in"
             >
-              {/* Company Name Header + Branch Switcher */}
+              {/* Company Name Header (Branch switching lives strictly in Adda / Owner Panel) */}
               <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-white/15 pb-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2">
@@ -419,50 +423,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {onSelectBranch && branches && branches.length > 1 ? (
-                    <select
-                      aria-label={lang === 'ur' ? 'برانچ منتخب کریں' : 'Select Active Branch'}
-                      value={activeBranch?.id || branches[0]?.id || 'head'}
-                      onChange={(e) => onSelectBranch(e.target.value)}
-                      className="bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 rounded-xl px-2.5 py-1.5 text-xs font-bold cursor-pointer focus:outline-none"
-                    >
-                      {branches.map((br) => (
-                        <option key={br.id} value={br.id} className="text-slate-900 bg-white">
-                          {lang === 'ur' ? br.nameUr : br.nameEn}
-                        </option>
-                      ))}
-                    </select>
-                  ) : activeBranch ? (
-                    <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-[11px] font-bold text-amber-200">
-                      {lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}
-                    </span>
-                  ) : null}
-                </div>
+                {activeBranch && (
+                  <span className="shrink-0 text-[11px] sm:text-xs font-bold text-amber-200/90">
+                    {lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}
+                  </span>
+                )}
               </div>
-
-              {/* Creator Quick Branch Switcher Strip */}
-              {isCreatorUser && onSelectBranch && branches && branches.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5" data-testid="creator-branch-switcher">
-                  {branches.map((br) => {
-                    const isCurrent = br.id === (activeBranch?.id || branches[0]?.id);
-                    return (
-                      <button
-                        key={br.id}
-                        type="button"
-                        onClick={() => onSelectBranch(br.id)}
-                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
-                          isCurrent
-                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-xs'
-                            : 'bg-white/10 hover:bg-white/20 text-sky-100 border-white/15'
-                        }`}
-                      >
-                        {lang === 'ur' ? br.nameUr : br.nameEn}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
 
               {/* Strictly 2 Primary Buttons */}
               <div className={`grid gap-2.5 sm:gap-3 ${isBiltyAuthorized && canCreateBilty ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>

@@ -259,4 +259,82 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       expect(src).not.toMatch(/QRCode|qrcode/);
     }
   });
+
+  it('keeps HomeView free of any branch switcher dropdown even when multiple branches exist', async () => {
+    const React = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { HomeView } = await import('../components/views/HomeView');
+
+    const html = renderToStaticMarkup(
+      React.createElement(HomeView, {
+        lang: 'en',
+        trips: [],
+        vehicles: [],
+        drivers: [],
+        bilties: [],
+        userRole: 'owner',
+        userEmail: 'warraichgoods43@gmail.com',
+        userDisplayName: 'Zahdan Nasar',
+        userBranchAccess: null,
+        authInitialized: true,
+        isBiltyAuthorized: true,
+        onNavigate: () => {},
+        activeBranch: DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+        branches: [DEFAULT_HEAD_OFFICE_BRANCH, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH],
+        canManageBranchStaff: true,
+      })
+    );
+
+    expect(html).not.toContain('creator-branch-switcher');
+    expect(html).not.toContain('Select Active Branch');
+    expect(html).toContain('Create New Bilty');
+    expect(html).toContain('home-owner-adda-panel');
+  });
+
+  it('renders 2x2 Mini Mazda Dashboard book tiles with separate Open tap area and + New button', async () => {
+    const React = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Dashboard } = await import('../miniMazda/components/Dashboard');
+
+    const html = renderToStaticMarkup(
+      React.createElement(Dashboard, {
+        lang: 'en',
+        drivers: [],
+        orders: [],
+        rooznamcha: [],
+        bilties: [],
+        onNavigate: () => {},
+      })
+    );
+
+    expect(html).toContain('wmm-dashboard-grid');
+    for (const id of ['drivers', 'orders', 'rooznamcha', 'bilty']) {
+      expect(html).toContain(`data-testid="wmm-card-${id}"`);
+      expect(html).toContain(`data-testid="wmm-open-${id}"`);
+      expect(html).toContain(`data-testid="wmm-new-${id}"`);
+    }
+    expect(html).not.toMatch(/rounded-full\s+px-2\s+py-0\.5/);
+  });
+
+  it('autofills toCity from selected driver, preloads fonts in pdfGenerator, and subscribes directly to warraich_mini_mazda member doc', () => {
+    const biltyMakerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/BiltyMaker.tsx'),
+      'utf8'
+    );
+    const pdfGenSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/pdfGenerator.ts'),
+      'utf8'
+    );
+    const branchServiceSrc = fs.readFileSync(
+      path.resolve(__dirname, '../utils/branchService.ts'),
+      'utf8'
+    );
+
+    expect(biltyMakerSrc).toContain("toCity: prev.toCity || found.city || ''");
+    expect(biltyMakerSrc).not.toContain('drivers.slice(0, 60)');
+    expect(pdfGenSrc).toContain('document.fonts.load');
+    expect(pdfGenSrc).not.toContain('Noto Sans Arabic');
+    expect(branchServiceSrc).toContain('WARRAICH_MINI_MAZDA_BRANCH_ID');
+    expect(branchServiceSrc).toContain('unsubMiniMazda');
+  });
 });

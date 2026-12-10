@@ -17,8 +17,8 @@ if (fs.existsSync(distDir)) {
 
       const pkgPath = path.resolve('package.json');
       const pkgVersion = fs.existsSync(pkgPath)
-        ? (JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '1.3.1')
-        : '1.3.1';
+        ? (JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '1.3.3')
+        : '1.3.3';
       const buildStamp = Date.now().toString(36);
       const dynamicCacheName = `driver-dost-${pkgVersion}-${buildStamp}`;
 

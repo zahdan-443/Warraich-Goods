@@ -265,15 +265,15 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                     driverName: found.driverName || prev.driverName,
                     driverPhone: found.mobileNumber || prev.driverPhone,
                     gariNumber: found.gariNumber || prev.gariNumber,
-                    fromCity: prev.fromCity || found.city,
+                    toCity: prev.toCity || found.city || '',
                   }));
                 }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-800 focus:outline-none"
               >
                 <option value="">{t.pickDriverPlaceholder}</option>
-                {drivers.slice(0, 60).map((d) => (
+                {drivers.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.gariNumber || '—'} · {d.driverName || '—'} · {d.city || ''}
+                    {d.gariNumber || '—'} · {d.driverName || '—'} ({d.city || '—'})
                   </option>
                 ))}
               </select>

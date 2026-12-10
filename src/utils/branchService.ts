@@ -941,6 +941,11 @@ export function subscribeToUserBranchAccess(
   let headSettled = false;
   let headErrored = false;
 
+  const listenMiniMazdaDirect = cachedNonHeadBranchId !== WARRAICH_MINI_MAZDA_BRANCH_ID;
+  let miniMazdaDoc: UserBranchAccess | null = null;
+  let miniMazdaSettled = !listenMiniMazdaDirect;
+  let miniMazdaErrored = false;
+
   let cachedDoc: UserBranchAccess | null = null;
   let cachedSettled = !cachedNonHeadBranchId;
   let cachedErrored = false;
@@ -954,7 +959,7 @@ export function subscribeToUserBranchAccess(
     const seq = ++emitSeq;
 
     const mergedByBranch = new Map<string, UserBranchAccess>();
-    for (const candidate of [headDoc, cachedDoc, ...groupDocs]) {
+    for (const candidate of [headDoc, miniMazdaDoc, cachedDoc, ...groupDocs]) {
       if (!candidate || !candidate.branchId) continue;
       const norm = normalizeUserBranchAccessDoc(candidate, emailLower);
       const prev = mergedByBranch.get(norm.branchId);
@@ -967,6 +972,7 @@ export function subscribeToUserBranchAccess(
     if (candidates.length === 0) {
       const allDone =
         (headSettled || headErrored) &&
+        (miniMazdaSettled || miniMazdaErrored) &&
         (cachedSettled || cachedErrored) &&
         (groupSettled || groupErrored);
       if (!allDone) return;
@@ -1023,6 +1029,33 @@ export function subscribeToUserBranchAccess(
     }
   );
 
+  // 1b. Direct zero-index listener for Warraich Mini Mazda (`branches/warraich_mini_mazda/members/{emailLower}`)
+  let unsubMiniMazda: Unsubscribe | null = null;
+  if (listenMiniMazdaDirect) {
+    const miniMemberRef = doc(db, 'branches', WARRAICH_MINI_MAZDA_BRANCH_ID, 'members', emailLower);
+    unsubMiniMazda = onSnapshot(
+      miniMemberRef,
+      snap => {
+        miniMazdaSettled = true;
+        miniMazdaErrored = false;
+        miniMazdaDoc = snap.exists()
+          ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
+          : null;
+        void resolveCurrentAccess();
+      },
+      err => {
+        miniMazdaErrored = true;
+        miniMazdaSettled = true;
+        logBranchFirestoreWarning(
+          err,
+          BranchFirestoreOp.GET,
+          `branches/${WARRAICH_MINI_MAZDA_BRANCH_ID}/members/${emailLower}`
+        );
+        void resolveCurrentAccess();
+      }
+    );
+  }
+
   // 2. Direct zero-index listener for previously cached non-head branch
   let unsubCached: Unsubscribe | null = null;
   if (cachedNonHeadBranchId) {
@@ -1077,6 +1110,7 @@ export function subscribeToUserBranchAccess(
     disposed = true;
     emitSeq++;
     if (typeof unsubHead === 'function') unsubHead();
+    if (typeof unsubMiniMazda === 'function') unsubMiniMazda();
     if (typeof unsubCached === 'function') unsubCached();
     if (typeof unsubGroup === 'function') unsubGroup();
   };
