@@ -30,6 +30,7 @@ interface DriveSettingsProps {
   hasToken: boolean;
   isSyncing: boolean;
   authError: string | null;
+  driveActivationUrl?: string | null;
   syncMeta: SyncMetadata;
   pendingPdfs: PendingPdfJob[];
   driveFiles: DriveFileItem[];
@@ -52,6 +53,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
   hasToken,
   isSyncing,
   authError,
+  driveActivationUrl = null,
   syncMeta,
   pendingPdfs,
   driveFiles,
@@ -139,7 +141,17 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                 )}
               </p>
             ) : (
-              <p className="mt-1 text-xs text-slate-600">{t.driveNotConnected}</p>
+              <div className="mt-1 space-y-1 text-xs text-slate-600">
+                {user?.email && (
+                  <p>
+                    <span className="font-semibold text-emerald-700">
+                      {lang === 'ur' ? 'کلاؤڈ فائرسٹور سنک فعال' : 'Cloud Firestore Sync Active'}:
+                    </span>{' '}
+                    <strong className="text-slate-900">{user.email}</strong>
+                  </p>
+                )}
+                <p>{t.driveNotConnected}</p>
+              </div>
             )}
           </div>
 
@@ -178,7 +190,21 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
 
         {authError && (
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900">
-            {authError}
+            <p className="leading-relaxed">{authError}</p>
+            {driveActivationUrl && (
+              <button
+                type="button"
+                onClick={() => openExternalUrl(driveActivationUrl)}
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-red-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>
+                  {lang === 'ur'
+                    ? 'گوگل کلاؤڈ کنسول میں Drive API فعال کریں'
+                    : 'Enable Google Drive API in Cloud Console'}
+                </span>
+              </button>
+            )}
           </div>
         )}
 

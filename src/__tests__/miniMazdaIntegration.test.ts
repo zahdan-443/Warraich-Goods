@@ -24,6 +24,7 @@ import {
 } from '../miniMazda/storage';
 import { buildSavedContactsDirectory } from '../miniMazda/contacts';
 import { clearDriveAccessToken, getDriveAccessToken } from '../miniMazda/driveAuth';
+import { DriveApiError, parseDriveSyncError } from '../miniMazda/driveSync';
 import type { BiltyRecord, DriverEntry, OrderEntry } from '../miniMazda/types';
 
 function setupMemoryStorage() {
@@ -236,6 +237,30 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(keys.some((k) => k.toLowerCase().includes('access_token'))).toBe(false);
   });
 
+  it('parses Google Drive SERVICE_DISABLED errors into friendly messages with activation URL instead of raw JSON', () => {
+    const err = new DriveApiError(
+      403,
+      'Google Drive API has not been used in project 805249879186 before or it is disabled.',
+      'SERVICE_DISABLED',
+      'https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=805249879186'
+    );
+    const parsedEn = parseDriveSyncError(err, 'en');
+    expect(parsedEn.isServiceDisabled).toBe(true);
+    expect(parsedEn.activationUrl).toBe(
+      'https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=805249879186'
+    );
+    expect(parsedEn.message).toContain('Cloud Firestore');
+    expect(parsedEn.message).not.toContain('ErrorInfo');
+
+    const rawErr = new Error(
+      'Google Drive API error (403): {"error":{"code":403,"message":"Google Drive API has not been used in project 805249879186 before or it is disabled."}}'
+    );
+    const parsedUr = parseDriveSyncError(rawErr, 'ur');
+    expect(parsedUr.isServiceDisabled).toBe(true);
+    expect(parsedUr.message).toContain('کلاؤڈ فائرسٹور');
+    expect(parsedUr.message).not.toContain('{');
+  });
+
   it('never renders QR codes or touches publicBiltyVerifications in Mini Mazda slip components', () => {
     const sheetSrc = fs.readFileSync(
       path.resolve(__dirname, '../miniMazda/components/OfficialBiltySheet.tsx'),
@@ -258,6 +283,8 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       expect(src).not.toMatch(/publicBiltyVerifications/);
       expect(src).not.toMatch(/QRCode|qrcode/);
     }
+    expect(workspaceSrc).toContain('data-testid="wmm-header-sync"');
+    expect(workspaceSrc).not.toContain('t.signInShort');
   });
 
   it('keeps HomeView free of any branch switcher dropdown even when multiple branches exist', async () => {
@@ -291,7 +318,7 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(html).toContain('home-owner-adda-panel');
   });
 
-  it('renders 2x2 Mini Mazda Dashboard book tiles with separate Open tap area and + New button', async () => {
+  it('renders 2x2 Mini Mazda Dashboard book tiles with separate Open tap area and single + New Entry button', async () => {
     const React = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { Dashboard } = await import('../miniMazda/components/Dashboard');
@@ -308,6 +335,7 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     );
 
     expect(html).toContain('wmm-dashboard-grid');
+    expect(html).not.toContain('+ New Entry');
     for (const id of ['drivers', 'orders', 'rooznamcha', 'bilty']) {
       expect(html).toContain(`data-testid="wmm-card-${id}"`);
       expect(html).toContain(`data-testid="wmm-open-${id}"`);

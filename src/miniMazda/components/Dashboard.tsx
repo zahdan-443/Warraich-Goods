@@ -67,6 +67,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       id: 'drivers' as WorkspaceTab,
       title: t.dashBtn1Title,
       desc: t.dashBtn1Sub,
+      shortMetric:
+        lang === 'ur' ? `آج ${todayDriversCount}` : `Today ${todayDriversCount}`,
       metricLabel:
         lang === 'ur'
           ? `آج ${todayDriversCount} · کل ${drivers.length}`
@@ -80,6 +82,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       id: 'orders' as WorkspaceTab,
       title: t.dashBtnOrdersTitle,
       desc: t.dashBtnOrdersSub,
+      shortMetric:
+        lang === 'ur' ? `آج ${todayOrdersCount}` : `Today ${todayOrdersCount}`,
       metricLabel:
         lang === 'ur'
           ? `آج ${todayOrdersCount} · کل ${orders.length}`
@@ -93,6 +97,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       id: 'rooznamcha' as WorkspaceTab,
       title: t.dashBtn2Title,
       desc: t.dashBtn2Sub,
+      shortMetric: canAccessCashbook ? formatCurrencyPKR(netCashBalance) : '—',
       metricLabel: canAccessCashbook ? formatCurrencyPKR(netCashBalance) : '—',
       icon: <BookOpen className="h-5 w-5 text-emerald-700 sm:h-7 sm:w-7" />,
       accentBg: 'bg-emerald-50 border-emerald-200',
@@ -103,6 +108,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       id: 'bilty' as WorkspaceTab,
       title: t.dashBtn3Title,
       desc: t.dashBtn3Sub,
+      shortMetric: lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`,
       metricLabel:
         lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`,
       icon: <FileSpreadsheet className="h-5 w-5 text-amber-700 sm:h-7 sm:w-7" />,
@@ -116,7 +122,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     <div className="wmm-dashboard-wrap flex flex-col gap-3 sm:gap-6">
       <div className="flex items-center justify-between gap-2 sm:items-end sm:gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h2 className="text-[17px] leading-tight font-bold tracking-tight text-slate-900 sm:text-3xl">
             {t.dashboardHeading}
           </h2>
           <p className="mt-1 hidden text-sm text-slate-600 sm:block">
@@ -128,10 +134,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('drive')}
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer sm:min-h-[40px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer sm:min-h-[40px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
           >
             <FolderSync className="h-3.5 w-3.5 text-blue-900 sm:h-4 sm:w-4" />
-            <span>{t.navDrive}</span>
+            <span className="sm:hidden">{lang === 'ur' ? 'ڈرائیو و سیٹنگز' : 'Drive'}</span>
+            <span className="hidden sm:inline">{t.navDrive}</span>
           </button>
         )}
       </div>
@@ -145,18 +152,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className="wmm-dashboard-card flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-2.5 transition-shadow hover:shadow-md sm:p-6"
           >
             {!card.canOpen ? (
-              <div className="flex flex-1 flex-col justify-between gap-2 p-1">
-                <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-1 flex-col justify-between gap-2 p-0.5 sm:p-1">
+                <div className="flex items-center justify-between gap-1.5">
                   <div
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border sm:h-12 sm:w-12 ${card.accentBg}`}
                   >
                     {card.icon}
                   </div>
                   <span className="min-w-0 truncate font-mono text-[11px] font-semibold text-slate-500 tabular-nums sm:text-xs">
-                    {card.metricLabel}
+                    {card.shortMetric}
                   </span>
                 </div>
-                <h3 className="truncate text-sm font-bold text-slate-900 sm:text-xl">
+                <h3 className="truncate text-[13px] font-bold tracking-tight text-slate-900 sm:text-xl sm:tracking-normal">
                   {card.title}
                 </h3>
                 <div className="mt-1 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
@@ -170,23 +177,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   type="button"
                   data-testid={`wmm-open-${card.id}`}
                   onClick={() => onNavigate(card.id, false)}
-                  className="group flex min-w-0 flex-1 flex-col items-start text-start rounded-lg p-1 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 cursor-pointer"
+                  className="group flex min-w-0 flex-1 flex-col items-start text-start rounded-lg p-0.5 sm:p-1 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 cursor-pointer"
                 >
                   <div className="flex w-full items-center justify-between gap-1.5 sm:gap-3">
                     <div
-                      className={`wmm-card-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border sm:h-12 sm:w-12 sm:rounded-xl ${card.accentBg}`}
+                      className={`wmm-card-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-12 sm:w-12 sm:rounded-xl ${card.accentBg}`}
                     >
                       {card.icon}
                     </div>
                     <div className="flex items-center gap-1 min-w-0">
-                      <span className="min-w-0 truncate font-mono text-[10px] font-semibold text-slate-600 tabular-nums sm:text-xs">
+                      <span className="min-w-0 truncate font-mono text-[10px] font-semibold text-slate-600 tabular-nums sm:hidden">
+                        {card.shortMetric}
+                      </span>
+                      <span className="hidden min-w-0 truncate font-mono text-xs font-semibold text-slate-600 tabular-nums sm:inline">
                         {card.metricLabel}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-900 rtl:rotate-180" />
                     </div>
                   </div>
 
-                  <h3 className="mt-2 w-full truncate text-sm font-bold leading-snug text-slate-900 sm:mt-4 sm:text-xl">
+                  <h3 className="mt-2 w-full truncate text-[13px] font-bold leading-snug tracking-tight text-slate-900 sm:mt-4 sm:text-xl sm:tracking-normal">
                     {card.title}
                   </h3>
 

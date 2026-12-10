@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
   Building2,
@@ -11,6 +12,7 @@ import {
   FileSpreadsheet,
   FolderSync,
   Home,
+  Info,
   Languages,
   LayoutDashboard,
   Menu,
@@ -31,12 +33,14 @@ import {
   subscribeDriveAuth,
 } from '../driveAuth';
 import {
+  DEFAULT_DRIVE_ACTIVATION_URL,
   deleteDriveFile,
   downloadDriveBackup,
   DriveFolderTree,
   ensureFolderHierarchy,
   findBackupFile,
   listAllAddaDriveFiles,
+  parseDriveSyncError,
   uploadJsonBackupToDrive,
   uploadPdfBlobToDrive,
 } from '../driveSync';
@@ -148,6 +152,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const [driveUser, setDriveUser] = useState<User | null>(null);
   const [hasDriveToken, setHasDriveToken] = useState<boolean>(() => Boolean(getDriveAccessToken()));
   const [authError, setAuthError] = useState<string | null>(null);
+  const [driveActivationUrl, setDriveActivationUrl] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [cloudRefreshing, setCloudRefreshing] = useState(false);
 
@@ -326,32 +331,42 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     return tree;
   }, []);
 
-  const refreshDriveFiles = useCallback(async () => {
+  const handleDriveFailure = useCallback(
+    (err: unknown, options: { notifyUser?: boolean } = {}) => {
+      const parsed = parseDriveSyncError(err, lang);
+      if (parsed.isAuthExpired) {
+        clearDriveAccessToken();
+        setAuthError(parsed.message);
+      } else if (parsed.isServiceDisabled) {
+        setAuthError(parsed.message);
+        setDriveActivationUrl(parsed.activationUrl || DEFAULT_DRIVE_ACTIVATION_URL);
+      }
+      if (options.notifyUser !== false) {
+        notify(parsed.message, 'error');
+      }
+      return parsed;
+    },
+    [lang, notify]
+  );
+
+  const refreshDriveFiles = useCallback(async (): Promise<boolean> => {
     const token = getDriveAccessToken();
-    if (!token || !navigator.onLine) return;
+    if (!token || !navigator.onLine) return false;
     setIsSyncing(true);
     try {
       const tree = await getFolderTree(token);
       const files = await listAllAddaDriveFiles(token, tree);
       setDriveFiles(files);
+      setAuthError(null);
+      setDriveActivationUrl(null);
+      return true;
     } catch (err) {
-      if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
-        clearDriveAccessToken();
-        setAuthError(
-          lang === 'ur'
-            ? 'گوگل ڈرائیو سیشن ختم ہو گیا۔ دوبارہ سائن ان کریں۔'
-            : 'Google Drive session expired. Please reconnect Google Drive.'
-        );
-      } else {
-        notify(
-          lang === 'ur' ? 'ڈرائیو فائلیں لوڈ نہیں ہو سکیں۔' : 'Could not load Drive files.',
-          'error'
-        );
-      }
+      handleDriveFailure(err);
+      return false;
     } finally {
       setIsSyncing(false);
     }
-  }, [getFolderTree, lang, notify]);
+  }, [getFolderTree, handleDriveFailure]);
 
   const flushPendingPdfs = useCallback(async () => {
     const token = getDriveAccessToken();
@@ -381,13 +396,11 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         );
       }
     } catch (err) {
-      if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
-        clearDriveAccessToken();
-      }
+      handleDriveFailure(err, { notifyUser: false });
     } finally {
       setIsSyncing(false);
     }
-  }, [branchId, getFolderTree, lang, notify]);
+  }, [branchId, getFolderTree, handleDriveFailure, lang, notify]);
 
   const handleSyncToDrive = useCallback(
     async (confirmedOverwrite = false) => {
@@ -395,7 +408,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       if (!token) {
         setActiveTab('drive');
         setSubView('main');
-        notify(t.backOnlineAuthPrompt, 'info');
+        notify(t.driveNotConnected, 'info');
         return;
       }
       if (!navigator.onLine) {
@@ -439,6 +452,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         await flushPendingPdfs();
         const files = await listAllAddaDriveFiles(token, tree);
         setDriveFiles(files);
+        setAuthError(null);
+        setDriveActivationUrl(null);
 
         notify(
           lang === 'ur'
@@ -447,26 +462,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
           'success'
         );
       } catch (err) {
-        if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
-          clearDriveAccessToken();
-          setAuthError(
-            lang === 'ur'
-              ? 'گوگل ڈرائیو سیشن ختم ہو گیا۔ دوبارہ سائن ان کریں۔'
-              : 'Google Drive session expired. Please reconnect.'
-          );
-        } else {
-          notify(err instanceof Error ? err.message : 'Google Drive sync error', 'error');
-        }
+        handleDriveFailure(err);
       } finally {
         setIsSyncing(false);
       }
     },
-    [flushPendingPdfs, getFolderTree, lang, notify, t.backOnlineAuthPrompt, t.offlineBanner, updateLedger]
+    [flushPendingPdfs, getFolderTree, handleDriveFailure, lang, notify, t.driveNotConnected, t.offlineBanner, updateLedger]
   );
 
-  // Debounced auto-sync to Google Drive whenever connected & online
+  // Debounced auto-sync to Google Drive whenever connected, enabled & online
   useEffect(() => {
-    if (!hasDriveToken || !isOnline || ledger.syncMeta.pendingChanges === 0) return;
+    if (!hasDriveToken || !isOnline || driveActivationUrl || ledger.syncMeta.pendingChanges === 0) {
+      return;
+    }
     if (autoSyncTimerRef.current) {
       window.clearTimeout(autoSyncTimerRef.current);
     }
@@ -478,14 +486,18 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         window.clearTimeout(autoSyncTimerRef.current);
       }
     };
-  }, [hasDriveToken, isOnline, ledger.syncMeta.pendingChanges, handleSyncToDrive]);
+  }, [hasDriveToken, isOnline, driveActivationUrl, ledger.syncMeta.pendingChanges, handleSyncToDrive]);
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
+    setDriveActivationUrl(null);
     try {
       await connectGoogleDrive();
+      const filesOk = await refreshDriveFiles();
+      if (!filesOk) {
+        return;
+      }
       notify(lang === 'ur' ? 'گوگل ڈرائیو منسلک ہو گیا۔' : 'Google Drive connected!', 'success');
-      await refreshDriveFiles();
       if (ledgerRef.current.syncMeta.pendingChanges > 0) {
         await handleSyncToDrive(false);
       } else {
@@ -502,6 +514,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     clearDriveAccessToken();
     folderTreeRef.current = null;
     setDriveFiles([]);
+    setAuthError(null);
+    setDriveActivationUrl(null);
     notify(lang === 'ur' ? 'گوگل ڈرائیو منقطع ہو گیا۔' : 'Google Drive disconnected.', 'info');
   };
 
@@ -546,7 +560,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
       notify(lang === 'ur' ? 'گوگل ڈرائیو سے ڈیٹا بحال ہو گیا۔' : 'Data restored from Google Drive!', 'success');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Restore failed', 'error');
+      handleDriveFailure(err);
     } finally {
       setIsSyncing(false);
     }
@@ -561,7 +575,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
       notify(lang === 'ur' ? 'فائل گوگل ڈرائیو سے حذف ہو گئی۔' : 'File deleted from Drive.', 'info');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Delete failed', 'error');
+      handleDriveFailure(err);
     } finally {
       setIsSyncing(false);
     }
@@ -615,9 +629,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     );
   };
 
-  // Cloud Firestore refresh button handler
+  // Cloud Firestore refresh button handler (+ optional Drive sync if already connected)
   const handleCloudResync = async () => {
-    if (cloudRefreshing) return;
+    if (cloudRefreshing || !navigator.onLine) return;
     setCloudRefreshing(true);
     try {
       const updated = await fetchMiniMazdaBranchFromFirestore(
@@ -632,6 +646,17 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       notify(lang === 'ur' ? 'کلاؤڈ سنک مکمل نہ ہو سکا۔' : 'Cloud sync failed.', 'error');
     } finally {
       setCloudRefreshing(false);
+    }
+  };
+
+  const handleUnifiedSync = async () => {
+    if (!navigator.onLine) {
+      notify(t.offlineBanner, 'info');
+      return;
+    }
+    await handleCloudResync();
+    if (hasDriveToken && !driveActivationUrl) {
+      await handleSyncToDrive(false);
     }
   };
 
@@ -1051,14 +1076,20 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 text-slate-500">
+              <div className="flex items-center gap-1.5 text-slate-600">
                 {hasDriveToken ? (
                   <Cloud className="h-3.5 w-3.5 shrink-0 text-blue-800" />
+                ) : driveUser?.email ? (
+                  <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                 ) : (
                   <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 )}
                 <span className="truncate">
-                  {hasDriveToken && driveUser?.email ? driveUser.email : t.signInGoogle}
+                  {driveUser?.email
+                    ? driveUser.email
+                    : lang === 'ur'
+                      ? 'کلاؤڈ سنک فعال'
+                      : 'Cloud Sync'}
                 </span>
               </div>
             </div>
@@ -1192,14 +1223,20 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <div className="flex items-center gap-1.5 text-xs text-slate-600">
                   {hasDriveToken ? (
                     <Cloud className="h-3.5 w-3.5 shrink-0 text-blue-800" />
+                  ) : driveUser?.email ? (
+                    <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   ) : (
                     <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   )}
                   <span className="truncate">
-                    {hasDriveToken && driveUser?.email ? driveUser.email : t.signInGoogle}
+                    {driveUser?.email
+                      ? driveUser.email
+                      : lang === 'ur'
+                        ? 'کلاؤڈ سنک فعال'
+                        : 'Cloud Sync'}
                   </span>
                 </div>
 
@@ -1282,7 +1319,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
                   /
                 </span>
-                <span className="truncate text-xs font-bold text-slate-900 sm:text-sm sm:font-semibold">
+                <span className="truncate text-xs font-bold text-slate-900 sm:hidden">
+                  {activeTab === 'dashboard'
+                    ? lang === 'ur'
+                      ? 'وڑائچ اڈہ'
+                      : 'Adda Hub'
+                    : activeNavItem.shortLabel}
+                </span>
+                <span className="hidden truncate text-sm font-semibold text-slate-800 sm:inline">
                   {activeNavItem.label}
                 </span>
               </div>
@@ -1302,54 +1346,30 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
               <button
                 type="button"
-                disabled={cloudRefreshing || !isOnline}
-                onClick={() => void handleCloudResync()}
-                title={lang === 'ur' ? 'کلاؤڈ ڈیٹا تازہ کریں' : 'Refresh cloud sync'}
-                className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap cursor-pointer sm:inline-flex"
+                data-testid="wmm-header-sync"
+                disabled={!isOnline || cloudRefreshing || isSyncing}
+                onClick={() => void handleUnifiedSync()}
+                title={lang === 'ur' ? 'کلاؤڈ ڈیٹا سنک کریں' : 'Sync branch ledger with Cloud'}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing ? 'animate-spin' : ''}`} />
-                <span className="hidden md:inline">{lang === 'ur' ? 'سنک' : 'Resync'}</span>
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${cloudRefreshing || isSyncing ? 'animate-spin' : ''}`}
+                />
+                <span className="sm:hidden">
+                  {cloudRefreshing || isSyncing
+                    ? '...'
+                    : hasDriveToken && totalPendingCount > 0
+                      ? `${t.syncShort} (${totalPendingCount})`
+                      : t.syncShort}
+                </span>
+                <span className="hidden sm:inline">
+                  {cloudRefreshing || isSyncing
+                    ? t.syncing
+                    : lang === 'ur'
+                      ? 'کلاؤڈ سنک'
+                      : 'Cloud Sync'}
+                </span>
               </button>
-
-              {hasDriveToken ? (
-                <button
-                  type="button"
-                  disabled={!isOnline || isSyncing}
-                  onClick={() => void handleSyncToDrive(false)}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span className="sm:hidden">
-                    {isSyncing
-                      ? '...'
-                      : totalPendingCount > 0
-                        ? `${t.syncShort} (${totalPendingCount})`
-                        : t.syncShort}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {isSyncing
-                      ? t.syncing
-                      : totalPendingCount > 0
-                        ? `${t.syncNow} (${totalPendingCount})`
-                        : t.syncNow}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!isOnline}
-                  onClick={() => void handleGoogleLogin()}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
-                >
-                  <Cloud className="h-3.5 w-3.5" />
-                  <span className="sm:hidden">
-                    {totalPendingCount > 0 ? `${t.syncShort} (${totalPendingCount})` : t.signInShort}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {totalPendingCount > 0 ? t.authNeededBtn : t.signInGoogle}
-                  </span>
-                </button>
-              )}
             </div>
           </header>
 
@@ -1362,15 +1382,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             </div>
           )}
 
-          {isOnline && !hasDriveToken && totalPendingCount > 0 && (
+          {isOnline && !hasDriveToken && pendingPdfs.length > 0 && (
             <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-medium text-blue-950 sm:gap-3 sm:px-6 sm:py-2 sm:text-xs">
-              <span className="min-w-0 flex-1 leading-snug">{t.backOnlineAuthPrompt}</span>
+              <span className="min-w-0 flex-1 leading-snug">
+                {lang === 'ur'
+                  ? `${pendingPdfs.length} پی ڈی ایف گوگل ڈرائیو اپلوڈ کے لیے قطار میں ہیں۔`
+                  : `${pendingPdfs.length} queued PDF(s) waiting for Google Drive upload.`}
+              </span>
               <button
                 type="button"
-                onClick={() => void handleGoogleLogin()}
+                onClick={() => handleDashboardNavigate('drive', false)}
                 className="shrink-0 rounded-md bg-blue-900 px-3 py-1 font-semibold text-white hover:bg-blue-800 cursor-pointer"
               >
-                {t.signInShort}
+                {lang === 'ur' ? 'ڈرائیو سیٹنگز' : 'Drive'}
               </button>
             </div>
           )}
@@ -1472,6 +1496,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 hasToken={hasDriveToken}
                 isSyncing={isSyncing}
                 authError={authError}
+                driveActivationUrl={driveActivationUrl}
                 syncMeta={ledger.syncMeta}
                 pendingPdfs={pendingPdfs}
                 driveFiles={driveFiles}
@@ -1480,7 +1505,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 onGoogleLogout={handleGoogleLogout}
                 onSyncNow={handleSyncToDrive}
                 onRestoreFromDrive={handleRestoreFromDrive}
-                onRefreshDriveFiles={refreshDriveFiles}
+                onRefreshDriveFiles={async () => {
+                  await refreshDriveFiles();
+                }}
                 onFlushPendingPdfs={flushPendingPdfs}
                 onDeleteDriveFile={handleDeleteDriveFile}
                 onUpdateSettings={handleUpdateSettings}
@@ -1524,11 +1551,11 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         </div>
       </nav>
 
-      {/* Non-overlapping Toast Notification */}
+      {/* Non-overlapping Bounded Toast Notification */}
       {toast && (
-        <div className="no-print fixed bottom-16 inset-x-3 z-50 sm:inset-x-auto sm:bottom-16 sm:end-4 lg:bottom-4">
+        <div className="no-print fixed bottom-16 inset-x-3 z-50 sm:inset-x-auto sm:bottom-16 sm:end-4 sm:max-w-md lg:bottom-4">
           <div
-            className={`flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-lg ${
+            className={`flex max-h-32 items-start justify-between gap-2 overflow-y-auto rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-lg ${
               toast.type === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                 : toast.type === 'error'
@@ -1536,14 +1563,20 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   : 'border-slate-200 bg-white text-slate-900'
             }`}
           >
-            <span className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 break-words">{toast.msg}</span>
+            <span className="flex items-start gap-2 min-w-0">
+              {toast.type === 'error' ? (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : toast.type === 'info' ? (
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <span className="min-w-0 break-words leading-snug">{toast.msg}</span>
             </span>
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="rounded p-0.5 hover:bg-black/5 cursor-pointer"
+              className="shrink-0 rounded p-0.5 hover:bg-black/5 cursor-pointer"
               aria-label="Close"
             >
               <X className="h-3.5 w-3.5" />

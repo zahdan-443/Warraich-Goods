@@ -1,9 +1,38 @@
-import { DriveFileItem, LedgerDatabase, PdfFolderCategory } from './types';
+import { DriveFileItem, Language, LedgerDatabase, PdfFolderCategory } from './types';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const BACKUP_FILE_NAME = 'adda_ledger_backup.json';
+
+export const DEFAULT_DRIVE_ACTIVATION_URL =
+  'https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=805249879186';
+
+export class DriveApiError extends Error {
+  status: number;
+  reason?: string;
+  activationUrl?: string;
+
+  constructor(
+    status: number,
+    message: string,
+    reason?: string,
+    activationUrl?: string
+  ) {
+    super(message);
+    this.name = 'DriveApiError';
+    this.status = status;
+    this.reason = reason;
+    this.activationUrl = activationUrl;
+  }
+}
+
+export interface ParsedDriveError {
+  message: string;
+  isAuthExpired: boolean;
+  isServiceDisabled: boolean;
+  activationUrl?: string;
+}
 
 export interface DriveFolderTree {
   rootId: string;
@@ -15,6 +44,131 @@ export interface DriveFolderTree {
 
 function escapeQueryValue(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function extractDriveErrorDetails(
+  status: number,
+  rawText: string,
+  fallbackStatusText: string
+): DriveApiError {
+  let cleanMessage = fallbackStatusText || `HTTP ${status}`;
+  let reason: string | undefined;
+  let activationUrl: string | undefined;
+
+  try {
+    const parsed = JSON.parse(rawText) as {
+      error?: {
+        message?: string;
+        errors?: Array<{ reason?: string; message?: string }>;
+        details?: Array<{
+          reason?: string;
+          metadata?: { activationUrl?: string; service?: string };
+          links?: Array<{ url?: string }>;
+        }>;
+      };
+    };
+
+    if (parsed?.error?.message) {
+      cleanMessage = parsed.error.message;
+    }
+    if (Array.isArray(parsed?.error?.details)) {
+      for (const detail of parsed.error.details) {
+        if (!reason && detail?.reason) {
+          reason = String(detail.reason);
+        }
+        if (!activationUrl && detail?.metadata?.activationUrl) {
+          activationUrl = String(detail.metadata.activationUrl);
+        }
+        if (!activationUrl && Array.isArray(detail?.links) && detail.links[0]?.url) {
+          activationUrl = String(detail.links[0].url);
+        }
+      }
+    }
+    if (!reason && Array.isArray(parsed?.error?.errors) && parsed.error.errors[0]?.reason) {
+      reason = String(parsed.error.errors[0].reason);
+    }
+  } catch {
+    if (rawText && !rawText.trim().startsWith('{')) {
+      cleanMessage = rawText.trim().slice(0, 180);
+    }
+  }
+
+  if (
+    !reason &&
+    /has not been used in project|drive\.googleapis\.com.*disabled|service_disabled/i.test(
+      `${cleanMessage} ${rawText}`
+    )
+  ) {
+    reason = 'SERVICE_DISABLED';
+  }
+
+  if (reason === 'SERVICE_DISABLED' && !activationUrl) {
+    const urlMatch = rawText.match(
+      /https:\/\/console\.developers\.google\.com\/apis\/api\/drive\.googleapis\.com\/overview\?project=\d+/i
+    );
+    activationUrl = urlMatch ? urlMatch[0] : DEFAULT_DRIVE_ACTIVATION_URL;
+  }
+
+  return new DriveApiError(status, cleanMessage, reason, activationUrl);
+}
+
+export function parseDriveSyncError(err: unknown, lang: Language): ParsedDriveError {
+  if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
+    return {
+      isAuthExpired: true,
+      isServiceDisabled: false,
+      message:
+        lang === 'ur'
+          ? 'گوگل ڈرائیو سیشن ختم ہو گیا۔ دوبارہ ڈرائیو منسلک کریں۔'
+          : 'Google Drive session expired. Reconnect Drive in settings.',
+    };
+  }
+
+  const rawMsg = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const apiErr = err instanceof DriveApiError ? err : null;
+  const isServiceDisabled =
+    apiErr?.reason === 'SERVICE_DISABLED' ||
+    /SERVICE_DISABLED|has not been used in project \d+ before or it is disabled/i.test(rawMsg);
+
+  if (isServiceDisabled) {
+    const urlFromMsg = rawMsg.match(
+      /https:\/\/console\.developers\.google\.com\/apis\/api\/drive\.googleapis\.com\/overview\?project=\d+/i
+    )?.[0];
+    return {
+      isAuthExpired: false,
+      isServiceDisabled: true,
+      activationUrl: apiErr?.activationUrl || urlFromMsg || DEFAULT_DRIVE_ACTIVATION_URL,
+      message:
+        lang === 'ur'
+          ? 'اس گوگل کلاؤڈ پروجیکٹ پر Google Drive API ابھی فعال نہیں ہے۔ آپ کا کھاتہ ڈیٹا کلاؤڈ فائرسٹور میں محفوظ ہے؛ ڈرائیو بیک اپ کے لیے Drive API فعال کریں۔'
+          : 'Google Drive API is disabled on this project. Your counter data is still synced safely in Cloud Firestore; enable Drive API in Cloud Console for optional Drive backup.',
+    };
+  }
+
+  if (apiErr) {
+    return {
+      isAuthExpired: apiErr.status === 401,
+      isServiceDisabled: false,
+      message:
+        lang === 'ur'
+          ? `گوگل ڈرائیو خرابی (${apiErr.status}): ${apiErr.message}`
+          : `Google Drive error (${apiErr.status}): ${apiErr.message}`,
+    };
+  }
+
+  const concise = rawMsg.startsWith('Google Drive API error') && rawMsg.includes('{')
+    ? lang === 'ur'
+      ? 'گوگل ڈرائیو سے رابطہ نہ ہو سکا۔'
+      : 'Could not reach Google Drive.'
+    : rawMsg;
+
+  return {
+    isAuthExpired: false,
+    isServiceDisabled: false,
+    message:
+      concise ||
+      (lang === 'ur' ? 'گوگل ڈرائیو سنک مکمل نہ ہو سکا۔' : 'Google Drive sync could not finish.'),
+  };
 }
 
 async function driveFetch(
@@ -34,7 +188,7 @@ async function driveFetch(
   }
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`Google Drive API error (${res.status}): ${errText}`);
+    throw extractDriveErrorDetails(res.status, errText, res.statusText);
   }
   return res;
 }

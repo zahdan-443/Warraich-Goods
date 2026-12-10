@@ -68,27 +68,34 @@ export async function connectGoogleDrive(): Promise<{
   ensureAuthStateWatcher();
 
   if (Capacitor.isNativePlatform()) {
-    try {
-      const mod = await import('@capacitor-firebase/authentication');
-      const result = await (
-        mod.FirebaseAuthentication as unknown as {
-          signInWithGoogle: (opts?: {
-            scopes?: string[];
-            useCredentialManager?: boolean;
-          }) => Promise<{ credential?: { accessToken?: string } }>;
-        }
-      ).signInWithGoogle({
-        scopes: [DRIVE_SCOPE],
-        useCredentialManager: false,
-      });
-      if (result?.credential?.accessToken && auth.currentUser) {
-        cachedDriveAccessToken = result.credential.accessToken;
-        notifyTokenListeners();
-        return { user: auth.currentUser, accessToken: cachedDriveAccessToken };
+    const mod = await import('@capacitor-firebase/authentication');
+    const result = await (
+      mod.FirebaseAuthentication as unknown as {
+        signInWithGoogle: (opts?: {
+          scopes?: string[];
+          useCredentialManager?: boolean;
+        }) => Promise<{ credential?: { idToken?: string; accessToken?: string } }>;
       }
-    } catch {
-      // Fall through to popup attempt below
+    ).signInWithGoogle({
+      scopes: [DRIVE_SCOPE],
+      useCredentialManager: false,
+    });
+
+    if (result?.credential?.idToken && !auth.currentUser) {
+      const { signInWithCredential } = await import('firebase/auth');
+      const cred = GoogleAuthProvider.credential(
+        result.credential.idToken,
+        result.credential.accessToken
+      );
+      await signInWithCredential(auth, cred);
     }
+
+    if (result?.credential?.accessToken && auth.currentUser) {
+      cachedDriveAccessToken = result.credential.accessToken;
+      notifyTokenListeners();
+      return { user: auth.currentUser, accessToken: cachedDriveAccessToken };
+    }
+    throw new Error('Could not obtain Google Drive access token. Please try connecting again.');
   }
 
   const provider = new GoogleAuthProvider();
