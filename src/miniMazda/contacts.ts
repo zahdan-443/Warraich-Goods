@@ -1,3 +1,4 @@
+import { formatGariWithDash, formatMobileWithDash } from './formatting';
 import { BiltyRecord, DriverEntry, OrderEntry, SavedContactItem } from './types';
 
 interface NavigatorContactsApi {
@@ -33,13 +34,7 @@ export async function pickFromDeviceContacts(): Promise<{
     const first = picked[0];
     const name = (first.name?.[0] || '').trim();
     const rawPhone = (first.tel?.[0] || '').trim();
-    const digits = rawPhone.replace(/\D/g, '');
-    let formattedPhone = rawPhone;
-    if (digits.startsWith('92') && digits.length === 12) {
-      formattedPhone = `0${digits.slice(2)}`;
-    } else if (digits.startsWith('0092') && digits.length >= 14) {
-      formattedPhone = `0${digits.slice(4)}`;
-    }
+    const formattedPhone = formatMobileWithDash(rawPhone);
     return {
       supported: true,
       contact: {
@@ -72,8 +67,9 @@ export function buildSavedContactsDirectory(
     subtitle?: string,
     extraName?: string
   ) => {
-    const phone = (rawPhone || '').trim();
+    const phone = formatMobileWithDash(rawPhone || '');
     const name = (rawName || '').trim();
+    const cleanExtra = extraName ? formatGariWithDash(extraName) : undefined;
     const cleanSubtitle = (subtitle || '').trim();
     if (!phone && !name) return;
 
@@ -93,8 +89,8 @@ export function buildSavedContactsDirectory(
       if (!existing.subtitle && cleanSubtitle) {
         existing.subtitle = cleanSubtitle;
       }
-      if (!existing.extraName && extraName) {
-        existing.extraName = extraName;
+      if (!existing.extraName && cleanExtra) {
+        existing.extraName = cleanExtra;
       }
       existing.searchText = [
         existing.name,
@@ -114,8 +110,8 @@ export function buildSavedContactsDirectory(
       sourceLabelEn,
       sourceLabelUr,
       subtitle: cleanSubtitle,
-      extraName,
-      searchText: [name, phone, cleanSubtitle, extraName || '']
+      extraName: cleanExtra,
+      searchText: [name, phone, cleanSubtitle, cleanExtra || '']
         .join(' ')
         .toLowerCase(),
     });
@@ -123,14 +119,15 @@ export function buildSavedContactsDirectory(
 
   for (const d of drivers) {
     if (d._deleted) continue;
-    const subParts = [d.gariNumber, d.city, d.gariFeet].filter(Boolean);
+    const formattedGari = formatGariWithDash(d.gariNumber);
+    const subParts = [formattedGari, d.city, d.gariFeet].filter(Boolean);
     addEntry(
       d.mobileNumber,
       d.driverName,
       'Driver Register',
       'ڈرائیور رجسٹر',
       subParts.join(' · '),
-      d.gariNumber
+      formattedGari
     );
   }
 

@@ -25,6 +25,11 @@ import {
 import { buildSavedContactsDirectory } from '../miniMazda/contacts';
 import { clearDriveAccessToken, getDriveAccessToken } from '../miniMazda/driveAuth';
 import { DriveApiError, parseDriveSyncError } from '../miniMazda/driveSync';
+import {
+  formatGariWithDash,
+  formatMobileWithDash,
+  wrapMultilineParagraphs,
+} from '../miniMazda/formatting';
 import type { BiltyRecord, DriverEntry, OrderEntry } from '../miniMazda/types';
 
 function setupMemoryStorage() {
@@ -367,5 +372,82 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(pdfGenSrc).not.toContain('Noto Sans Arabic');
     expect(branchServiceSrc).toContain('WARRAICH_MINI_MAZDA_BRANCH_ID');
     expect(branchServiceSrc).toContain('unsubMiniMazda');
+  });
+
+  it('auto-formats mobile numbers after 4 digits and vehicle numbers with dashes after English letters without trapping Backspace', () => {
+    expect(formatMobileWithDash('0300', '030')).toBe('0300-');
+    expect(formatMobileWithDash('0300', '0300-')).toBe('0300');
+    expect(formatMobileWithDash('03001234567')).toBe('0300-1234567');
+    expect(formatMobileWithDash('+92 300 1234567')).toBe('0300-1234567');
+    expect(formatMobileWithDash('3216950320')).toBe('0321-6950320');
+
+    expect(formatGariWithDash('gam718')).toBe('GAM-718');
+    expect(formatGariWithDash('LES 8086')).toBe('LES-8086');
+    expect(formatGariWithDash('LE19 6543')).toBe('LE-19-6543');
+    expect(formatGariWithDash('3275')).toBe('3275');
+    expect(formatGariWithDash('GAM', 'GAM-')).toBe('GAM');
+  });
+
+  it('preserves Enter line breaks while wrapping long lines inside goodsDescription', () => {
+    const measure = (text: string) => text.length * 10;
+    const wrapped = wrapMultilineParagraphs(
+      measure,
+      '10 Cartons Tea\n20 Bags Sugar\nVery long line that needs wrapping cleanly onto next line',
+      220,
+      20
+    );
+    expect(wrapped[0]).toBe('10 Cartons Tea');
+    expect(wrapped[1]).toBe('20 Bags Sugar');
+    expect(wrapped.length).toBeGreaterThanOrEqual(4);
+    expect(wrapped.join(' ')).toContain('onto next line');
+  });
+
+  it('enforces centered Bilty entries, borderless larger Remarks, right-side Terms vertical divider, and 450 DPI PDF output', () => {
+    const sheetSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/OfficialBiltySheet.tsx'),
+      'utf8'
+    );
+    const pdfGenSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/pdfGenerator.ts'),
+      'utf8'
+    );
+    const wizardSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/StepEntryWizard.tsx'),
+      'utf8'
+    );
+    const driverRegSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/DriverRegister.tsx'),
+      'utf8'
+    );
+    const orderRegSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/OrderRegister.tsx'),
+      'utf8'
+    );
+    const driveSettingsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/DriveSettings.tsx'),
+      'utf8'
+    );
+
+    // Formatting wired across all Mini Mazda forms
+    expect(wizardSrc).toContain('formatInput');
+    expect(driverRegSrc).toContain('formatGariWithDash');
+    expect(driverRegSrc).toContain('formatMobileWithDash');
+    expect(orderRegSrc).toContain('formatMobileWithDash');
+    expect(driveSettingsSrc).toContain('formatMobileWithDash');
+
+    // Remarks have NO yellow strip and NO border lines in sheet or PDF
+    expect(sheetSrc).not.toContain('remarksText && (\n                          <div className="mb-2 border-y');
+    expect(sheetSrc).toContain('text-[14.5px] font-bold leading-snug text-slate-900 whitespace-pre-wrap');
+    expect(pdfGenSrc).not.toContain("ctx.fillStyle = '#fef9c3';\n    ctx.fillRect(colLeft");
+
+    // Terms box has right-side شرائط label + vertical divider + taller spacing
+    expect(sheetSrc).toContain('border-e-[1.5px] border-[#d97706]');
+    expect(sheetSrc).toContain('leading-[1.82]');
+    expect(pdfGenSrc).toContain('const dividerX = termsX + termsW - labelColW;');
+    expect(pdfGenSrc).toContain('ctx.moveTo(dividerX, footerY);');
+
+    // Ultra-sharp 450 DPI (3x scale) PDF rendering + preserved Enter multiline goods
+    expect(pdfGenSrc).toContain("createPageCanvas('ur', W, H, 3)");
+    expect(pdfGenSrc).toContain('wrapMultilineParagraphs');
   });
 });

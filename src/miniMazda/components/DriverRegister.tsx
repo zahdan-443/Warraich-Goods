@@ -31,6 +31,10 @@ import {
   SavedContactItem,
   WeightUnit,
 } from '../types';
+import {
+  formatGariWithDash,
+  formatMobileWithDash,
+} from '../formatting';
 import { shareOrDownloadBlob, shareOrDownloadText } from '../../utils/nativeExport';
 import { openExternalUrl, openWhatsAppMessage } from '../../utils/externalLinks';
 import { ConfirmModal } from './ConfirmModal';
@@ -168,6 +172,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       label: t.gariNumber,
       type: 'text',
       placeholder: 'LES-4521',
+      formatInput: formatGariWithDash,
     },
     {
       key: 'gariFeet',
@@ -187,6 +192,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       label: t.mobileNumber,
       type: 'tel',
       placeholder: '0300-1234567',
+      formatInput: formatMobileWithDash,
       renderExtra: (vals, setVals) => (
         <ContactPickerFieldPanel
           lang={lang}
@@ -197,7 +203,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
           onSelectContact={(pickedName, pickedPhone) =>
             setVals((prev) => ({
               ...prev,
-              mobileNumber: pickedPhone || prev.mobileNumber,
+              mobileNumber: pickedPhone ? formatMobileWithDash(pickedPhone) : prev.mobileNumber,
               driverName: pickedName || prev.driverName,
             }))
           }
@@ -258,11 +264,11 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
     if (editingDriver) {
       return {
         date: editingDriver.date,
-        gariNumber: editingDriver.gariNumber,
+        gariNumber: formatGariWithDash(editingDriver.gariNumber),
         gariFeet: editingDriver.gariFeet,
         city: editingDriver.city,
         driverName: editingDriver.driverName,
-        mobileNumber: editingDriver.mobileNumber,
+        mobileNumber: formatMobileWithDash(editingDriver.mobileNumber),
         weightCapacity: editingDriver.weightCapacity,
         weightUnit: editingDriver.weightUnit,
         status: editingDriver.status,
@@ -294,11 +300,11 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
     const payload = {
       date: vals.date?.trim() || getTodayDate(),
       time: editingDriver?.time || getCurrentTime(),
-      gariNumber: (vals.gariNumber || '').trim().toUpperCase(),
+      gariNumber: formatGariWithDash(vals.gariNumber || ''),
       gariFeet: (vals.gariFeet || '').trim(),
       city: (vals.city || '').trim(),
       driverName: (vals.driverName || '').trim(),
-      mobileNumber: (vals.mobileNumber || '').trim(),
+      mobileNumber: formatMobileWithDash(vals.mobileNumber || ''),
       weightCapacity: (vals.weightCapacity || '').trim(),
       weightUnit: (vals.weightUnit as WeightUnit) || 'Tons',
       status: (vals.status as DriverStatus) || 'Available',

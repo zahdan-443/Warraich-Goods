@@ -12,6 +12,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n';
+import { formatMobileWithDash } from '../formatting';
 import {
   AddaSettings,
   BiltyStationerySettings,
@@ -81,6 +82,17 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
     e.preventDefault();
     onUpdateSettings({
       ...formSettings,
+      phone: formatMobileWithDash(formSettings.phone),
+      biltyStationery: {
+        ...formSettings.biltyStationery,
+        primaryContactPhones: formSettings.biltyStationery.primaryContactPhones.map((p) =>
+          formatMobileWithDash(p)
+        ),
+        secondaryContactPhones: formSettings.biltyStationery.secondaryContactPhones.map((p) =>
+          formatMobileWithDash(p)
+        ),
+        patronPhone: formatMobileWithDash(formSettings.biltyStationery.patronPhone),
+      },
       updatedAt: Date.now(),
     });
     onNotify(lang === 'ur' ? 'اڈہ سیٹنگز محفوظ ہو گئیں۔' : 'Adda settings saved.', 'success');
@@ -443,7 +455,12 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
               <input
                 type="text"
                 value={formSettings.phone}
-                onChange={(e) => setFormSettings({ ...formSettings, phone: e.target.value })}
+                onChange={(e) =>
+                  setFormSettings((prev) => ({
+                    ...prev,
+                    phone: formatMobileWithDash(e.target.value, prev.phone),
+                  }))
+                }
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
               />
             </div>
@@ -569,7 +586,15 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
               <input
                 type="text"
                 value={formSettings.biltyStationery.patronPhone}
-                onChange={(e) => updateStationery('patronPhone', e.target.value)}
+                onChange={(e) =>
+                  updateStationery(
+                    'patronPhone',
+                    formatMobileWithDash(
+                      e.target.value,
+                      formSettings.biltyStationery.patronPhone
+                    )
+                  )
+                }
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
               />
             </div>

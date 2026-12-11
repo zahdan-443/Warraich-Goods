@@ -1,3 +1,4 @@
+import { formatGariWithDash, formatMobileWithDash } from './formatting';
 import { DriverEntry } from './types';
 
 interface RawSheetRow {
@@ -13,23 +14,7 @@ interface RawSheetRow {
 }
 
 export function normalizePakistaniMobile(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  const digits = trimmed.replace(/\D/g, '');
-  if (!digits) return trimmed;
-  if (digits.startsWith('0092') && digits.length >= 14) {
-    return `0${digits.slice(4)}`;
-  }
-  if (digits.startsWith('92') && digits.length === 12) {
-    return `0${digits.slice(2)}`;
-  }
-  if (digits.startsWith('3') && digits.length === 10) {
-    return `0${digits}`;
-  }
-  if (digits.startsWith('03') && digits.length === 11) {
-    return digits;
-  }
-  return trimmed;
+  return formatMobileWithDash(raw);
 }
 
 // Base timestamps ensure newest sheet (November) displays above October and September while preserving row order
@@ -117,7 +102,7 @@ export const IMPORTED_DRIVER_SHEET_ENTRIES: DriverEntry[] = [
   id: row.id,
   date: row.date,
   time: '',
-  gariNumber: row.gariNumber.toUpperCase(),
+  gariNumber: formatGariWithDash(row.gariNumber),
   gariFeet: row.gariFeet,
   city: row.city,
   driverName: row.driverName,

@@ -27,6 +27,7 @@ export interface WizardStepConfig {
     values: Record<string, string>,
     setValues: React.Dispatch<React.SetStateAction<Record<string, string>>>
   ) => React.ReactNode;
+  formatInput?: (value: string, prevValue: string) => string;
   formatReviewValue?: (val: string, values: Record<string, string>) => string;
 }
 
@@ -172,7 +173,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                 ref={(el) => {
                   inputRef.current = el;
                 }}
-                rows={3}
+                rows={4}
                 value={values[activeStep.key] ?? ''}
                 onChange={(e) =>
                   setValues((prev) => ({
@@ -191,12 +192,19 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                 type={activeStep.type}
                 step={activeStep.type === 'number' ? 'any' : undefined}
                 value={values[activeStep.key] ?? ''}
-                onChange={(e) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    [activeStep.key]: e.target.value,
-                  }))
-                }
+                onChange={(e) => {
+                  const rawNext = e.target.value;
+                  setValues((prev) => {
+                    const prevVal = prev[activeStep.key] ?? '';
+                    const nextVal = activeStep.formatInput
+                      ? activeStep.formatInput(rawNext, prevVal)
+                      : rawNext;
+                    return {
+                      ...prev,
+                      [activeStep.key]: nextVal,
+                    };
+                  });
+                }}
                 onKeyDown={handleKeyDown}
                 placeholder={activeStep.placeholder}
                 className={`w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base font-medium text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15 ${
@@ -298,7 +306,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   </span>
                   <span className="inline-flex min-w-0 flex-1 items-center justify-end gap-2 text-end">
                     <span
-                      className={`min-w-0 break-words text-sm font-semibold ${
+                      className={`min-w-0 whitespace-pre-wrap break-words text-sm font-semibold ${
                         displayVal ? 'text-slate-900' : 'italic text-slate-400'
                       }`}
                     >

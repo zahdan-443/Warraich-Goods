@@ -4,6 +4,7 @@ import {
   MANAGER_SIGNATURE_DATA_URL,
   TRUCK_WATERMARK_URL,
 } from '../biltyArtwork';
+import { formatGariWithDash, formatMobileWithDash } from '../formatting';
 import { splitContactNameAndNickname } from '../i18n';
 import { computeMiniMazdaKiraya } from '../storage';
 import { AddaSettings, BiltyRecord } from '../types';
@@ -208,6 +209,20 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
   } = computeMiniMazdaKiraya(bilty);
 
   const remarksText = (bilty.notes || '').trim();
+  const formattedGari = formatGariWithDash(bilty.gariNumber || '');
+  const formattedDriverPhone = formatMobileWithDash(bilty.driverPhone || '');
+  const formattedSenderPhone = formatMobileWithDash(bilty.senderPhone || '');
+  const formattedReceiverPhone = formatMobileWithDash(bilty.receiverPhone || '');
+  const formattedPrimaryPhones = st.primaryContactPhones.map((ph) =>
+    formatMobileWithDash(ph)
+  );
+  const formattedPatronPhone = formatMobileWithDash(st.patronPhone || '');
+  const senderDisplay = [bilty.senderName, formattedSenderPhone]
+    .filter(Boolean)
+    .join(' · ');
+  const receiverDisplay = [bilty.receiverName, formattedReceiverPhone]
+    .filter(Boolean)
+    .join(' · ');
 
   const titleTrimmed = (st.brandTitleUrdu || '').trim();
   const hasSamundriSuffix =
@@ -233,6 +248,18 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
   const sloganClean = (st.topSloganUrdu || '').replace(/[·•]/g, ' ').trim();
   const isDefaultSlogan =
     sloganClean.includes('جیوے') && sloganClean.includes('786');
+
+  const goodsLineEstimate = (bilty.goodsDescription || '')
+    .split(/\r?\n/)
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.trim().length / 22)), 0);
+  const goodsTextClass =
+    goodsLineEstimate <= 7
+      ? 'text-[18px] leading-[1.55]'
+      : goodsLineEstimate <= 11
+        ? 'text-[15.5px] leading-[1.45]'
+        : goodsLineEstimate <= 15
+          ? 'text-[13.5px] leading-[1.38]'
+          : 'text-[12px] leading-[1.32]';
 
   const activeScale = zoomed ? 1 : scale;
 
@@ -380,7 +407,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                   className="flex shrink-0 flex-col gap-0 font-condensed text-[21.5px] font-bold leading-[0.9] tracking-tight text-[#dc2626] tabular-nums"
                   dir="ltr"
                 >
-                  {st.primaryContactPhones.map((ph, idx) => (
+                  {formattedPrimaryPhones.map((ph, idx) => (
                     <div
                       key={idx}
                       className="flex items-center justify-center overflow-hidden"
@@ -427,82 +454,82 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
             </div>
           </div>
 
-          {/* Physical-Pad Metadata Grid (Larger Entries & Clearer Row Spacing) */}
-          <div className="mt-2 space-y-2 text-xs text-slate-900">
+          {/* Physical-Pad Metadata Layout (Centered Line/Box Entries & Clear Spacing) */}
+          <div className="mt-1.5 space-y-1.5 text-xs text-slate-900">
             <div className="grid grid-cols-12 items-start gap-3">
-              <div className="col-span-6 space-y-2.5 pt-0.5">
-                <div className="flex items-baseline gap-3">
+              <div className="col-span-6 space-y-2 pt-0.5">
+                <div className="flex items-baseline gap-2.5">
                   <span className="font-nastaliq shrink-0 text-[14px] font-bold leading-[1.65] text-slate-800">
                     بلٹی نمبر
                   </span>
                   <span
-                    className="font-mono text-[20px] font-extrabold text-slate-900 tabular-nums"
+                    className="flex-1 text-center font-mono text-[20px] font-extrabold text-slate-900 tabular-nums"
                     dir="ltr"
                   >
                     {bilty.biltyNumber}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-1">
+                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-0.5">
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                       از:
                     </span>
-                    <span className="truncate font-sans text-[15px] font-bold text-slate-900">
+                    <span className="min-w-0 flex-1 truncate text-center font-sans text-[15px] font-bold text-slate-900">
                       {bilty.fromCity || ''}
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-1">
+                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-0.5">
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                       تا:
                     </span>
-                    <span className="truncate font-sans text-[15px] font-bold text-slate-900">
+                    <span className="min-w-0 flex-1 truncate text-center font-sans text-[15px] font-bold text-slate-900">
                       {bilty.toCity || ''}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="col-span-6 space-y-2">
+              <div className="col-span-6 space-y-1.5">
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-1">
+                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-0.5">
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                       تاریخ:
                     </span>
                     <span
-                      className="truncate font-mono text-[14.5px] font-bold text-slate-900 tabular-nums"
+                      className="min-w-0 flex-1 truncate text-center font-mono text-[14.5px] font-bold text-slate-900 tabular-nums"
                       dir="ltr"
                     >
                       {bilty.date || ''}
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-1">
+                  <div className="flex items-baseline gap-1.5 border-b-[1.5px] border-slate-700 pb-0.5">
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                       گاڑی نمبر:
                     </span>
                     <span
-                      className="truncate font-mono text-[14.5px] font-bold text-slate-900"
+                      className="min-w-0 flex-1 truncate text-center font-mono text-[14.5px] font-bold text-slate-900"
                       dir="ltr"
                     >
-                      {bilty.gariNumber || ''}
+                      {formattedGari}
                     </span>
                   </div>
                 </div>
 
                 <div className="border-[1.5px] border-[#15803d] p-[2px]">
                   <div className="flex items-center gap-2.5 border border-[#15803d] bg-[#fef9c3] px-2.5 py-1">
-                    <div className="font-nastaliq shrink-0 text-right text-[11.5px] font-bold leading-[1.5] text-[#dc2626]">
+                    <div className="font-nastaliq shrink-0 text-right text-[11.5px] font-bold leading-[1.45] text-[#dc2626]">
                       <div>ڈرائیور کا نام</div>
                       <div>اور موبائل نمبر:</div>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                      <div className="min-h-[19px] truncate border-b border-slate-700 font-sans text-[14.5px] font-bold leading-tight text-slate-900">
+                      <div className="min-h-[19px] truncate border-b border-slate-700 text-center font-sans text-[14.5px] font-bold leading-tight text-slate-900">
                         {bilty.driverName || ''}
                       </div>
                       <div
                         dir="ltr"
-                        className="min-h-[19px] truncate border-b border-slate-700 text-right font-mono text-[14px] font-bold leading-tight text-slate-900 tabular-nums"
+                        className="min-h-[19px] truncate border-b border-slate-700 text-center font-mono text-[14px] font-bold leading-tight text-slate-900 tabular-nums"
                       >
-                        {bilty.driverPhone || ''}
+                        {formattedDriverPhone}
                       </div>
                     </div>
                   </div>
@@ -510,23 +537,21 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-12 gap-3 pt-1">
+            <div className="grid grid-cols-12 gap-3 pt-0.5">
               <div className="col-span-6 flex items-baseline gap-1.5">
-                <span className="font-nastaliq w-[96px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
+                <span className="font-nastaliq w-[92px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                   بھیجنے والے:
                 </span>
-                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 font-sans text-[15px] font-bold text-slate-900">
-                  {[bilty.senderName, bilty.senderPhone].filter(Boolean).join(' · ')}
+                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900">
+                  {senderDisplay}
                 </span>
               </div>
               <div className="col-span-6 flex items-baseline gap-1.5">
-                <span className="font-nastaliq w-[96px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
+                <span className="font-nastaliq w-[92px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                   وصول کرنے والے:
                 </span>
-                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 font-sans text-[15px] font-bold text-slate-900">
-                  {[bilty.receiverName, bilty.receiverPhone]
-                    .filter(Boolean)
-                    .join(' · ')}
+                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900">
+                  {receiverDisplay}
                 </span>
               </div>
             </div>
@@ -581,34 +606,38 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                   <td className="border-e border-slate-800 px-1.5 pt-3.5 pb-3 font-sans text-sm font-bold text-slate-900">
                     {bilty.packagesCount || ''}
                   </td>
-                  <td className="relative h-full border-e border-slate-800 px-2 pt-3.5 pb-24 text-center font-sans text-[15px] font-bold leading-relaxed text-slate-900">
-                    <div className="whitespace-pre-wrap break-words">
-                      {bilty.goodsDescription || ''}
-                    </div>
-                    <div className="absolute inset-x-0 bottom-1.5 px-2">
-                      {remarksText && (
-                        <div className="mb-1.5 rounded-xs border-y border-slate-300 bg-[#fef9c3]/45 px-2 py-1 text-right font-sans text-[11px] font-semibold leading-snug text-slate-900 whitespace-pre-wrap break-words">
-                          {remarksText}
-                        </div>
-                      )}
-                      <div className="flex items-end justify-between gap-2 text-[9px] font-bold">
-                        <span className="font-nastaliq leading-[1.7] text-[#dc2626]">
-                          {mottoClean} ★
-                        </span>
-                        <div className="flex items-end gap-1">
+                  <td
+                    className={`relative h-full border-e border-slate-800 px-2 pt-3 pb-1.5 text-center font-sans font-bold text-slate-900 ${goodsTextClass}`}
+                  >
+                    <div className="flex h-full min-h-[280px] flex-col justify-between gap-2">
+                      <div className="whitespace-pre-wrap break-words">
+                        {bilty.goodsDescription || ''}
+                      </div>
+                      <div className="shrink-0">
+                        {remarksText && (
+                          <div className="mb-2 px-1 text-center font-sans text-[14.5px] font-bold leading-snug text-slate-900 whitespace-pre-wrap break-words">
+                            {remarksText}
+                          </div>
+                        )}
+                        <div className="flex items-end justify-between gap-2 text-[9px] font-bold">
                           <span className="font-nastaliq leading-[1.7] text-[#dc2626]">
-                            دستخط منیجر
+                            {mottoClean} ★
                           </span>
-                          <div className="relative flex h-[28px] w-[86px] shrink-0 items-end justify-center border-b border-slate-800 pb-[1px]">
-                            <img
-                              src={MANAGER_SIGNATURE_DATA_URL}
-                              alt=""
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[26px] w-full object-contain opacity-95 select-none"
-                            />
-                            <span className="font-nastaliq bilty-bold-urdu relative z-10 -translate-y-[3px] -rotate-[4deg] whitespace-nowrap text-[10.2px] font-bold leading-[1.35] text-[#1d4ed8] select-none">
-                              زاہدان نصر وڑائچ
+                          <div className="flex items-end gap-1">
+                            <span className="font-nastaliq leading-[1.7] text-[#dc2626]">
+                              دستخط منیجر
                             </span>
+                            <div className="relative flex h-[28px] w-[86px] shrink-0 items-end justify-center border-b border-slate-800 pb-[1px]">
+                              <img
+                                src={MANAGER_SIGNATURE_DATA_URL}
+                                alt=""
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[26px] w-full object-contain opacity-95 select-none"
+                              />
+                              <span className="font-nastaliq bilty-bold-urdu relative z-10 -translate-y-[3px] -rotate-[4deg] whitespace-nowrap text-[10.2px] font-bold leading-[1.35] text-[#1d4ed8] select-none">
+                                زاہدان نصر وڑائچ
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -683,20 +712,25 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
             )}
           </div>
 
-          {/* Footer: Terms + Patron Box (Exact Mini Mazda layout without QR code) */}
-          <div className="mt-1.5 grid grid-cols-[1fr_218px] items-stretch gap-2">
-            <div className="border-[1.5px] border-[#d97706] bg-[#fef9c3] px-2.5 py-1 text-[#7f1d1d]">
-              <div className="font-nastaliq bilty-bold-urdu text-right text-[10.5px] font-bold leading-[1.4] text-[#dc2626]">
-                شرائط:
+          {/* Footer: Terms (Side "شرائط" + Vertical Divider + Spaced Clauses) + Patron Box */}
+          <div className="mt-1.5 grid min-h-[164px] grid-cols-[1fr_218px] items-stretch gap-2">
+            <div className="flex items-stretch border-[1.5px] border-[#d97706] bg-[#fef9c3] text-[#7f1d1d]">
+              <div className="flex w-[44px] shrink-0 items-center justify-center border-e-[1.5px] border-[#d97706] px-1">
+                <span className="font-nastaliq text-[14px] font-bold leading-[1.6] text-[#dc2626]">
+                  شرائط
+                </span>
               </div>
-              <div ref={termsBoxRef} className="mt-0.5 w-full space-y-[1px] overflow-hidden">
+              <div
+                ref={termsBoxRef}
+                className="flex min-w-0 flex-1 flex-col justify-between gap-[3px] overflow-hidden px-2.5 py-1.5"
+              >
                 {st.termsUrdu.map((clause, idx) => (
                   <div key={idx} className="w-full overflow-hidden text-right">
                     <span
                       ref={(el) => {
                         termLineRefs.current[idx] = el;
                       }}
-                      className="font-nastaliq bilty-bold-urdu inline-block origin-right whitespace-nowrap text-[9.5px] font-bold leading-[1.46] text-[#7f1d1d]"
+                      className="font-nastaliq inline-block origin-right whitespace-nowrap text-[9.4px] font-bold leading-[1.82] text-[#7f1d1d]"
                       style={{
                         transform: `scaleX(${termLineScales[idx] ?? 1})`,
                       }}
@@ -710,7 +744,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
 
             <div
               ref={patronBoxRef}
-              className="flex flex-col justify-between border-[1.5px] border-slate-700 bg-[#fef3c7] px-2 py-1 text-center"
+              className="flex flex-col justify-between border-[1.5px] border-slate-700 bg-[#fef3c7] px-2 py-1.5 text-center"
             >
               <div className="font-nastaliq w-full rounded-xs bg-slate-900 px-2 py-[1px] text-[10.5px] font-bold leading-[1.3] text-white">
                 {st.patronLabelUrdu}
@@ -747,7 +781,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                   dir="ltr"
                   style={{ transform: `scaleX(${patronPhoneScaleX})` }}
                 >
-                  {st.patronPhone}
+                  {formattedPatronPhone}
                 </span>
               </div>
 

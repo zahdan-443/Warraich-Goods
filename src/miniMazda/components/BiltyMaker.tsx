@@ -29,6 +29,10 @@ import {
   PdfFolderCategory,
   SavedContactItem,
 } from '../types';
+import {
+  formatGariWithDash,
+  formatMobileWithDash,
+} from '../formatting';
 import { computeMiniMazdaKiraya } from '../storage';
 import { shareOrDownloadBlob } from '../../utils/nativeExport';
 import { openWhatsAppMessage } from '../../utils/externalLinks';
@@ -263,8 +267,12 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                   setVals((prev) => ({
                     ...prev,
                     driverName: found.driverName || prev.driverName,
-                    driverPhone: found.mobileNumber || prev.driverPhone,
-                    gariNumber: found.gariNumber || prev.gariNumber,
+                    driverPhone: found.mobileNumber
+                      ? formatMobileWithDash(found.mobileNumber)
+                      : prev.driverPhone,
+                    gariNumber: found.gariNumber
+                      ? formatGariWithDash(found.gariNumber)
+                      : prev.gariNumber,
                     toCity: prev.toCity || found.city || '',
                   }));
                 }}
@@ -285,6 +293,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         label: t.mobileNumber,
         type: 'tel',
         placeholder: '0300-1234567',
+        formatInput: formatMobileWithDash,
         renderExtra: (vals, setVals) => (
           <ContactPickerFieldPanel
             lang={lang}
@@ -295,9 +304,9 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             onSelectContact={(pickedName, pickedPhone, pickedGari) =>
               setVals((prev) => ({
                 ...prev,
-                driverPhone: pickedPhone || prev.driverPhone,
+                driverPhone: pickedPhone ? formatMobileWithDash(pickedPhone) : prev.driverPhone,
                 driverName: pickedName || prev.driverName,
-                gariNumber: pickedGari || prev.gariNumber,
+                gariNumber: pickedGari ? formatGariWithDash(pickedGari) : prev.gariNumber,
               }))
             }
           />
@@ -308,6 +317,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         label: t.gariNumber,
         type: 'text',
         placeholder: 'GAM-718 / LES-6543',
+        formatInput: formatGariWithDash,
       },
       {
         key: 'fromCity',
@@ -332,6 +342,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         label: t.senderPhone,
         type: 'tel',
         placeholder: '0301-7188167',
+        formatInput: formatMobileWithDash,
         renderExtra: (vals, setVals) => (
           <ContactPickerFieldPanel
             lang={lang}
@@ -342,7 +353,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             onSelectContact={(pickedName, pickedPhone) =>
               setVals((prev) => ({
                 ...prev,
-                senderPhone: pickedPhone || prev.senderPhone,
+                senderPhone: pickedPhone ? formatMobileWithDash(pickedPhone) : prev.senderPhone,
                 senderName: pickedName || prev.senderName,
               }))
             }
@@ -360,6 +371,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         label: t.receiverPhone,
         type: 'tel',
         placeholder: '0300-0000000',
+        formatInput: formatMobileWithDash,
         renderExtra: (vals, setVals) => (
           <ContactPickerFieldPanel
             lang={lang}
@@ -370,7 +382,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             onSelectContact={(pickedName, pickedPhone) =>
               setVals((prev) => ({
                 ...prev,
-                receiverPhone: pickedPhone || prev.receiverPhone,
+                receiverPhone: pickedPhone ? formatMobileWithDash(pickedPhone) : prev.receiverPhone,
                 receiverName: pickedName || prev.receiverName,
               }))
             }
@@ -468,14 +480,14 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       return {
         date: editingBilty.date,
         driverName: editingBilty.driverName,
-        driverPhone: editingBilty.driverPhone,
-        gariNumber: editingBilty.gariNumber,
+        driverPhone: formatMobileWithDash(editingBilty.driverPhone),
+        gariNumber: formatGariWithDash(editingBilty.gariNumber),
         fromCity: editingBilty.fromCity,
         toCity: editingBilty.toCity,
         senderName: editingBilty.senderName,
-        senderPhone: editingBilty.senderPhone,
+        senderPhone: formatMobileWithDash(editingBilty.senderPhone),
         receiverName: editingBilty.receiverName,
-        receiverPhone: editingBilty.receiverPhone,
+        receiverPhone: formatMobileWithDash(editingBilty.receiverPhone),
         packagesCount: editingBilty.packagesCount,
         goodsDescription: editingBilty.goodsDescription,
         weight: editingBilty.weight,
@@ -529,14 +541,14 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         : String(settings.nextBiltyNumber),
       date: (vals.date || '').trim() || getTodayDate(),
       senderName: (vals.senderName || '').trim(),
-      senderPhone: (vals.senderPhone || '').trim(),
+      senderPhone: formatMobileWithDash(vals.senderPhone || ''),
       receiverName: (vals.receiverName || '').trim(),
-      receiverPhone: (vals.receiverPhone || '').trim(),
+      receiverPhone: formatMobileWithDash(vals.receiverPhone || ''),
       fromCity: (vals.fromCity || '').trim(),
       toCity: (vals.toCity || '').trim(),
-      gariNumber: (vals.gariNumber || '').trim().toUpperCase(),
+      gariNumber: formatGariWithDash(vals.gariNumber || ''),
       driverName: (vals.driverName || '').trim(),
-      driverPhone: (vals.driverPhone || '').trim(),
+      driverPhone: formatMobileWithDash(vals.driverPhone || ''),
       goodsDescription: (vals.goodsDescription || '').trim(),
       packagesCount: (vals.packagesCount || '').trim(),
       weight: (vals.weight || '').trim(),

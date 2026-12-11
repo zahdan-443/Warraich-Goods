@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatCurrencyPKR, GOODS_TYPE_PRESETS, TRANSLATIONS } from '../i18n';
+import { formatMobileWithDash } from '../formatting';
 import { Language, OrderEntry, SavedContactItem } from '../types';
 import { openExternalUrl } from '../../utils/externalLinks';
 import { ConfirmModal } from './ConfirmModal';
@@ -101,6 +102,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
       label: t.customerMobileLabel,
       type: 'tel',
       placeholder: '0300-1234567',
+      formatInput: formatMobileWithDash,
       renderExtra: (vals, setVals) => (
         <ContactPickerFieldPanel
           lang={lang}
@@ -111,7 +113,9 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
           onSelectContact={(pickedName, pickedPhone) =>
             setVals((prev) => ({
               ...prev,
-              customerMobile: pickedPhone || prev.customerMobile,
+              customerMobile: pickedPhone
+                ? formatMobileWithDash(pickedPhone)
+                : prev.customerMobile,
               customerName: pickedName || prev.customerName,
             }))
           }
@@ -175,7 +179,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
       return {
         date: editingOrder.date,
         customerName: editingOrder.customerName,
-        customerMobile: editingOrder.customerMobile,
+        customerMobile: formatMobileWithDash(editingOrder.customerMobile),
         goodsType: editingOrder.goodsType,
         weight: editingOrder.weight,
         pickupLocation: editingOrder.pickupLocation,
@@ -208,7 +212,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
     const payload: Omit<OrderEntry, 'id' | 'updatedAt'> = {
       date: (vals.date || '').trim() || getTodayDate(),
       customerName: (vals.customerName || '').trim(),
-      customerMobile: (vals.customerMobile || '').trim(),
+      customerMobile: formatMobileWithDash(vals.customerMobile || ''),
       goodsType: (vals.goodsType || '').trim(),
       weight: (vals.weight || '').trim(),
       pickupLocation: (vals.pickupLocation || '').trim(),
