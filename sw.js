@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.3-mxhhlywh';
+const CACHE_NAME = 'driver-dost-1.3.3-mxipxkgd';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,34 +53,34 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AddaPanelView-DYVajKEk.js',
-  './assets/BiltyView-Dyqhl2Fk.js',
-  './assets/DashcamView-DGXDww0d.js',
-  './assets/DriversView-KWnj1tte.js',
-  './assets/FuelLogView-CBWe7d02.js',
-  './assets/LedgerView-CJva2xiO.js',
-  './assets/MapView-BmLmFjxy.js',
+    './assets/AddaPanelView-CkSToZwz.js',
+  './assets/BiltyView-lvrXgcv1.js',
+  './assets/DashcamView-r6YLtQGd.js',
+  './assets/DriversView-CxfzOcSF.js',
+  './assets/FuelLogView-CggOijef.js',
+  './assets/LedgerView-OeEitfj9.js',
+  './assets/MapView-AjNVSjU7.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MiniMazdaWorkspace-DsM78QF3.js',
-  './assets/NavigationView-BS2c_Sru.js',
-  './assets/RoutesView-McV3wRiu.js',
-  './assets/TollPlazaView-DYDSYZZl.js',
-  './assets/TripCostView-BPLb19Jq.js',
-  './assets/VehicleAccountView-9kaPo8Wy.js',
-  './assets/VehiclesView-CgQXjPlu.js',
-  './assets/VerifyView-CZChunc2.js',
+  './assets/MiniMazdaWorkspace-df-yBTb0.js',
+  './assets/NavigationView-DnwZKt8y.js',
+  './assets/RoutesView-C-6vL81r.js',
+  './assets/TollPlazaView-CdK2MYam.js',
+  './assets/TripCostView-CmW9bjHN.js',
+  './assets/VehicleAccountView-DHOQqcVC.js',
+  './assets/VehiclesView-aO-zEE6E.js',
+  './assets/VerifyView-BqaZxuZ2.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-B7HtkNyU.js',
-  './assets/index-JqedVVdy.css',
+  './assets/index-DWGI2Ein.js',
+  './assets/index-DmLnho6X.css',
   './assets/mazda_stamp_sketch-CeWHwI4a.jpg',
-  './assets/pdfGenerator-Bo9Qp1Hu.js',
-  './assets/pdfHelper-DJ7rB19X.js',
+  './assets/pdfGenerator-5t9_ip2b.js',
+  './assets/pdfHelper-DA5kgqE6.js',
   './assets/vendor-firebase-B1A56-A7.js',
   './assets/vendor-pdf-DWr3ztmr.js',
   './assets/vendor-react-DEIIidWH.js',
   './assets/web-Bq4kY3qw.js',
-  './assets/web-Bt6JduPp.js',
   './assets/web-Cj6ANH49.js',
+  './assets/web-Gg3qwAiB.js',
   './assets/web-Nl_h0tMv.js'
 ];
 
