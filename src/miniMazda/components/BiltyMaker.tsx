@@ -564,6 +564,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
     };
 
     if (editingBilty) {
+      if (!canEditDeleteBilty) return;
       const updated: BiltyRecord = {
         ...payload,
         id: editingBilty.id,
@@ -573,6 +574,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       setPreviewRecord(updated);
       onNotify(lang === 'ur' ? 'بلٹی اپڈیٹ ہو گئی۔' : 'Bilty updated.', 'success');
     } else {
+      if (!canCreateBilty) return;
       const saved = onSaveBilty(payload, true);
       setPreviewRecord(saved);
       onNotify(
@@ -714,7 +716,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       </div>
 
       {/* Step-by-Step Bilty Entry */}
-      {subTab === 'wizard' && (canCreateBilty || editingBilty) && (
+      {subTab === 'wizard' && (editingBilty ? canEditDeleteBilty : canCreateBilty) && (
         <StepEntryWizard
           key={editingBilty?.id || `new-bilty-${settings.nextBiltyNumber}`}
           title={

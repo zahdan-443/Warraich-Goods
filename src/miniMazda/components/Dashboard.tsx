@@ -25,8 +25,12 @@ interface DashboardProps {
   orders: OrderEntry[];
   bilties: BiltyRecord[];
   rooznamcha: RooznamchaEntry[];
+  canViewDriversOrders?: boolean;
+  canEditDriversOrders?: boolean;
+  canViewBilty?: boolean;
   canCreateBilty?: boolean;
   canAccessCashbook?: boolean;
+  canEditCashbook?: boolean;
   canManageSettings?: boolean;
   onNavigate: (tab: WorkspaceTab, startWizard?: boolean) => void;
 }
@@ -37,8 +41,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   orders,
   bilties,
   rooznamcha,
+  canViewDriversOrders = true,
+  canEditDriversOrders = true,
+  canViewBilty = true,
   canCreateBilty = true,
   canAccessCashbook = true,
+  canEditCashbook = true,
   canManageSettings = true,
   onNavigate,
 }) => {
@@ -67,31 +75,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
       id: 'drivers' as WorkspaceTab,
       title: t.dashBtn1Title,
       desc: t.dashBtn1Sub,
-      shortMetric:
-        lang === 'ur' ? `آج ${todayDriversCount}` : `Today ${todayDriversCount}`,
-      metricLabel:
-        lang === 'ur'
-          ? `آج ${todayDriversCount} · کل ${drivers.length}`
-          : `Today ${todayDriversCount} · Total ${drivers.length}`,
+      shortMetric: canViewDriversOrders
+        ? (lang === 'ur' ? `آج ${todayDriversCount}` : `Today ${todayDriversCount}`)
+        : '—',
+      metricLabel: canViewDriversOrders
+        ? (lang === 'ur'
+            ? `آج ${todayDriversCount} · کل ${drivers.length}`
+            : `Today ${todayDriversCount} · Total ${drivers.length}`)
+        : '—',
       icon: <Truck className="h-5 w-5 text-blue-900 sm:h-7 sm:w-7" />,
       accentBg: 'bg-blue-50 border-blue-200',
-      canStart: true,
-      canOpen: true,
+      canStart: canViewDriversOrders && canEditDriversOrders,
+      canOpen: canViewDriversOrders,
     },
     {
       id: 'orders' as WorkspaceTab,
       title: t.dashBtnOrdersTitle,
       desc: t.dashBtnOrdersSub,
-      shortMetric:
-        lang === 'ur' ? `آج ${todayOrdersCount}` : `Today ${todayOrdersCount}`,
-      metricLabel:
-        lang === 'ur'
-          ? `آج ${todayOrdersCount} · کل ${orders.length}`
-          : `Today ${todayOrdersCount} · Total ${orders.length}`,
+      shortMetric: canViewDriversOrders
+        ? (lang === 'ur' ? `آج ${todayOrdersCount}` : `Today ${todayOrdersCount}`)
+        : '—',
+      metricLabel: canViewDriversOrders
+        ? (lang === 'ur'
+            ? `آج ${todayOrdersCount} · کل ${orders.length}`
+            : `Today ${todayOrdersCount} · Total ${orders.length}`)
+        : '—',
       icon: <ClipboardList className="h-5 w-5 text-indigo-800 sm:h-7 sm:w-7" />,
       accentBg: 'bg-indigo-50 border-indigo-200',
-      canStart: true,
-      canOpen: true,
+      canStart: canViewDriversOrders && canEditDriversOrders,
+      canOpen: canViewDriversOrders,
     },
     {
       id: 'rooznamcha' as WorkspaceTab,
@@ -101,20 +113,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
       metricLabel: canAccessCashbook ? formatCurrencyPKR(netCashBalance) : '—',
       icon: <BookOpen className="h-5 w-5 text-emerald-700 sm:h-7 sm:w-7" />,
       accentBg: 'bg-emerald-50 border-emerald-200',
-      canStart: canAccessCashbook,
+      canStart: canAccessCashbook && canEditCashbook,
       canOpen: canAccessCashbook,
     },
     {
       id: 'bilty' as WorkspaceTab,
       title: t.dashBtn3Title,
       desc: t.dashBtn3Sub,
-      shortMetric: lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`,
-      metricLabel:
-        lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`,
+      shortMetric: canViewBilty
+        ? (lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`)
+        : '—',
+      metricLabel: canViewBilty
+        ? (lang === 'ur' ? `کل ${bilties.length}` : `Saved ${bilties.length}`)
+        : '—',
       icon: <FileSpreadsheet className="h-5 w-5 text-amber-700 sm:h-7 sm:w-7" />,
       accentBg: 'bg-amber-50 border-amber-200',
-      canStart: canCreateBilty,
-      canOpen: true,
+      canStart: canViewBilty && canCreateBilty,
+      canOpen: canViewBilty,
     },
   ];
 

@@ -24,8 +24,6 @@ import {
   Wrench,
   Menu,
   Receipt,
-  Copy,
-  Check,
   Milestone,
   Crown,
   Compass,
@@ -291,7 +289,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [showHomePrivacyModal, setShowHomePrivacyModal] = useState(false);
   const [showSafarDiaryModal, setShowSafarDiaryModal] = useState(false);
   const [showTollCalculatorModal, setShowTollCalculatorModal] = useState(false);
-  const [copiedSignedInEmail, setCopiedSignedInEmail] = useState(false);
 
 
   // Document Expiry Tracking (Feature A)
@@ -455,104 +452,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           );
         })()}
-
-        {/* Revoked / Paused Branch Staff Status Card ONLY (Hidden from Category 1 Guests & Category 2 App Users) */}
-        {authInitialized &&
-          Boolean(userEmail) &&
-          !isOwnerEmail(userEmail) &&
-          !isBiltyAuthorized &&
-          !canManageBranchStaff && (() => {
-            const signedInEmailStr = String(userEmail || '').trim();
-            const isRevoked = userBranchAccess?.status === 'revoked';
-            const isBranchPaused = Boolean(userBranchAccess?.status === 'active' && activeBranch?.active === false);
-            if (!isRevoked && !isBranchPaused) {
-              return null;
-            }
-
-            const handleCopySignedInEmail = async () => {
-              if (!signedInEmailStr) return;
-              let copied = false;
-              try {
-                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                  await navigator.clipboard.writeText(signedInEmailStr);
-                  copied = true;
-                }
-              } catch {}
-              if (!copied && typeof document !== 'undefined') {
-                try {
-                  const ta = document.createElement('textarea');
-                  ta.value = signedInEmailStr;
-                  ta.setAttribute('readonly', '');
-                  ta.style.position = 'fixed';
-                  ta.style.opacity = '0';
-                  document.body.appendChild(ta);
-                  ta.select();
-                  copied = document.execCommand('copy');
-                  document.body.removeChild(ta);
-                } catch {}
-              }
-              if (copied) {
-                setCopiedSignedInEmail(true);
-                setTimeout(() => setCopiedSignedInEmail(false), 2500);
-              }
-            };
-
-            return (
-              <div
-                data-testid="home-no-access-card"
-                className="rounded-3xl bg-white dark:bg-[#1a1c22] border-2 border-amber-300/80 dark:border-amber-700/60 p-4 sm:p-5 shadow-xs space-y-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                      <h2 className="text-xs sm:text-sm font-black text-[#2b2c20] dark:text-slate-100">
-                        {isRevoked
-                          ? (lang === 'ur' ? 'برانچ رسائی منسوخ ہے' : 'Branch Access Revoked')
-                          : (lang === 'ur' ? 'برانچ عارضی طور پر غیر فعال ہے' : 'Branch Currently Paused')}
-                      </h2>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-[#555644] dark:text-slate-300 leading-relaxed">
-                      {lang === 'ur'
-                        ? 'رسائی بحال کروانے کے لیے یہ ای میل اپنے برانچ مالک کو بھیجیں (ڈاٹ اور اسپیلنگ بالکل یہی ہونی چاہیے):'
-                        : 'Send this email to your branch owner if access needs to be restored (dots and spelling must match exactly):'}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="copy-my-email-btn"
-                    onClick={() => void handleCopySignedInEmail()}
-                    className={`px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 shrink-0 min-h-[40px] ${
-                      copiedSignedInEmail
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-[#0f2942] hover:bg-[#1a3a5c] text-white shadow-2xs'
-                    }`}
-                  >
-                    {copiedSignedInEmail ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{lang === 'ur' ? 'ای میل کاپی ہو گیا!' : 'Copied!'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-amber-300" />
-                        <span>{lang === 'ur' ? 'میرا ای میل کاپی کریں' : 'Copy my email'}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div
-                  dir="ltr"
-                  data-testid="signed-in-exact-email"
-                  className="px-3.5 py-2.5 rounded-2xl bg-[#fdfbf7] dark:bg-slate-900 border border-[#e4e1cf] dark:border-slate-700 font-mono text-xs sm:text-sm font-bold text-[#0f2942] dark:text-amber-300 break-all"
-                >
-                  {signedInEmailStr}
-                </div>
-              </div>
-            );
-          })()}
 
         {/* Documents Expiring Soon Reminder Section (Feature A) */}
         {expiringDocs.length > 0 && !isExpiryBannerDismissed && (

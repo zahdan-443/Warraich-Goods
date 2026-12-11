@@ -11,7 +11,8 @@ service cloud.firestore {
       return isSignedIn() &&
         request.auth.token != null &&
         request.auth.token.email != null &&
-        (!('email_verified' in request.auth.token) || request.auth.token.email_verified == true);
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
     }
 
     function callerEmailLower() {
@@ -142,6 +143,43 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function hasMiniMazdaFleetWrite(branchId) {
+      return isOwner() || isBranchOwner(branchId) || (
+        isActiveBranchMember(branchId) &&
+        (
+          memberData(branchId).presetRole in ['branch_owner', 'branch_manager', 'munshi'] ||
+          (
+            'permissions' in memberData(branchId) &&
+            (
+              memberData(branchId).permissions.fleetAccess == true ||
+              memberData(branchId).permissions.createBilty == true ||
+              memberData(branchId).permissions.editDeleteBilty == true
+            )
+          )
+        )
+      );
+    }
+
+    function hasMiniMazdaCashbookRead(branchId) {
+      return isOwner() || isBranchOwner(branchId) || (
+        isActiveBranchMember(branchId) &&
+        'permissions' in memberData(branchId) &&
+        memberData(branchId).permissions.khataAccess == true
+      );
+    }
+
+    function hasMiniMazdaCashbookWrite(branchId) {
+      return hasMiniMazdaCashbookRead(branchId);
+    }
+
+    function hasMiniMazdaRecordDelete(branchId) {
+      return isOwner() || isBranchOwner(branchId) || (
+        isActiveBranchMember(branchId) &&
+        'permissions' in memberData(branchId) &&
+        memberData(branchId).permissions.editDeleteBilty == true
+      );
+    }
+
     function isValidMiniMazdaBase(branchId, docId) {
       let data = request.resource.data;
       return isValidId(docId) &&
@@ -149,7 +187,8 @@ service cloud.firestore {
         data.id == docId &&
         data.branchId is string &&
         data.branchId == branchId &&
-        (!('updatedAt' in data) || data.updatedAt is number) &&
+        'updatedAt' in data &&
+        data.updatedAt is number &&
         (!('_deleted' in data) || data._deleted is bool);
     }
 
@@ -316,7 +355,7 @@ service cloud.firestore {
 
     // Multi-Branch configuration, single-source members subcollection, atomic counters, and branch-scoped Bilty & Adda data
     match /branches/{branchId} {
-      allow read: if isActiveBranchMember(branchId);
+      allow read: if isOwner() || (isActiveBranchMember(branchId) && (!('active' in resource.data) || resource.data.active != false));
       allow create, delete: if isOwner();
       allow update: if isOwner() || (
         isBranchOwner(branchId) &&
@@ -489,45 +528,79 @@ service cloud.firestore {
       // Branch-scoped isolated Warraich Mini Mazda workspace collections
       match /miniMazdaDrivers/{driverId} {
         allow read: if hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchAddaWrite(branchId) && isValidMiniMazdaBase(branchId, driverId);
-        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+        allow create: if hasMiniMazdaFleetWrite(branchId) &&
+                        isValidMiniMazdaBase(branchId, driverId) &&
+                        (!('_deleted' in request.resource.data) || request.resource.data._deleted == false);
+        allow update: if isValidMiniMazdaBase(branchId, driverId) &&
+                        (
+                          (hasMiniMazdaFleetWrite(branchId) && (!('_deleted' in request.resource.data) || request.resource.data._deleted == false)) ||
+                          (hasMiniMazdaRecordDelete(branchId) && '_deleted' in request.resource.data && request.resource.data._deleted == true)
+                        );
+        allow delete: if hasMiniMazdaRecordDelete(branchId);
       }
 
       match /miniMazdaOrders/{orderId} {
         allow read: if hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchAddaWrite(branchId) && isValidMiniMazdaBase(branchId, orderId);
-        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+        allow create: if hasMiniMazdaFleetWrite(branchId) &&
+                        isValidMiniMazdaBase(branchId, orderId) &&
+                        (!('_deleted' in request.resource.data) || request.resource.data._deleted == false);
+        allow update: if isValidMiniMazdaBase(branchId, orderId) &&
+                        (
+                          (hasMiniMazdaFleetWrite(branchId) && (!('_deleted' in request.resource.data) || request.resource.data._deleted == false)) ||
+                          (hasMiniMazdaRecordDelete(branchId) && '_deleted' in request.resource.data && request.resource.data._deleted == true)
+                        );
+        allow delete: if hasMiniMazdaRecordDelete(branchId);
       }
 
       match /miniMazdaRooznamcha/{entryId} {
-        allow read: if hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchAddaBillManager(branchId) &&
-                                 isValidMiniMazdaBase(branchId, entryId) &&
-                                 (!('amount' in request.resource.data) || request.resource.data.amount is number);
-        allow delete: if isBranchOwner(branchId) || hasBranchAddaBillManager(branchId);
+        allow read: if hasMiniMazdaCashbookRead(branchId);
+        allow create: if hasMiniMazdaCashbookWrite(branchId) &&
+                        isValidMiniMazdaBase(branchId, entryId) &&
+                        (!('amount' in request.resource.data) || request.resource.data.amount is number) &&
+                        (!('_deleted' in request.resource.data) || request.resource.data._deleted == false);
+        allow update: if isValidMiniMazdaBase(branchId, entryId) &&
+                        (!('amount' in request.resource.data) || request.resource.data.amount is number) &&
+                        (
+                          (hasMiniMazdaCashbookWrite(branchId) && (!('_deleted' in request.resource.data) || request.resource.data._deleted == false)) ||
+                          (hasMiniMazdaRecordDelete(branchId) && '_deleted' in request.resource.data && request.resource.data._deleted == true)
+                        );
+        allow delete: if hasMiniMazdaRecordDelete(branchId);
       }
 
       match /miniMazdaBilties/{biltyId} {
         allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchBiltyWrite(branchId) &&
-                                 isValidMiniMazdaBase(branchId, biltyId) &&
-                                 (!('_deleted' in request.resource.data && request.resource.data._deleted == true) || hasBranchBiltyDelete(branchId));
+        allow create: if hasBranchBiltyWrite(branchId) &&
+                        isValidMiniMazdaBase(branchId, biltyId) &&
+                        (!('_deleted' in request.resource.data) || request.resource.data._deleted == false);
+        allow update: if hasBranchBiltyDelete(branchId) && isValidMiniMazdaBase(branchId, biltyId);
         allow delete: if hasBranchBiltyDelete(branchId);
       }
 
       match /miniMazdaSettings/{settingId} {
         allow read: if hasBranchAddaRead(branchId) || hasBranchBiltyRead(branchId);
-        allow create: if (isBranchOwner(branchId) || hasBranchAddaBillManager(branchId) || hasBranchBiltyWrite(branchId)) &&
-                         settingId == 'default' &&
+        allow create: if settingId == 'default' &&
                          request.resource.data.branchId is string &&
-                         request.resource.data.branchId == branchId;
+                         request.resource.data.branchId == branchId &&
+                         (
+                           isBranchOwner(branchId) ||
+                           (
+                             hasBranchBiltyWrite(branchId) &&
+                             request.resource.data.keys().hasOnly(['branchId', 'nextBiltyNumber', 'updatedAt']) &&
+                             request.resource.data.nextBiltyNumber is int &&
+                             request.resource.data.nextBiltyNumber >= 1
+                           )
+                         );
         allow update: if settingId == 'default' &&
                          request.resource.data.branchId is string &&
                          request.resource.data.branchId == branchId &&
                          (
                            isBranchOwner(branchId) ||
-                           hasBranchAddaBillManager(branchId) ||
-                           (hasBranchBiltyWrite(branchId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt']))
+                           (
+                             hasBranchBiltyWrite(branchId) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt']) &&
+                             request.resource.data.nextBiltyNumber is int &&
+                             (!('nextBiltyNumber' in resource.data) || request.resource.data.nextBiltyNumber >= resource.data.nextBiltyNumber)
+                           )
                          );
         allow delete: if isOwner();
       }

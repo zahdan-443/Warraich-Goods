@@ -36,6 +36,9 @@ interface RooznamchaProps {
   entries: RooznamchaEntry[];
   settings: AddaSettings;
   lang: Language;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   autoStartWizard?: boolean;
   externalSubView?: 'list' | 'wizard';
   onSubViewChange?: (view: 'list' | 'wizard', options?: { replace?: boolean }) => void;
@@ -59,6 +62,9 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
   entries,
   settings,
   lang,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
   autoStartWizard,
   externalSubView,
   onSubViewChange,
@@ -70,24 +76,24 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
   onNotify,
 }) => {
   const t = TRANSLATIONS[lang];
-  const [wizardOpen, setWizardOpen] = useState(!!autoStartWizard);
+  const [wizardOpen, setWizardOpen] = useState(Boolean(autoStartWizard && canCreate));
   const [editingEntry, setEditingEntry] = useState<RooznamchaEntry | null>(null);
 
   useEffect(() => {
-    if (autoStartWizard) {
+    if (autoStartWizard && canCreate) {
       setEditingEntry(null);
       setWizardOpen(true);
     }
-  }, [autoStartWizard]);
+  }, [autoStartWizard, canCreate]);
 
   useEffect(() => {
     if (externalSubView === 'list') {
       setWizardOpen(false);
       setEditingEntry(null);
-    } else if (externalSubView === 'wizard') {
+    } else if (externalSubView === 'wizard' && (editingEntry ? canEdit : canCreate)) {
       setWizardOpen(true);
     }
-  }, [externalSubView]);
+  }, [externalSubView, editingEntry, canCreate, canEdit]);
 
   const [viewMode, setViewMode] = useState<'single' | 'range'>('single');
   const [selectedDate, setSelectedDate] = useState(getTodayDate());
@@ -237,6 +243,8 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
   };
 
   const handleWizardSave = (vals: Record<string, string>) => {
+    if (editingEntry && !canEdit) return;
+    if (!editingEntry && !canCreate) return;
     const typeVal: RooznamchaType = vals.type === 'expense' ? 'expense' : 'income';
     const payload = {
       date: vals.date?.trim() || getTodayDate(),
@@ -361,7 +369,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
             )}
           </div>
 
-          {!wizardOpen && (
+          {!wizardOpen && canCreate && (
             <button
               type="button"
               onClick={() => {
@@ -652,18 +660,20 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
               <FileText className="h-10 w-10 text-slate-300" />
               <h3 className="mt-3 text-sm font-semibold text-slate-900">{t.noRecordsTitle}</h3>
               <p className="mt-1 max-w-md text-xs text-slate-500">{t.noRecordsSub}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingEntry(null);
-                  setWizardOpen(true);
-                  onSubViewChange?.('wizard');
-                }}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t.newRoozBtn}
-              </button>
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingEntry(null);
+                    setWizardOpen(true);
+                    onSubViewChange?.('wizard');
+                  }}
+                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.newRoozBtn}
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -708,28 +718,34 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                       <p className="text-xs text-slate-700 break-words">{entry.description}</p>
                     )}
 
-                    <div className="flex items-center justify-end gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingEntry(entry);
-                          setWizardOpen(true);
-                          onSubViewChange?.('wizard');
-                        }}
-                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>{t.edit}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(entry)}
-                        title={t.delete}
-                        className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    {(canEdit || canDelete) && (
+                      <div className="flex items-center justify-end gap-2 pt-0.5">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingEntry(entry);
+                              setWizardOpen(true);
+                              onSubViewChange?.('wizard');
+                            }}
+                            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>{t.edit}</span>
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(entry)}
+                            title={t.delete}
+                            className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -786,26 +802,30 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                         </td>
                         <td className="px-4 py-2.5 text-end whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingEntry(entry);
-                                setWizardOpen(true);
-                                onSubViewChange?.('wizard');
-                              }}
-                              title={t.edit}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(entry)}
-                              title={t.delete}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingEntry(entry);
+                                  setWizardOpen(true);
+                                  onSubViewChange?.('wizard');
+                                }}
+                                title={t.edit}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(entry)}
+                                title={t.delete}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

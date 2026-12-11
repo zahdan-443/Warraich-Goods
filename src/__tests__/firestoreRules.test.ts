@@ -118,9 +118,16 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain('match /activityLog/{logId}');
   });
 
-  it('should lock addaFlavor on non-creator branch updates and enforce isolated miniMazda subcollections', () => {
+  it('should lock addaFlavor on non-creator branch updates and enforce isolated miniMazda subcollections with per-staff roles', () => {
     expect(rulesContent).toContain("'addaFlavor'");
+    expect(rulesContent).toContain('request.auth.token.email_verified == true');
+    expect(rulesContent).not.toContain("!('email_verified' in request.auth.token)");
+    expect(rulesContent).toContain("resource.data.active != false");
+    expect(rulesContent).toContain('function hasMiniMazdaFleetWrite(branchId)');
+    expect(rulesContent).toContain('function hasMiniMazdaCashbookRead(branchId)');
+    expect(rulesContent).toContain('function hasMiniMazdaRecordDelete(branchId)');
     expect(rulesContent).toContain('function isValidMiniMazdaBase(branchId, docId)');
+    expect(rulesContent).toContain("'updatedAt' in data");
     expect(rulesContent).toContain('match /miniMazdaDrivers/{driverId}');
     expect(rulesContent).toContain('match /miniMazdaOrders/{orderId}');
     expect(rulesContent).toContain('match /miniMazdaRooznamcha/{entryId}');
@@ -129,6 +136,7 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain("settingId == 'default'");
     expect(rulesContent).toContain('hasBranchBiltyDelete(branchId)');
     expect(rulesContent).toContain("affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt'])");
+    expect(rulesContent).toContain('request.resource.data.nextBiltyNumber >= resource.data.nextBiltyNumber');
   });
 });
 

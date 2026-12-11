@@ -57,8 +57,10 @@ import {
   hasAnyBiltyPermission,
   isMiniMazdaBranch,
   isOwnerEmail,
+  normalizeEmail,
   resolveEffectivePermissions
 } from './utils/authUtils';
+import { clearDriveAccessToken } from './miniMazda/driveAuth';
 import {
   DEFAULT_SAMUNDRI_BRANCH,
   DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
@@ -215,6 +217,7 @@ export default function App() {
   const [currentUid, setCurrentUid] = useState<string | null>(null);
   const [biltyAllowedUIDs, setBiltyAllowedUIDs] = useState<string[]>(() => {
     try {
+      if (!isOwnerEmail(localStorage.getItem('ah-gmail-user'))) return [];
       const cached = localStorage.getItem('wg_global_bilty_allowed_uids') || localStorage.getItem('ah-bilty-allowed-uids');
       const parsed = cached ? JSON.parse(cached) : null;
       return Array.isArray(parsed) ? parsed : [];
@@ -224,6 +227,7 @@ export default function App() {
   });
   const [biltyAllowedEmails, setBiltyAllowedEmails] = useState<string[]>(() => {
     try {
+      if (!isOwnerEmail(localStorage.getItem('ah-gmail-user'))) return [];
       const cached = localStorage.getItem('wg_global_bilty_allowed_emails') || localStorage.getItem('ah-bilty-allowed-emails');
       const parsed = cached ? JSON.parse(cached) : null;
       const emails = Array.isArray(parsed) ? parsed.map((e: string) => String(e).toLowerCase().trim()) : [];
@@ -343,8 +347,6 @@ export default function App() {
   // Floating "Back to Dashboard" button: appears in upper-left corner when scrolled down on any inner screen
   const [showFloatingBack, setShowFloatingBack] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<AccountDeletionRequest | null>(null);
-  const [branchRevocationBanner, setBranchRevocationBanner] = useState<{ ur: string; en: string } | null>(null);
-  const wasBranchActiveRef = useRef<boolean>(Boolean(staffBranchConfig));
 
   // Check account deletion status on user or auth change (local + Firestore)
   useEffect(() => {
@@ -926,20 +928,36 @@ export default function App() {
 
   const handleAuthSuccess = async (email: string, explicitUid?: string) => {
     try {
-      const isOwnerEmail = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
-      const finalRole: UserRole = isOwnerEmail ? 'owner' : 'driver';
+      const isOwnerEmailAccount = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+      const finalRole: UserRole = isOwnerEmailAccount ? 'owner' : 'driver';
+      const uid = auth.currentUser?.uid || explicitUid || currentUid || null;
+      const prevEmail = localStorage.getItem('ah-gmail-user');
+      const prevUid = localStorage.getItem('ah-gmail-user-uid');
+      const switchedAccount =
+        (Boolean(prevEmail) && normalizeEmail(prevEmail) !== normalizeEmail(email)) ||
+        (Boolean(prevUid) && Boolean(uid) && prevUid !== uid);
+
+      if (switchedAccount) {
+        clearDriveAccessToken();
+        setUserBranchAccess(null);
+        setStaffBranchConfig(null);
+        setShowBranchStaffModal(false);
+        setActiveBranchId(null);
+        await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
+      }
+
       setUserEmail(email);
       setRole(finalRole);
       saveStoredRole(finalRole);
       localStorage.setItem('ah-gmail-user', email);
 
-      const uid = auth.currentUser?.uid || explicitUid || currentUid || null;
       if (uid) {
         setCurrentUid(uid);
+        localStorage.setItem('ah-gmail-user-uid', uid);
       }
 
       // Refresh bilty access & Creator branches immediately (Confidential: Strictly App Owner)
-      if (isOwnerEmail) {
+      if (isOwnerEmailAccount) {
         setBranches(getCachedBranches());
         void ensureSamundriBranchInFirestore()
           .then(() => ensureWarraichMiniMazdaBranchInFirestore())
@@ -955,6 +973,12 @@ export default function App() {
       } else {
         setBiltyAllowedUIDs([]);
         setBiltyAllowedEmails([]);
+        try {
+          localStorage.removeItem('wg_global_bilty_allowed_uids');
+          localStorage.removeItem('wg_global_bilty_allowed_emails');
+          localStorage.removeItem('ah-bilty-allowed-uids');
+          localStorage.removeItem('ah-bilty-allowed-emails');
+        } catch {}
       }
 
       if (!uid) {
@@ -966,7 +990,7 @@ export default function App() {
           uid,
           email,
           role: finalRole,
-          name: isOwnerEmail ? 'Driver Dost Owner' : email.split('@')[0]
+          name: isOwnerEmailAccount ? 'Driver Dost Owner' : email.split('@')[0]
         });
       } catch (profileError: any) {
         console.warn("Firestore user profile save warning (fallback to local cache):", profileError);
@@ -989,7 +1013,7 @@ export default function App() {
         setVehicles(getStoredVehicles());
         setDrivers(getStoredDrivers());
         setFuelLogs(getStoredFuelLog());
-        if (isOwnerEmail) {
+        if (isOwnerEmailAccount) {
           migrateLegacyBiltyLegalVaults(uid)
             .then(() => pullRemoteBiltyAttachmentsForOwner(uid))
             .then(() => runDailyBiltyAttachmentCleanup(uid))
@@ -1008,21 +1032,29 @@ export default function App() {
         localStorage.removeItem(`wg_v3_guest_import_deferred_${currentUid}`);
       } catch {}
     }
-    wasBranchActiveRef.current = false;
-    setBranchRevocationBanner(null);
+    clearDriveAccessToken();
     logoutUser();
     setUserEmail(null);
     setCurrentUid(null);
+    setBiltyAllowedUIDs([]);
+    setBiltyAllowedEmails([]);
     setUserBranchAccess(null);
     setStaffBranchConfig(null);
     setShowBranchStaffModal(false);
     setActiveBranchId(null);
     setPendingGuestImport(null);
-    localStorage.removeItem('ah-gmail-user');
-    localStorage.removeItem('ah-user-role');
+    try {
+      localStorage.removeItem('ah-gmail-user');
+      localStorage.removeItem('ah-gmail-user-uid');
+      localStorage.removeItem('ah-user-role');
+      localStorage.removeItem('wg_global_bilty_allowed_uids');
+      localStorage.removeItem('wg_global_bilty_allowed_emails');
+      localStorage.removeItem('ah-bilty-allowed-uids');
+      localStorage.removeItem('ah-bilty-allowed-emails');
+    } catch {}
     setRole('driver');
     saveStoredRole('driver');
-    void clearLocalBranchAndAddaCaches();
+    void clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
     setBilties(getStoredBilties());
     window.dispatchEvent(new CustomEvent('driverdost:storage_hydrated'));
   };
@@ -1115,11 +1147,22 @@ export default function App() {
       }
     };
 
+    const handleSilentBranchRevoked = () => {
+      clearDriveAccessToken();
+      setUserBranchAccess(null);
+      setStaffBranchConfig(null);
+      setActiveBranchId(null);
+      setShowBranchStaffModal(false);
+      setBilties(getStoredBilties());
+      window.dispatchEvent(new CustomEvent('driverdost:storage_hydrated'));
+    };
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('driverdost:bilties_updated', handleBiltiesUpdated);
     window.addEventListener('driverdost:storage_hydrated', handleStorageHydrated);
     window.addEventListener('driverdost:company_updated', handleCompanyUpdated);
+    window.addEventListener('driverdost:branch_access_revoked', handleSilentBranchRevoked);
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
 
     return () => {
@@ -1130,6 +1173,7 @@ export default function App() {
       window.removeEventListener('driverdost:bilties_updated', handleBiltiesUpdated);
       window.removeEventListener('driverdost:storage_hydrated', handleStorageHydrated);
       window.removeEventListener('driverdost:company_updated', handleCompanyUpdated);
+      window.removeEventListener('driverdost:branch_access_revoked', handleSilentBranchRevoked);
       window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
     };
   }, [currentUid]);
@@ -1300,10 +1344,26 @@ export default function App() {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
         const userMail = user.email || user.displayName || 'Authenticated User';
+        const prevEmail = localStorage.getItem('ah-gmail-user');
+        const prevUid = localStorage.getItem('ah-gmail-user-uid');
+        const switchedAccount =
+          (Boolean(prevEmail) && normalizeEmail(prevEmail) !== normalizeEmail(userMail)) ||
+          (Boolean(prevUid) && prevUid !== user.uid);
+
+        if (switchedAccount) {
+          clearDriveAccessToken();
+          setUserBranchAccess(null);
+          setStaffBranchConfig(null);
+          setShowBranchStaffModal(false);
+          setActiveBranchId(null);
+          await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
+        }
+
         setUserEmail(userMail);
         setUserDisplayName(user.displayName || null);
         setCurrentUid(user.uid);
         localStorage.setItem('ah-gmail-user', userMail);
+        localStorage.setItem('ah-gmail-user-uid', user.uid);
 
         const ownerAccount = isOwnerEmail(userMail);
         const activeRole: UserRole = ownerAccount ? 'owner' : 'driver';
@@ -1344,9 +1404,15 @@ export default function App() {
           if (unsubBilty) {
             unsubBilty();
             unsubBilty = null;
-            setBiltyAllowedUIDs([]);
-            setBiltyAllowedEmails([]);
           }
+          setBiltyAllowedUIDs([]);
+          setBiltyAllowedEmails([]);
+          try {
+            localStorage.removeItem('wg_global_bilty_allowed_uids');
+            localStorage.removeItem('wg_global_bilty_allowed_emails');
+            localStorage.removeItem('ah-bilty-allowed-uids');
+            localStorage.removeItem('ah-bilty-allowed-emails');
+          } catch {}
           if (unsubBranches) {
             unsubBranches();
             unsubBranches = null;
@@ -1359,32 +1425,27 @@ export default function App() {
           unsubUserAccess = subscribeToUserBranchAccess(userMail, async (access, fetchedBranch) => {
             setUserBranchAccess(access);
             if (access && access.status === 'active' && fetchedBranch && fetchedBranch.active !== false) {
-              wasBranchActiveRef.current = true;
-              setBranchRevocationBanner(null);
               setActiveBranchId(access.branchId);
               setStaffBranchConfig(fetchedBranch);
               await Promise.all([
                 loadBranchBiltiesFromFirestore(access.branchId).catch(() => {}),
                 fetchKhataFromFirestore().catch(() => {}),
-                fetchAddaFromFirestore(access.branchId).catch(() => {})
+                fetchAddaFromFirestore(access.branchId).catch(() => {}),
+                isMiniMazdaBranch(fetchedBranch)
+                  ? import('./miniMazda/storage').then(m => m.reconcileActiveMiniMazdaBranch()).catch(() => {})
+                  : Promise.resolve()
               ]);
               setBilties(getStoredBilties());
               window.dispatchEvent(new CustomEvent('driverdost:storage_hydrated'));
             } else {
-              const wasActive = wasBranchActiveRef.current;
-              wasBranchActiveRef.current = false;
+              // Silent removal when confirmed revoked / removed / paused online
+              clearDriveAccessToken();
               setStaffBranchConfig(null);
               setActiveBranchId(null);
               setShowBranchStaffModal(false);
-              await clearLocalBranchAndAddaCaches();
+              await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
               setBilties(getStoredBilties());
               window.dispatchEvent(new CustomEvent('driverdost:storage_hydrated'));
-              if (wasActive || (access && access.status !== 'active')) {
-                setBranchRevocationBanner({
-                  ur: 'آپ کی برانچ رسائی منسوخ یا غیر فعال کر دی گئی ہے۔ اس ڈیوائس سے برانچ اور اڈا ریکارڈز ہٹا دیے گئے ہیں۔',
-                  en: 'Your branch access was revoked or deactivated. Cached branch and Adda records have been removed from this device.'
-                });
-              }
             }
           });
         }
@@ -1443,8 +1504,7 @@ export default function App() {
           unsubUserAccess();
           unsubUserAccess = null;
         }
-        wasBranchActiveRef.current = false;
-        setBranchRevocationBanner(null);
+        clearDriveAccessToken();
         setBiltyAllowedUIDs([]);
         setBiltyAllowedEmails([]);
         setUserBranchAccess(null);
@@ -1454,11 +1514,18 @@ export default function App() {
         setUserEmail(null);
         setUserDisplayName(null);
         setCurrentUid(null);
-        localStorage.removeItem('ah-gmail-user');
-        localStorage.removeItem('ah-user-role');
+        try {
+          localStorage.removeItem('ah-gmail-user');
+          localStorage.removeItem('ah-gmail-user-uid');
+          localStorage.removeItem('ah-user-role');
+          localStorage.removeItem('wg_global_bilty_allowed_uids');
+          localStorage.removeItem('wg_global_bilty_allowed_emails');
+          localStorage.removeItem('ah-bilty-allowed-uids');
+          localStorage.removeItem('ah-bilty-allowed-emails');
+        } catch {}
         setRole('driver');
         saveStoredRole('driver');
-        void clearLocalBranchAndAddaCaches();
+        void clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
         setTrips(getStoredTrips());
         setVehicles(getStoredVehicles());
         setDrivers(getStoredDrivers());
@@ -1936,21 +2003,6 @@ export default function App() {
               onBackToDashboard={handleUiStepBack}
               onToggleLang={handleToggleLang}
             />
-          )}
-
-          {branchRevocationBanner && (
-            <div className="bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-200 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm border-b border-rose-200 dark:border-rose-800">
-              <div className="font-bold">
-                {lang === 'ur' ? branchRevocationBanner.ur : branchRevocationBanner.en}
-              </div>
-              <button
-                type="button"
-                onClick={() => setBranchRevocationBanner(null)}
-                className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-rose-100 text-rose-900 dark:text-rose-200 font-bold rounded-lg border border-rose-300 dark:border-rose-700 cursor-pointer text-[11px]"
-              >
-                {lang === 'ur' ? 'بند کریں' : 'Dismiss'}
-              </button>
-            </div>
           )}
 
           {pendingDeletion && (

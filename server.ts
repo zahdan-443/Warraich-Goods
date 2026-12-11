@@ -263,7 +263,8 @@ async function startServer() {
         res.setHeader('CDN-Cache-Control', 'max-age=31536000');
       }
     }));
-    app.get('*', (_req, res) => {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       res.setHeader('X-CDN-Status', 'Active');
       res.sendFile(path.join(distPath, 'index.html'));
     });

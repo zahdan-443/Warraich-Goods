@@ -22,6 +22,9 @@ interface OrderRegisterProps {
   orders: OrderEntry[];
   contacts: SavedContactItem[];
   lang: Language;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   autoStartWizard?: boolean;
   externalSubView?: 'list' | 'wizard';
   onSubViewChange?: (view: 'list' | 'wizard', options?: { replace?: boolean }) => void;
@@ -40,6 +43,9 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
   orders,
   contacts,
   lang,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
   autoStartWizard,
   externalSubView,
   onSubViewChange,
@@ -50,7 +56,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
   onNotify,
 }) => {
   const t = TRANSLATIONS[lang];
-  const [wizardOpen, setWizardOpen] = useState(!!autoStartWizard);
+  const [wizardOpen, setWizardOpen] = useState(Boolean(autoStartWizard && canCreate));
   const [editingOrder, setEditingOrder] = useState<OrderEntry | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDate, setFilterDate] = useState<string>('');
@@ -58,20 +64,20 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
-    if (autoStartWizard) {
+    if (autoStartWizard && canCreate) {
       setEditingOrder(null);
       setWizardOpen(true);
     }
-  }, [autoStartWizard]);
+  }, [autoStartWizard, canCreate]);
 
   useEffect(() => {
     if (externalSubView === 'list') {
       setWizardOpen(false);
       setEditingOrder(null);
-    } else if (externalSubView === 'wizard') {
+    } else if (externalSubView === 'wizard' && (editingOrder ? canEdit : canCreate)) {
       setWizardOpen(true);
     }
-  }, [externalSubView]);
+  }, [externalSubView, editingOrder, canCreate, canEdit]);
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -209,6 +215,8 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
   };
 
   const handleWizardSave = (vals: Record<string, string>) => {
+    if (editingOrder && !canEdit) return;
+    if (!editingOrder && !canCreate) return;
     const payload: Omit<OrderEntry, 'id' | 'updatedAt'> = {
       date: (vals.date || '').trim() || getTodayDate(),
       customerName: (vals.customerName || '').trim(),
@@ -262,18 +270,20 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
           <p className="mt-1 hidden text-sm text-slate-600 sm:block">{t.orderPageSub}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingOrder(null);
-            setWizardOpen(true);
-            onSubViewChange?.('wizard');
-          }}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{t.newOrderBtn}</span>
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingOrder(null);
+              setWizardOpen(true);
+              onSubViewChange?.('wizard');
+            }}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{t.newOrderBtn}</span>
+          </button>
+        )}
       </div>
 
       {/* Per-Date & Search Filter Bar */}
@@ -415,29 +425,31 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
               {t.noRecordsTitle}
             </h3>
             <p className="mt-1 max-w-md text-xs text-slate-500">{t.noRecordsSub}</p>
-            <button
-              type="button"
-              onClick={() => {
-                if (searchQuery || filterDate) {
-                  setSearchQuery('');
-                  setFilterDate('');
-                } else {
-                  setEditingOrder(null);
-                  setWizardOpen(true);
-                  onSubViewChange?.('wizard');
-                }
-              }}
-              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
-            >
-              {searchQuery || filterDate ? (
-                <span>{t.clear}</span>
-              ) : (
-                <>
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{t.newOrderBtn}</span>
-                </>
-              )}
-            </button>
+            {(searchQuery || filterDate || canCreate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (searchQuery || filterDate) {
+                    setSearchQuery('');
+                    setFilterDate('');
+                  } else if (canCreate) {
+                    setEditingOrder(null);
+                    setWizardOpen(true);
+                    onSubViewChange?.('wizard');
+                  }
+                }}
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+              >
+                {searchQuery || filterDate ? (
+                  <span>{t.clear}</span>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{t.newOrderBtn}</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -503,26 +515,30 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                           </span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingOrder(order);
-                          setWizardOpen(true);
-                          onSubViewChange?.('wizard');
-                        }}
-                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>{t.edit}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(order)}
-                        title={t.delete}
-                        className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingOrder(order);
+                            setWizardOpen(true);
+                            onSubViewChange?.('wizard');
+                          }}
+                          className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>{t.edit}</span>
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(order)}
+                          title={t.delete}
+                          className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -590,26 +606,30 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                         </td>
                         <td className="px-3 py-3 text-end whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingOrder(order);
-                                setWizardOpen(true);
-                                onSubViewChange?.('wizard');
-                              }}
-                              title={t.edit}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(order)}
-                              title={t.delete}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingOrder(order);
+                                  setWizardOpen(true);
+                                  onSubViewChange?.('wizard');
+                                }}
+                                title={t.edit}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(order)}
+                                title={t.delete}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

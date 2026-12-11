@@ -47,6 +47,9 @@ interface DriverRegisterProps {
   contacts: SavedContactItem[];
   settings: AddaSettings;
   lang: Language;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   autoStartWizard?: boolean;
   externalSubView?: 'list' | 'wizard';
   onSubViewChange?: (view: 'list' | 'wizard', options?: { replace?: boolean }) => void;
@@ -75,6 +78,9 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
   contacts,
   settings,
   lang,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
   autoStartWizard,
   externalSubView,
   onSubViewChange,
@@ -86,24 +92,24 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
   onNotify,
 }) => {
   const t = TRANSLATIONS[lang];
-  const [wizardOpen, setWizardOpen] = useState(!!autoStartWizard);
+  const [wizardOpen, setWizardOpen] = useState(Boolean(autoStartWizard && canCreate));
   const [editingDriver, setEditingDriver] = useState<DriverEntry | null>(null);
 
   useEffect(() => {
-    if (autoStartWizard) {
+    if (autoStartWizard && canCreate) {
       setEditingDriver(null);
       setWizardOpen(true);
     }
-  }, [autoStartWizard]);
+  }, [autoStartWizard, canCreate]);
 
   useEffect(() => {
     if (externalSubView === 'list') {
       setWizardOpen(false);
       setEditingDriver(null);
-    } else if (externalSubView === 'wizard') {
+    } else if (externalSubView === 'wizard' && (editingDriver ? canEdit : canCreate)) {
       setWizardOpen(true);
     }
-  }, [externalSubView]);
+  }, [externalSubView, editingDriver, canCreate, canEdit]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDate, setFilterDate] = useState<string>('');
@@ -297,6 +303,8 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
   };
 
   const handleWizardSave = (vals: Record<string, string>) => {
+    if (editingDriver && !canEdit) return;
+    if (!editingDriver && !canCreate) return;
     const payload = {
       date: vals.date?.trim() || getTodayDate(),
       time: editingDriver?.time || getCurrentTime(),
@@ -480,7 +488,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
             </div>
           </div>
 
-          {!wizardOpen && (
+          {!wizardOpen && canCreate && (
             <button
               type="button"
               onClick={() => {
@@ -764,32 +772,34 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                 {t.noRecordsTitle}
               </h3>
               <p className="mt-1 max-w-md text-xs text-slate-500">{t.noRecordsSub}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  if (searchQuery || activeFilterCount > 0) {
-                    setSearchQuery('');
-                    setFilterDate('');
-                    setFilterCity('');
-                    setFilterFeet('');
-                    setFilterStatus('');
-                  } else {
-                    setEditingDriver(null);
-                    setWizardOpen(true);
-                    onSubViewChange?.('wizard');
-                  }
-                }}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
-              >
-                {searchQuery || activeFilterCount > 0 ? (
-                  <span>{t.clear}</span>
-                ) : (
-                  <>
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>{t.newDriverBtn}</span>
-                  </>
-                )}
-              </button>
+              {(searchQuery || activeFilterCount > 0 || canCreate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (searchQuery || activeFilterCount > 0) {
+                      setSearchQuery('');
+                      setFilterDate('');
+                      setFilterCity('');
+                      setFilterFeet('');
+                      setFilterStatus('');
+                    } else if (canCreate) {
+                      setEditingDriver(null);
+                      setWizardOpen(true);
+                      onSubViewChange?.('wizard');
+                    }
+                  }}
+                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                >
+                  {searchQuery || activeFilterCount > 0 ? (
+                    <span>{t.clear}</span>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{t.newDriverBtn}</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -824,14 +834,16 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
 
                         <select
                           value={d.status}
-                          onChange={(e) =>
+                          disabled={!canEdit}
+                          onChange={(e) => {
+                            if (!canEdit) return;
                             onUpdateDriver({
                               ...d,
                               status: e.target.value as DriverStatus,
                               updatedAt: Date.now(),
-                            })
-                          }
-                          className={`h-8 shrink-0 rounded-md border px-2 text-xs font-semibold focus:outline-none ${
+                            });
+                          }}
+                          className={`h-8 shrink-0 rounded-md border px-2 text-xs font-semibold focus:outline-none disabled:cursor-default disabled:opacity-80 ${
                             d.status === 'Available'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                               : d.status === 'Loaded'
@@ -899,26 +911,30 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                             </button>
                           </>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingDriver(d);
-                            setWizardOpen(true);
-                            onSubViewChange?.('wizard');
-                          }}
-                          title={t.edit}
-                          className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-slate-700 hover:bg-slate-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(d)}
-                          title={t.delete}
-                          className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDriver(d);
+                              setWizardOpen(true);
+                              onSubViewChange?.('wizard');
+                            }}
+                            title={t.edit}
+                            className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-slate-700 hover:bg-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(d)}
+                            title={t.delete}
+                            className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1004,14 +1020,16 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             <select
                               value={d.status}
-                              onChange={(e) =>
+                              disabled={!canEdit}
+                              onChange={(e) => {
+                                if (!canEdit) return;
                                 onUpdateDriver({
                                   ...d,
                                   status: e.target.value as DriverStatus,
                                   updatedAt: Date.now(),
-                                })
-                              }
-                              className={`rounded-md border px-2 py-1 text-xs font-semibold focus:outline-none ${
+                                });
+                              }}
+                              className={`rounded-md border px-2 py-1 text-xs font-semibold focus:outline-none disabled:cursor-default disabled:opacity-80 ${
                                 d.status === 'Available'
                                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                                   : d.status === 'Loaded'
@@ -1046,26 +1064,30 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                                   </button>
                                 </>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingDriver(d);
-                                  setWizardOpen(true);
-                                  onSubViewChange?.('wizard');
-                                }}
-                                title={t.edit}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget(d)}
-                                title={t.delete}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingDriver(d);
+                                    setWizardOpen(true);
+                                    onSubViewChange?.('wizard');
+                                  }}
+                                  title={t.edit}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(d)}
+                                  title={t.delete}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

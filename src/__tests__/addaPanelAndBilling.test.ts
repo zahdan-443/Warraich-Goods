@@ -513,7 +513,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(biltyViewSrc).toContain('assertBiltyEditAllowedForAdda');
   });
 
-  it('supports Mr/Ms/none salutations, hides yellow Branch Access card for Category 2 App Users while showing revoked status only to revoked branch staff', () => {
+  it('supports Mr/Ms/none salutations and hides Branch Access / Adda cards for App Users, Guests, and silently revoked staff', () => {
     expect(formatSalutationGreeting('en', 'Sara Khan', 'Ms')).toBe('Welcome Ms Sara Khan');
     expect(formatSalutationGreeting('en', 'Hamza Ali', 'none')).toBe('Welcome Hamza Ali');
     expect(formatSalutationGreeting('en', 'Hamza Ali', undefined)).toBe('Welcome Mr Hamza Ali');
@@ -543,7 +543,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(appUserHtml.toLowerCase()).not.toContain('bilty');
     expect(appUserHtml.toLowerCase()).not.toContain('branch');
 
-    // Revoked previously-assigned Category 3 branch staff still sees revoked notice + email copy button
+    // Revoked previously-assigned Category 3 branch staff silently returns to normal view with zero revocation notice/banner
     const revokedHtml = renderToStaticMarkup(
       React.createElement(HomeView, {
         lang: 'en',
@@ -568,8 +568,10 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
         activeBranch: MULTAN_BRANCH
       })
     );
-    expect(revokedHtml).toContain('Branch Access Revoked');
-    expect(revokedHtml).toContain('data-testid="copy-my-email-btn"');
+    expect(revokedHtml).not.toContain('Branch Access Revoked');
+    expect(revokedHtml).not.toContain('data-testid="home-no-access-card"');
+    expect(revokedHtml).not.toContain('data-testid="copy-my-email-btn"');
+    expect(revokedHtml).not.toContain('data-testid="home-owner-adda-panel"');
 
     // Category 1: Guest never sees the no-access card or owner panel
     const guestHtml = renderToStaticMarkup(

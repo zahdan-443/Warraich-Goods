@@ -145,7 +145,7 @@ check('signedInDirectory and userBranchAccess are deleted; members subcollection
   assert.ok(cgEntries.includes('isSignedIn() && resource.data.ownerUid == request.auth.uid'));
 
   const branchBlock = extractBlock('match /branches/{branchId}');
-  assert.ok(branchBlock.includes('allow read: if isActiveBranchMember(branchId);'));
+  assert.ok(branchBlock.includes("allow read: if isOwner() || (isActiveBranchMember(branchId) && (!('active' in resource.data) || resource.data.active != false));"));
   assert.ok(branchBlock.includes('allow create, delete: if isOwner();'));
   assert.ok(branchBlock.includes("'ntn'"));
   assert.ok(branchBlock.includes("'branchCode'"));
@@ -167,6 +167,10 @@ check('signedInDirectory and userBranchAccess are deleted; members subcollection
   assert.ok(branchBlock.includes('match /miniMazdaBilties/{biltyId}'));
   assert.ok(branchBlock.includes('match /miniMazdaSettings/{settingId}'));
   assert.ok(branchBlock.includes("affectedKeys().hasOnly(['nextBiltyNumber', 'updatedAt'])"));
+  assert.ok(rulesSrc.includes('function hasMiniMazdaFleetWrite(branchId)'));
+  assert.ok(rulesSrc.includes('function hasMiniMazdaCashbookRead(branchId)'));
+  assert.ok(rulesSrc.includes('function hasMiniMazdaRecordDelete(branchId)'));
+  assert.ok(rulesSrc.includes("'updatedAt' in data"));
 });
 
 // ---------------------------------------------------------------------------
@@ -211,6 +215,13 @@ function simRoleHelpers(caller) {
   const addaBillMgr = (branchId) =>
     isCreator || (isActiveMember(branchId) && (['branch_owner', 'branch_manager', 'accountant'].includes(member(branchId).presetRole) || member(branchId).permissions?.khataAccess === true));
 
+  const mmFleetWrite = (b) =>
+    isCreator || isBranchOwner(b) || (isActiveMember(b) && (['branch_owner', 'branch_manager', 'munshi'].includes(member(b).presetRole) || member(b).permissions?.fleetAccess === true || member(b).permissions?.createBilty === true || member(b).permissions?.editDeleteBilty === true));
+  const mmCashbookRead = (b) =>
+    isCreator || isBranchOwner(b) || (isActiveMember(b) && member(b).permissions?.khataAccess === true);
+  const mmDelete = (b) =>
+    isCreator || isBranchOwner(b) || (isActiveMember(b) && member(b).permissions?.editDeleteBilty === true);
+
   return {
     canReadBranch: (b) => isActiveMember(b),
     canUpdateBranchKeys: (b, keys) => {
@@ -239,7 +250,10 @@ function simRoleHelpers(caller) {
       addaBillMgr(b) && billStatus !== 'paid' && paidAmountPaisa === 0,
     canAccessCreatorVault: (uid, vaultUid) => isCreator && uid === vaultUid,
     canWritePublicVerify: (b, prevBranchId) =>
-      isCreator || (prevBranchId ? prevBranchId === b && biltyWrite(b) : biltyWrite(b))
+      isCreator || (prevBranchId ? prevBranchId === b && biltyWrite(b) : biltyWrite(b)),
+    canWriteMiniMazdaFleet: mmFleetWrite,
+    canReadMiniMazdaCashbook: mmCashbookRead,
+    canDeleteMiniMazdaRecord: mmDelete
   };
 }
 
@@ -263,27 +277,36 @@ check('Behavioral Matrix: Legal fields, cross-branch isolation, staff escalation
     assert.equal(actor.canWriteBilty(BRANCH_A), false);
   }
 
-  // Viewer is read-only
+  // Viewer is read-only & blocked from Mini Mazda cashbook and fleet writes
   assert.equal(viewer.canReadBilty(BRANCH_A), true);
   assert.equal(viewer.canWriteBilty(BRANCH_A), false);
   assert.equal(viewer.canDeleteBilty(BRANCH_A), false);
+  assert.equal(viewer.canWriteMiniMazdaFleet(BRANCH_A), false);
+  assert.equal(viewer.canReadMiniMazdaCashbook(BRANCH_A), false);
+  assert.equal(viewer.canDeleteMiniMazdaRecord(BRANCH_A), false);
 
-  // Munshi creates/updates bilty and bilty counter, cannot delete bilty or manage bills
+  // Munshi creates/updates bilty and bilty counter, writes fleet, cannot delete any Mini Mazda record or manage bills
   assert.equal(munshi.canWriteBilty(BRANCH_A), true);
   assert.equal(munshi.canDeleteBilty(BRANCH_A), false);
+  assert.equal(munshi.canWriteMiniMazdaFleet(BRANCH_A), true);
+  assert.equal(munshi.canDeleteMiniMazdaRecord(BRANCH_A), false);
   assert.equal(munshi.canIncrementCounter(BRANCH_A, 'bilty', 5020, 5040), true);
   assert.equal(munshi.canIncrementCounter(BRANCH_A, 'bilty', 5040, 5020), false);
   assert.equal(munshi.canTransitionItemToBilled(BRANCH_A, 'pending', true), false);
 
-  // Accountant manages bills & counters, cannot write/delete bilties, cannot delete paid bills or double-bill
+  // Accountant manages bills & cashbook, read-only on fleet/bilty, cannot delete Mini Mazda records
   assert.equal(accountant.canWriteBilty(BRANCH_A), false);
+  assert.equal(accountant.canWriteMiniMazdaFleet(BRANCH_A), false);
+  assert.equal(accountant.canReadMiniMazdaCashbook(BRANCH_A), true);
+  assert.equal(accountant.canDeleteMiniMazdaRecord(BRANCH_A), false);
   assert.equal(accountant.canTransitionItemToBilled(BRANCH_A, 'pending', true), true);
   assert.equal(accountant.canTransitionItemToBilled(BRANCH_A, 'billed', true), false);
   assert.equal(accountant.canDeleteBill(BRANCH_A, 'paid', 50000), false);
   assert.equal(accountant.canDeleteBill(BRANCH_A, 'unpaid', 0), true);
 
-  // Manager can CRUD bilty on A, denied on B, denied vault
+  // Manager can CRUD+delete on A, denied on B, denied vault
   assert.equal(manager.canDeleteBilty(BRANCH_A), true);
+  assert.equal(manager.canDeleteMiniMazdaRecord(BRANCH_A), true);
   assert.equal(manager.canReadBranch(BRANCH_B), false);
   assert.equal(manager.canAccessCreatorVault('u_mgr', 'u_cr'), false);
 

@@ -80,6 +80,10 @@ export const safeStorage = {
 export function getActiveUserScope(): string {
   const user = auth.currentUser;
   const localEmail = safeStorage.getItem('ah-gmail-user');
+  const localUid = safeStorage.getItem('ah-gmail-user-uid');
+  if (!user && localUid && localUid.trim() && localEmail) {
+    return getStorageScope({ uid: localUid.trim(), email: localEmail }, localEmail);
+  }
   return getStorageScope(user, localEmail);
 }
 

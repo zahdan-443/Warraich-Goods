@@ -41,8 +41,7 @@ import {
   DEFAULT_AUTHORIZED_EMAILS,
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   isOwnerEmail,
-  normalizeEmail,
-  verifyOwnerOrStaffClaim
+  normalizeEmail
 } from './authUtils';
 import {
   clearLocalBranchAndAddaCaches,
@@ -676,10 +675,12 @@ function isCurrentUserBiltyAuthorizedForSync(): boolean {
       if (rawBranchAccess) {
         const parsed = JSON.parse(rawBranchAccess) as {
           status?: string;
+          branchActive?: boolean;
           permissions?: { createBilty?: boolean; editDeleteBilty?: boolean; viewAllBilties?: boolean };
         };
         if (
           parsed?.status === 'active' &&
+          parsed?.branchActive !== false &&
           (parsed.permissions?.createBilty ||
             parsed.permissions?.editDeleteBilty ||
             parsed.permissions?.viewAllBilties)
@@ -688,11 +689,7 @@ function isCurrentUserBiltyAuthorizedForSync(): boolean {
         }
       }
     }
-    const rawUids = safeStorage.getItem('wg_global_bilty_allowed_uids');
-    const rawEmails = safeStorage.getItem('wg_global_bilty_allowed_emails');
-    const uids: string[] = rawUids ? JSON.parse(rawUids) : [];
-    const emails: string[] = rawEmails ? JSON.parse(rawEmails) : [];
-    return verifyOwnerOrStaffClaim(user, Array.isArray(uids) ? uids : [], Array.isArray(emails) ? emails : []);
+    return false;
   } catch {
     return false;
   }
@@ -1872,6 +1869,14 @@ export async function autoReconcileAllLocalToCloud(
       khataRemainingCount = khataRes.remaining || 0;
     } catch (kErr) {
       console.warn('[KhataSync] reconciliation notice:', kErr);
+    }
+
+    // 5. Reconcile active Warraich Mini Mazda branch offline additions, edits & tombstones
+    try {
+      const { reconcileActiveMiniMazdaBranch } = await import('../miniMazda/storage');
+      await reconcileActiveMiniMazdaBranch().catch(() => {});
+    } catch {
+      // ignore if Mini Mazda chunk unavailable
     }
 
     const totalBlocked = queueResult.blocked + khataBlockedCount;
@@ -3695,7 +3700,11 @@ export function normalizeBiltyConfig(data: unknown): BiltyAccessConfigData {
 }
 
 export async function getBiltyAccessConfig(): Promise<BiltyAccessConfigData> {
-  if (isOwnerEmail(auth.currentUser?.email) && (typeof navigator === 'undefined' || navigator.onLine)) {
+  if (!isOwnerEmail(auth.currentUser?.email)) {
+    return { allowedUIDs: [], allowedEmails: [...DEFAULT_AUTHORIZED_EMAILS] };
+  }
+
+  if (typeof navigator === 'undefined' || navigator.onLine) {
     try {
       const accessRef = doc(db, 'access', 'biltyAccess');
       const snap = await withTimeout(getDoc(accessRef), 3000);
@@ -3703,8 +3712,6 @@ export async function getBiltyAccessConfig(): Promise<BiltyAccessConfigData> {
         const config = normalizeBiltyConfig(snap.data());
         setScopedItem('bilty-allowed-uids', JSON.stringify(config.allowedUIDs));
         setScopedItem('bilty-allowed-emails', JSON.stringify(config.allowedEmails));
-        safeStorage.setItem('wg_global_bilty_allowed_uids', JSON.stringify(config.allowedUIDs));
-        safeStorage.setItem('wg_global_bilty_allowed_emails', JSON.stringify(config.allowedEmails));
         return config;
       }
     } catch (err: unknown) {
@@ -3715,10 +3722,8 @@ export async function getBiltyAccessConfig(): Promise<BiltyAccessConfigData> {
   }
 
   try {
-    const cachedUIDs =
-      safeStorage.getItem('wg_global_bilty_allowed_uids') || getScopedItem('bilty-allowed-uids');
-    const cachedEmails =
-      safeStorage.getItem('wg_global_bilty_allowed_emails') || getScopedItem('bilty-allowed-emails');
+    const cachedUIDs = getScopedItem('bilty-allowed-uids');
+    const cachedEmails = getScopedItem('bilty-allowed-emails');
     const parsedUIDs: string[] = cachedUIDs ? JSON.parse(cachedUIDs) : [];
     const parsedEmails: string[] = cachedEmails ? JSON.parse(cachedEmails) : [];
     const mergedEmails = Array.from(
@@ -3746,8 +3751,6 @@ export function subscribeToBiltyAccess(onUpdate: (config: BiltyAccessConfigData)
           const config = normalizeBiltyConfig(docSnap.data());
           setScopedItem('bilty-allowed-uids', JSON.stringify(config.allowedUIDs));
           setScopedItem('bilty-allowed-emails', JSON.stringify(config.allowedEmails));
-          safeStorage.setItem('wg_global_bilty_allowed_uids', JSON.stringify(config.allowedUIDs));
-          safeStorage.setItem('wg_global_bilty_allowed_emails', JSON.stringify(config.allowedEmails));
           onUpdate(config);
         }
       },
@@ -3776,8 +3779,6 @@ export async function updateBiltyAccessInFirestore(
   try {
     setScopedItem('bilty-allowed-uids', JSON.stringify(cleanUIDs));
     setScopedItem('bilty-allowed-emails', JSON.stringify(cleanEmails));
-    safeStorage.setItem('wg_global_bilty_allowed_uids', JSON.stringify(cleanUIDs));
-    safeStorage.setItem('wg_global_bilty_allowed_emails', JSON.stringify(cleanEmails));
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       const accessRef = doc(db, 'access', 'biltyAccess');
       await withTimeout(

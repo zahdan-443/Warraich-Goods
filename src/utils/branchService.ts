@@ -8,6 +8,7 @@
  * - Real-time self-access resolution via collectionGroup('members') without any public user directory
  */
 
+import * as firestoreSdk from 'firebase/firestore';
 import {
   collection,
   collectionGroup,
@@ -391,12 +392,55 @@ export async function fetchAllBranches(): Promise<BranchConfig[]> {
   return getCachedBranches();
 }
 
+function isOfflineOrTransientFirestoreError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code || '').toLowerCase() : '';
+  const msg = 'message' in err ? String((err as { message?: unknown }).message || '').toLowerCase() : '';
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    code === 'aborted' ||
+    code === 'failed-precondition' ||
+    msg.includes('offline') ||
+    msg.includes('network') ||
+    msg.includes('timeout') ||
+    msg.includes('failed to get document because the client is offline')
+  );
+}
+
+function isBranchPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code || '').toLowerCase() : '';
+  const msg = 'message' in err ? String((err as { message?: unknown }).message || '').toLowerCase() : '';
+  return code === 'permission-denied' || code.includes('permission-denied') || msg.includes('permission-denied');
+}
+
+async function fetchDocFromServerWithTimeout(
+  ref: ReturnType<typeof doc>,
+  timeoutMs = 6000
+): Promise<Awaited<ReturnType<typeof getDoc>>> {
+  const sdk = firestoreSdk as { getDocFromServer?: typeof getDoc };
+  const getter = typeof sdk.getDocFromServer === 'function' ? sdk.getDocFromServer : getDoc;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      getter(ref),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('firestore/network-timeout')), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export async function fetchBranchById(branchId: string): Promise<BranchConfig | null> {
   if (!branchId) return null;
   const canonical = isHeadOfficeBranchId(branchId) ? DEFAULT_HEAD_OFFICE_BRANCH_ID : branchId;
   if (db && auth.currentUser && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
-      const snap = await getDoc(doc(db, 'branches', canonical));
+      const snap = await fetchDocFromServerWithTimeout(doc(db, 'branches', canonical));
       if (snap.exists()) {
         const data = snap.data() as BranchConfig;
         const normalized = normalizeFetchedBranch(data, snap.id);
@@ -404,8 +448,17 @@ export async function fetchBranchById(branchId: string): Promise<BranchConfig | 
         setCachedBranches([...existing, normalized]);
         return normalized;
       }
+      // Built-in branches may exist logically before their config doc is seeded
+      if (canonical === DEFAULT_HEAD_OFFICE_BRANCH_ID || canonical === WARRAICH_MINI_MAZDA_BRANCH_ID) {
+        return getCachedBranchById(canonical);
+      }
+      // Confirmed absent on server while online
+      return null;
     } catch (err) {
       logBranchFirestoreWarning(err, BranchFirestoreOp.GET, `branches/${canonical}`);
+      if (isBranchPermissionDeniedError(err)) {
+        return null;
+      }
     }
   }
   return getCachedBranchById(canonical);
@@ -919,6 +972,68 @@ function buildFallbackBranchConfigFromAccess(access: UserBranchAccess): BranchCo
   };
 }
 
+/**
+ * Authoritative online-only verification of staff branch membership via getDocFromServer.
+ * Returns:
+ * - 'offline' when offline or encountering transient network failures (cached access stays intact)
+ * - 'revoked' when server confirms missing membership, inactive status, paused branch, or permission-denied
+ * - 'active' with resolved access + branch when verified active on server
+ */
+export async function verifyBranchAccessOnServer(
+  email: string,
+  branchId: string
+): Promise<
+  | { state: 'offline' }
+  | { state: 'revoked' }
+  | { state: 'active'; access: UserBranchAccess; branch: BranchConfig }
+> {
+  const emailLower = normalizeEmail(email);
+  const canonicalBranchId = isHeadOfficeBranchId(branchId) ? DEFAULT_HEAD_OFFICE_BRANCH_ID : branchId;
+  if (!emailLower || isOwnerEmail(emailLower) || !canonicalBranchId) {
+    return { state: 'revoked' };
+  }
+  if (!db || !auth.currentUser || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    return { state: 'offline' };
+  }
+
+  try {
+    const memberRef = doc(db, 'branches', canonicalBranchId, 'members', emailLower);
+    const memberSnap = await fetchDocFromServerWithTimeout(memberRef);
+    if (!memberSnap.exists()) {
+      return { state: 'revoked' };
+    }
+    const access = normalizeUserBranchAccessDoc(memberSnap.data() as UserBranchAccess, emailLower);
+    if (access.status !== 'active' || access.branchActive === false) {
+      return { state: 'revoked' };
+    }
+    const branchRef = doc(db, 'branches', access.branchId);
+    const branchSnap = await fetchDocFromServerWithTimeout(branchRef);
+    let branch: BranchConfig | null = null;
+    if (branchSnap.exists()) {
+      branch = normalizeFetchedBranch(branchSnap.data() as BranchConfig, branchSnap.id);
+      const existing = getCachedBranches().filter(b => b.id !== branch!.id);
+      setCachedBranches([...existing, branch]);
+    } else if (
+      access.branchId === DEFAULT_HEAD_OFFICE_BRANCH_ID ||
+      access.branchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+    ) {
+      branch = getCachedBranchById(access.branchId) || buildFallbackBranchConfigFromAccess(access);
+    }
+    if (!branch || branch.active === false) {
+      return { state: 'revoked' };
+    }
+    return { state: 'active', access, branch };
+  } catch (err) {
+    if (isBranchPermissionDeniedError(err)) {
+      return { state: 'revoked' };
+    }
+    if (isOfflineOrTransientFirestoreError(err)) {
+      return { state: 'offline' };
+    }
+    return { state: 'offline' };
+  }
+}
+
 export function subscribeToUserBranchAccess(
   email: string,
   onUpdate: (access: UserBranchAccess | null, branch: BranchConfig | null) => void
@@ -940,19 +1055,30 @@ export function subscribeToUserBranchAccess(
   let headDoc: UserBranchAccess | null = null;
   let headSettled = false;
   let headErrored = false;
+  let headServerConfirmed = false;
+  let headPermissionDenied = false;
 
   const listenMiniMazdaDirect = cachedNonHeadBranchId !== WARRAICH_MINI_MAZDA_BRANCH_ID;
   let miniMazdaDoc: UserBranchAccess | null = null;
   let miniMazdaSettled = !listenMiniMazdaDirect;
   let miniMazdaErrored = false;
+  let miniMazdaServerConfirmed = !listenMiniMazdaDirect;
+  let miniMazdaPermissionDenied = false;
 
   let cachedDoc: UserBranchAccess | null = null;
   let cachedSettled = !cachedNonHeadBranchId;
   let cachedErrored = false;
+  let cachedServerConfirmed = !cachedNonHeadBranchId;
+  let cachedPermissionDenied = false;
 
   let groupDocs: UserBranchAccess[] = [];
   let groupSettled = false;
   let groupErrored = false;
+  let groupServerConfirmed = false;
+  let groupPermissionDenied = false;
+
+  const isCurrentlyOffline = (): boolean =>
+    typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const resolveCurrentAccess = async () => {
     if (disposed) return;
@@ -970,6 +1096,13 @@ export function subscribeToUserBranchAccess(
 
     const candidates = Array.from(mergedByBranch.values());
     if (candidates.length === 0) {
+      const latestCached = getCachedUserBranchAccess(emailLower);
+      const hasActiveCachedAccess = Boolean(
+        latestCached &&
+        latestCached.status === 'active' &&
+        latestCached.branchActive !== false
+      );
+
       const allDone =
         (headSettled || headErrored) &&
         (miniMazdaSettled || miniMazdaErrored) &&
@@ -977,7 +1110,51 @@ export function subscribeToUserBranchAccess(
         (groupSettled || groupErrored);
       if (!allDone) return;
 
-      if (groupErrored && cachedNonHeadBranchId && cachedErrored) {
+      const anyPermissionDenied =
+        headPermissionDenied ||
+        miniMazdaPermissionDenied ||
+        cachedPermissionDenied ||
+        groupPermissionDenied;
+
+      // Never wipe or revoke cached branch access while offline or when only empty fromCache/network errors fired
+      if (isCurrentlyOffline()) {
+        if (hasActiveCachedAccess && latestCached) {
+          const cachedBranch =
+            getCachedBranchById(latestCached.branchId) ||
+            buildFallbackBranchConfigFromAccess(latestCached);
+          if (!disposed && seq === emitSeq) {
+            onUpdate(latestCached, cachedBranch);
+          }
+        }
+        return;
+      }
+
+      const allServerConfirmed =
+        headServerConfirmed &&
+        miniMazdaServerConfirmed &&
+        cachedServerConfirmed &&
+        groupServerConfirmed;
+
+      if (hasActiveCachedAccess && latestCached && !anyPermissionDenied && !allServerConfirmed) {
+        // Empty local memory cache or transient network error on startup: perform authoritative server check
+        const serverCheck = await verifyBranchAccessOnServer(emailLower, latestCached.branchId);
+        if (disposed || seq !== emitSeq) return;
+        if (serverCheck.state === 'offline') {
+          const cachedBranch =
+            getCachedBranchById(latestCached.branchId) ||
+            buildFallbackBranchConfigFromAccess(latestCached);
+          onUpdate(latestCached, cachedBranch);
+          return;
+        }
+        if (serverCheck.state === 'active') {
+          setCachedUserBranchAccess(emailLower, serverCheck.access);
+          onUpdate(serverCheck.access, serverCheck.branch);
+          return;
+        }
+        // serverCheck.state === 'revoked' -> fall through to silent revocation cleanup
+      }
+
+      if (groupErrored && cachedNonHeadBranchId && cachedErrored && !anyPermissionDenied) {
         return;
       }
 
@@ -991,18 +1168,31 @@ export function subscribeToUserBranchAccess(
       candidates.find(d => d.status === 'active' && d.branchActive !== false) ||
       candidates[0];
 
-    setCachedUserBranchAccess(emailLower, chosen);
-
     let branch: BranchConfig | null = null;
     if (chosen.status === 'active' && chosen.branchActive !== false) {
       branch = await fetchBranchById(chosen.branchId);
-      if (!branch) {
-        branch = buildFallbackBranchConfigFromAccess(chosen);
+      if (!branch && isCurrentlyOffline()) {
+        branch =
+          getCachedBranchById(chosen.branchId) ||
+          buildFallbackBranchConfigFromAccess(chosen);
+      } else if (!branch) {
+        // Online and branch doc confirmed absent/denied on server
+        setCachedUserBranchAccess(emailLower, null);
+        if (!disposed && seq === emitSeq) {
+          onUpdate(null, null);
+        }
+        return;
       }
     }
 
     if (disposed || seq !== emitSeq) return;
-    onUpdate(chosen, branch);
+    if (chosen.status === 'active' && chosen.branchActive !== false && branch && branch.active !== false) {
+      setCachedUserBranchAccess(emailLower, chosen);
+      onUpdate(chosen, branch);
+    } else {
+      setCachedUserBranchAccess(emailLower, null);
+      onUpdate(null, null);
+    }
   };
 
   // 1. Direct zero-index listener for Samundri Head Office (`branches/head/members/{emailLower}`)
@@ -1012,6 +1202,8 @@ export function subscribeToUserBranchAccess(
     snap => {
       headSettled = true;
       headErrored = false;
+      headPermissionDenied = false;
+      headServerConfirmed = !snap.metadata?.fromCache && !isCurrentlyOffline();
       headDoc = snap.exists()
         ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
         : null;
@@ -1020,6 +1212,7 @@ export function subscribeToUserBranchAccess(
     err => {
       headErrored = true;
       headSettled = true;
+      headPermissionDenied = isBranchPermissionDeniedError(err);
       logBranchFirestoreWarning(
         err,
         BranchFirestoreOp.GET,
@@ -1038,6 +1231,8 @@ export function subscribeToUserBranchAccess(
       snap => {
         miniMazdaSettled = true;
         miniMazdaErrored = false;
+        miniMazdaPermissionDenied = false;
+        miniMazdaServerConfirmed = !snap.metadata?.fromCache && !isCurrentlyOffline();
         miniMazdaDoc = snap.exists()
           ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
           : null;
@@ -1046,6 +1241,7 @@ export function subscribeToUserBranchAccess(
       err => {
         miniMazdaErrored = true;
         miniMazdaSettled = true;
+        miniMazdaPermissionDenied = isBranchPermissionDeniedError(err);
         logBranchFirestoreWarning(
           err,
           BranchFirestoreOp.GET,
@@ -1065,6 +1261,8 @@ export function subscribeToUserBranchAccess(
       snap => {
         cachedSettled = true;
         cachedErrored = false;
+        cachedPermissionDenied = false;
+        cachedServerConfirmed = !snap.metadata?.fromCache && !isCurrentlyOffline();
         cachedDoc = snap.exists()
           ? normalizeUserBranchAccessDoc(snap.data() as UserBranchAccess, emailLower)
           : null;
@@ -1073,6 +1271,7 @@ export function subscribeToUserBranchAccess(
       err => {
         cachedErrored = true;
         cachedSettled = true;
+        cachedPermissionDenied = isBranchPermissionDeniedError(err);
         logBranchFirestoreWarning(
           err,
           BranchFirestoreOp.GET,
@@ -1093,6 +1292,8 @@ export function subscribeToUserBranchAccess(
     snap => {
       groupSettled = true;
       groupErrored = false;
+      groupPermissionDenied = false;
+      groupServerConfirmed = !snap.metadata?.fromCache && !isCurrentlyOffline();
       groupDocs = snap.empty
         ? []
         : snap.docs.map(d => normalizeUserBranchAccessDoc(d.data() as UserBranchAccess, emailLower));
@@ -1101,14 +1302,37 @@ export function subscribeToUserBranchAccess(
     err => {
       groupErrored = true;
       groupSettled = true;
+      groupPermissionDenied = isBranchPermissionDeniedError(err);
       logBranchFirestoreWarning(err, BranchFirestoreOp.GET, `members/${emailLower}`);
       void resolveCurrentAccess();
     }
   );
 
+  // Re-verify cached membership immediately whenever connectivity returns while open
+  const handleOnlineVerify = () => {
+    const latestCached = getCachedUserBranchAccess(emailLower);
+    if (!latestCached?.branchId || disposed) return;
+    void verifyBranchAccessOnServer(emailLower, latestCached.branchId).then((res) => {
+      if (disposed) return;
+      if (res.state === 'revoked') {
+        setCachedUserBranchAccess(emailLower, null);
+        onUpdate(null, null);
+      } else if (res.state === 'active') {
+        setCachedUserBranchAccess(emailLower, res.access);
+        onUpdate(res.access, res.branch);
+      }
+    });
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', handleOnlineVerify);
+  }
+
   return () => {
     disposed = true;
     emitSeq++;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', handleOnlineVerify);
+    }
     if (typeof unsubHead === 'function') unsubHead();
     if (typeof unsubMiniMazda === 'function') unsubMiniMazda();
     if (typeof unsubCached === 'function') unsubCached();
