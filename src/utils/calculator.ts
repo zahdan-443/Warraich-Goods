@@ -233,25 +233,92 @@ export function calculateRoundTrip(
 }
 
 /**
- * Advance / Total Freight Validation
+ * Computes integer-paisa Freight Summary including optional Bilty Fee and Mazdoori Fee.
+ */
+export function computeBiltyFreightSummary(input: {
+  total?: number | string;
+  advance?: number | string;
+  biltyFee?: number | string;
+  mazdooriFee?: number | string;
+}): {
+  total: number;
+  advance: number;
+  basePayable: number;
+  biltyFee: number;
+  mazdooriFee: number;
+  finalPayable: number;
+  hasExtraCharges: boolean;
+  paymentType: 'Paid' | 'To-Pay';
+} {
+  const parseNonNeg = (val: unknown): number => {
+    const cleaned = typeof val === 'string' ? val.trim().replace(/,/g, '') : val;
+    if (cleaned === '' || cleaned === null || cleaned === undefined) return 0;
+    const num = typeof cleaned === 'number' ? cleaned : Number(cleaned);
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    return fromPaisa(toPaisa(num));
+  };
+
+  const total = parseNonNeg(input.total);
+  const advance = parseNonNeg(input.advance);
+  const biltyFee = parseNonNeg(input.biltyFee);
+  const mazdooriFee = parseNonNeg(input.mazdooriFee);
+
+  const totalPaisa = toPaisa(total);
+  const advancePaisa = toPaisa(advance);
+  const basePayablePaisa = Math.max(0, totalPaisa - advancePaisa);
+  const biltyFeePaisa = toPaisa(biltyFee);
+  const mazdooriFeePaisa = toPaisa(mazdooriFee);
+  const finalPayablePaisa = Math.max(0, basePayablePaisa + biltyFeePaisa + mazdooriFeePaisa);
+  const hasExtraCharges = biltyFeePaisa > 0 || mazdooriFeePaisa > 0;
+  const hasAnyCharges = totalPaisa > 0 || biltyFeePaisa > 0 || mazdooriFeePaisa > 0;
+
+  return {
+    total,
+    advance,
+    basePayable: fromPaisa(basePayablePaisa),
+    biltyFee,
+    mazdooriFee,
+    finalPayable: fromPaisa(finalPayablePaisa),
+    hasExtraCharges,
+    paymentType: finalPayablePaisa === 0 && hasAnyCharges ? 'Paid' : 'To-Pay'
+  };
+}
+
+/**
+ * Advance / Total Freight Validation (supports optional Bilty Fee & Mazdoori Fee)
  * Uses integer paisa math and checks advance <= total.
  */
 export function validateBiltyFreight(
   totalFreight: number,
-  advancePaid: number
+  advancePaid: number,
+  biltyFeeAmount: number = 0,
+  mazdooriFeeAmount: number = 0
 ): {
   isValid: boolean;
   total: number;
   advance: number;
+  basePayable: number;
+  biltyFee: number;
+  mazdooriFee: number;
   payable: number;
   error?: string;
 } {
   const totalVal = validateFinancialNumber(totalFreight, 'Total Freight', { allowZero: true });
   const advanceVal = validateFinancialNumber(advancePaid, 'Advance Paid', { allowZero: true });
+  const biltyFeeVal = validateFinancialNumber(biltyFeeAmount, 'Bilty Fee', { allowZero: true });
+  const mazdooriFeeVal = validateFinancialNumber(mazdooriFeeAmount, 'Mazdoori Fee', { allowZero: true });
 
-  if (!totalVal.isValid) return { isValid: false, total: 0, advance: 0, payable: 0, error: totalVal.error };
+  if (!totalVal.isValid) {
+    return { isValid: false, total: 0, advance: 0, basePayable: 0, biltyFee: 0, mazdooriFee: 0, payable: 0, error: totalVal.error };
+  }
   if (!advanceVal.isValid) {
-    return { isValid: false, total: totalVal.value, advance: 0, payable: totalVal.value, error: advanceVal.error };
+    return { isValid: false, total: totalVal.value, advance: 0, basePayable: totalVal.value, biltyFee: 0, mazdooriFee: 0, payable: totalVal.value, error: advanceVal.error };
+  }
+  if (!biltyFeeVal.isValid) {
+    return { isValid: false, total: totalVal.value, advance: advanceVal.value, basePayable: 0, biltyFee: 0, mazdooriFee: 0, payable: 0, error: biltyFeeVal.error };
+  }
+  if (!mazdooriFeeVal.isValid) {
+    return { isValid: false, total: totalVal.value, advance: advanceVal.value, basePayable: 0, biltyFee: biltyFeeVal.value, mazdooriFee: 0, payable: 0, error: mazdooriFeeVal.error };
   }
 
   const totalPaisa = toPaisa(totalVal.value);
@@ -262,17 +329,25 @@ export function validateBiltyFreight(
       isValid: false,
       total: totalVal.value,
       advance: advanceVal.value,
+      basePayable: 0,
+      biltyFee: biltyFeeVal.value,
+      mazdooriFee: mazdooriFeeVal.value,
       payable: 0,
       error: 'Advance payment cannot exceed total freight amount (پیشگی رقم کل کرائے سے زیادہ نہیں ہو سکتی)'
     };
   }
 
-  const payable = fromPaisa(totalPaisa - advancePaisa);
+  const basePayablePaisa = totalPaisa - advancePaisa;
+  const payablePaisa = basePayablePaisa + toPaisa(biltyFeeVal.value) + toPaisa(mazdooriFeeVal.value);
+
   return {
     isValid: true,
     total: totalVal.value,
     advance: advanceVal.value,
-    payable
+    basePayable: fromPaisa(basePayablePaisa),
+    biltyFee: biltyFeeVal.value,
+    mazdooriFee: mazdooriFeeVal.value,
+    payable: fromPaisa(payablePaisa)
   };
 }
 
@@ -683,9 +758,11 @@ export interface PrivacyExportOptions {
   anonymizeNames?: boolean;
 }
 
-export type SanitizedBiltyRecord = Omit<Partial<BiltyRecord>, 'total' | 'advance' | 'payable'> & {
+export type SanitizedBiltyRecord = Omit<Partial<BiltyRecord>, 'total' | 'advance' | 'biltyFee' | 'mazdooriFee' | 'payable'> & {
   total?: number | string;
   advance?: number | string;
+  biltyFee?: number | string;
+  mazdooriFee?: number | string;
   payable?: number | string;
 };
 
@@ -713,6 +790,8 @@ export function sanitizeBiltyRecord(
     mobileNo: maskPhone ? maskPhoneNumber(bilty.mobileNo) : bilty.mobileNo,
     total: includeFinancials ? bilty.total : '[HIDDEN]',
     advance: includeFinancials ? bilty.advance : '[HIDDEN]',
+    biltyFee: includeFinancials ? bilty.biltyFee : '[HIDDEN]',
+    mazdooriFee: includeFinancials ? bilty.mazdooriFee : '[HIDDEN]',
     payable: includeFinancials ? bilty.payable : '[HIDDEN]'
   };
 }

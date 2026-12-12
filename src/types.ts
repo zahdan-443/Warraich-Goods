@@ -455,7 +455,10 @@ export interface BiltyRecord {
   weight: string;
   total: number;
   advance: number;
+  biltyFee?: number;
+  mazdooriFee?: number;
   payable: number;
+  paymentType?: 'Paid' | 'To-Pay';
   consignor?: string;
   consignee?: string;
   receivedBy?: string;

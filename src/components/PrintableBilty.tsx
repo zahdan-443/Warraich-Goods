@@ -132,8 +132,15 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
 
   const totalAmt = Math.max(0, Number(record.total) || 0);
   const advanceAmt = Math.max(0, Number(record.advance) || 0);
-  const pendingAmt = Math.max(0, Number(record.payable ?? (totalAmt - advanceAmt)) || 0);
+  const biltyFeeAmt = Math.max(0, Number(record.biltyFee) || 0);
+  const mazdooriFeeAmt = Math.max(0, Number(record.mazdooriFee) || 0);
   const hasAdvance = advanceAmt > 0;
+  const hasExtras = biltyFeeAmt > 0 || mazdooriFeeAmt > 0;
+  const basePayableAmt = Math.max(0, totalAmt - advanceAmt);
+  const pendingAmt = Math.max(
+    0,
+    hasExtras ? basePayableAmt + biltyFeeAmt + mazdooriFeeAmt : Number(record.payable ?? basePayableAmt) || 0
+  );
 
   const termsList = isEn ? BILTY_TERMS_EN : BILTY_TERMS_UR;
 
@@ -818,56 +825,58 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
             </div>
           </div>
 
-          {/* Row E: CARGO & CONDITIONAL PAYMENT FREIGHT SUMMARY */}
+          {/* Row E: MINI MAZDA 6-COLUMN CARGO & CONDITIONAL FEE FREIGHT TABLE */}
           <div
+            data-testid="six-col-cargo-freight-table"
             style={{
               display: 'grid',
-              gridTemplateColumns: '95px 1fr 110px 215px',
+              gridTemplateColumns: '74px minmax(0, 1fr) 76px 90px 84px 148px',
               borderBottom: borderPrimary,
               flex: '1 1 0%',
               minHeight: '150px',
               backgroundColor: theme.cellBg
             }}
           >
-            {/* Col 1: No of Articles (Pakistani Offset Gradient Header + Gold Rule) */}
+            {/* Col 1: No of Articles / Quantity */}
             <div style={{ borderInlineEnd: borderPrimary, display: 'flex', flexDirection: 'column' }}>
               <div
                 style={{
-                  padding: '6px 6px',
+                  padding: '6px 4px',
                   textAlign: 'center',
                   fontWeight: 700,
-                  fontSize: isEn ? '11px' : '12px',
+                  fontSize: isEn ? '10.5px' : '11.5px',
                   borderBottom: `2px solid ${theme.goldAccent}`,
                   backgroundColor: theme.primaryColor,
                   backgroundImage: theme.colGradLeft,
                   color: '#ffffff'
                 }}
               >
-                {isEn ? 'No of Articles' : 'تعداد نگ'}
+                {isEn ? 'Qty' : 'تعداد نگ'}
               </div>
               <div
                 style={{
-                  padding: '14px 8px',
+                  padding: '14px 6px',
                   textAlign: 'center',
-                  fontFamily: monoFont,
+                  fontFamily: isEn ? monoFont : urBodyFont,
                   fontWeight: 900,
-                  fontSize: '14px',
+                  fontSize: isEn ? '13px' : '14px',
                   color: '#0f172a',
-                  flex: '1 1 0%'
+                  flex: '1 1 0%',
+                  wordBreak: 'break-word'
                 }}
               >
                 {record.qty || emptyVal}
               </div>
             </div>
 
-            {/* Col 2: Nature of Goods (Rich Gradient Header + Scoped Transparent Logo Watermark) */}
+            {/* Col 2: Nature of Goods (with Scoped Transparent Logo Watermark) */}
             <div style={{ borderInlineEnd: borderPrimary, display: 'flex', flexDirection: 'column' }}>
               <div
                 style={{
-                  padding: '6px 10px',
+                  padding: '6px 8px',
                   textAlign: 'center',
                   fontWeight: 700,
-                  fontSize: isEn ? '11px' : '12px',
+                  fontSize: isEn ? '10.5px' : '11.5px',
                   borderBottom: `2px solid ${theme.goldAccent}`,
                   backgroundColor: theme.secondaryColor,
                   backgroundImage: theme.colGradRight,
@@ -878,7 +887,7 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
               </div>
               <div
                 style={{
-                  padding: '12px 14px',
+                  padding: '12px 12px',
                   flex: '1 1 0%',
                   position: 'relative',
                   overflow: 'hidden',
@@ -915,9 +924,9 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                       alt=""
                       onError={(e) => handleEmblemImgError(e.currentTarget)}
                       style={{
-                        width: '260px',
+                        width: '240px',
                         maxWidth: '90%',
-                        maxHeight: '145px',
+                        maxHeight: '140px',
                         objectFit: 'contain',
                         display: 'block'
                       }}
@@ -926,44 +935,45 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     <CompanyLogo className="w-28 h-28" />
                   )}
                 </div>
-                <div style={{ position: 'relative', zIndex: 1 }}>
+                <div style={{ position: 'relative', zIndex: 1, whiteSpace: 'pre-wrap' }}>
                   {record.itemDescription || (isEn ? 'General Goods Cargo' : 'جنرل کارگو سامان')}
                 </div>
               </div>
             </div>
 
-            {/* Col 3: Weight (Gradient Header + Gold Rule) */}
+            {/* Col 3: Weight */}
             <div style={{ borderInlineEnd: borderPrimary, display: 'flex', flexDirection: 'column' }}>
               <div
                 style={{
-                  padding: '6px 6px',
+                  padding: '6px 4px',
                   textAlign: 'center',
                   fontWeight: 700,
-                  fontSize: isEn ? '11px' : '12px',
+                  fontSize: isEn ? '10.5px' : '11.5px',
                   borderBottom: `2px solid ${theme.goldAccent}`,
                   backgroundColor: theme.primaryColor,
                   backgroundImage: theme.colGradLeft,
                   color: '#ffffff'
                 }}
               >
-                {isEn ? 'Weight (kg)' : 'وزن (کلوگرام)'}
+                {isEn ? 'Weight' : 'وزن'}
               </div>
               <div
                 style={{
-                  padding: '14px 8px',
+                  padding: '14px 6px',
                   textAlign: 'center',
                   fontFamily: monoFont,
                   fontWeight: 900,
-                  fontSize: '13px',
+                  fontSize: '12.5px',
                   color: '#0f172a',
-                  flex: '1 1 0%'
+                  flex: '1 1 0%',
+                  wordBreak: 'break-word'
                 }}
               >
                 {record.weight || emptyVal}
                 {record.weight ? (
                   <div
                     style={{
-                      fontSize: isEn ? '10px' : '11px',
+                      fontSize: isEn ? '9.5px' : '10.5px',
                       fontWeight: 700,
                       color: theme.secondaryColor,
                       marginTop: '3px',
@@ -976,35 +986,98 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
               </div>
             </div>
 
-            {/* Col 4: Freight Summary */}
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            {/* Col 4: Total Freight */}
+            <div style={{ borderInlineEnd: borderPrimary, display: 'flex', flexDirection: 'column' }}>
               <div
                 style={{
-                  padding: '6px 8px',
+                  padding: '6px 4px',
                   textAlign: 'center',
                   fontWeight: 700,
-                  fontSize: isEn ? '11px' : '12px',
+                  fontSize: isEn ? '10.5px' : '11.5px',
                   borderBottom: `2px solid ${theme.goldAccent}`,
                   backgroundColor: theme.secondaryColor,
                   backgroundImage: theme.colGradRight,
                   color: '#ffffff'
                 }}
               >
-                {isEn ? 'Freight Summary' : 'تفصیلِ کرایہ'}
+                {isEn ? 'Total Freight' : 'کل کرایہ'}
+              </div>
+              <div
+                dir={isEn ? 'ltr' : 'rtl'}
+                style={{
+                  padding: '14px 6px',
+                  textAlign: 'center',
+                  fontFamily: isEn ? monoFont : urBodyFont,
+                  fontWeight: 900,
+                  fontSize: isEn ? '12.5px' : '13px',
+                  color: theme.primaryColor,
+                  flex: '1 1 0%'
+                }}
+              >
+                {totalAmt > 0 ? formatAmount(totalAmt) : emptyVal}
+              </div>
+            </div>
+
+            {/* Col 5: Advance Paid */}
+            <div style={{ borderInlineEnd: borderPrimary, display: 'flex', flexDirection: 'column' }}>
+              <div
+                style={{
+                  padding: '6px 4px',
+                  textAlign: 'center',
+                  fontWeight: 700,
+                  fontSize: isEn ? '10.5px' : '11.5px',
+                  borderBottom: `2px solid ${theme.goldAccent}`,
+                  backgroundColor: theme.primaryColor,
+                  backgroundImage: theme.colGradLeft,
+                  color: '#ffffff'
+                }}
+              >
+                {isEn ? 'Advance' : 'پیشگی'}
+              </div>
+              <div
+                dir={isEn ? 'ltr' : 'rtl'}
+                style={{
+                  padding: '14px 6px',
+                  textAlign: 'center',
+                  fontFamily: isEn ? monoFont : urBodyFont,
+                  fontWeight: 800,
+                  fontSize: isEn ? '12px' : '12.5px',
+                  color: hasAdvance ? theme.emeraldHighlight : '#64748b',
+                  backgroundColor: hasAdvance ? theme.pastelRowC : theme.cellBg,
+                  flex: '1 1 0%'
+                }}
+              >
+                {hasAdvance ? formatAmount(advanceAmt) : emptyVal}
+              </div>
+            </div>
+
+            {/* Col 6: Payable & Conditional Extra Fees */}
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div
+                style={{
+                  padding: '6px 6px',
+                  textAlign: 'center',
+                  fontWeight: 700,
+                  fontSize: isEn ? '10.5px' : '11.5px',
+                  borderBottom: `2px solid ${theme.goldAccent}`,
+                  backgroundColor: theme.secondaryColor,
+                  backgroundImage: theme.colGradRight,
+                  color: '#ffffff'
+                }}
+              >
+                {isEn ? 'Payable Freight' : 'کرایہ قابل ادا'}
               </div>
 
-              <div style={{ flex: '1 1 0%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: isEn ? '11px' : '12px' }}>
-                {/* Top Freight Line aligned opposite first line of Nature of Goods */}
+              <div style={{ flex: '1 1 0%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: isEn ? '10.5px' : '11.5px' }}>
                 <div
                   data-testid="freight-top-line"
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    padding: '12px 10px 8px 10px',
+                    padding: '8px 8px 6px 8px',
                     borderBottom: borderLight,
                     backgroundColor: theme.cellBg,
-                    fontSize: isEn ? '12px' : '13px',
                     fontWeight: 800,
                     color: '#0f172a'
                   }}
@@ -1016,102 +1089,111 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     dir={isEn ? 'ltr' : 'rtl'}
                     style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 800, color: theme.secondaryColor }}
                   >
-                    {totalAmt > 0 ? formatAmount(totalAmt) : emptyVal}
+                    {totalAmt > 0 ? formatAmount(basePayableAmt) : emptyVal}
                   </span>
                 </div>
 
-                {/* Bottom Conditional Summary */}
                 <div>
-                  {hasAdvance ? (
-                    <>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '6px 10px',
-                          borderTop: borderLight,
-                          borderBottom: borderLight,
-                          backgroundColor: theme.cellBg
-                        }}
-                      >
-                        <span style={{ fontWeight: 700, color: theme.primaryColor }}>
-                          {isEn ? 'Total Freight' : 'کل کرایہ'}
-                        </span>
-                        <span
-                          dir={isEn ? 'ltr' : 'rtl'}
-                          style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 700, color: '#0f172a' }}
-                        >
-                          {totalAmt > 0 ? formatAmount(totalAmt) : emptyVal}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '6px 10px',
-                          borderBottom: borderLight,
-                          backgroundColor: theme.pastelRowC
-                        }}
-                      >
-                        <span style={{ fontWeight: 700, color: theme.emeraldAccent }}>
-                          {isEn ? 'Advance Paid' : 'پیشگی وصول'}
-                        </span>
-                        <span
-                          dir={isEn ? 'ltr' : 'rtl'}
-                          style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 700, color: theme.emeraldHighlight }}
-                        >
-                          {formatAmount(advanceAmt)}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '7px 10px',
-                          backgroundColor: theme.pastelRowB,
-                          backgroundImage: theme.freightTotalGrad,
-                          borderTop: `1.5px solid ${theme.goldAccent}`,
-                          fontWeight: 700,
-                          fontSize: isEn ? '11.5px' : '12.5px',
-                          color: theme.primaryColor
-                        }}
-                      >
-                        <span>{isEn ? 'Pending Amount' : 'بقایا رقم'}</span>
-                        <span
-                          dir={isEn ? 'ltr' : 'rtl'}
-                          style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 700 }}
-                        >
-                          {formatAmount(pendingAmt)}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
+                  {hasAdvance && (
                     <div
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        padding: '8px 10px',
-                        borderTop: `1.5px solid ${theme.goldAccent}`,
-                        backgroundColor: theme.pastelRowB,
-                        backgroundImage: theme.freightTotalGrad,
-                        fontWeight: 700,
-                        fontSize: isEn ? '11.5px' : '12.5px',
-                        color: theme.primaryColor
+                        padding: '4px 8px',
+                        borderBottom: borderLight,
+                        backgroundColor: theme.pastelRowC
                       }}
                     >
-                      <span>{isEn ? 'TOTAL FREIGHT' : 'کل کرایہ'}</span>
+                      <span style={{ fontWeight: 700, color: theme.emeraldAccent }}>
+                        {isEn ? 'Advance Paid' : 'پیشگی وصول'}
+                      </span>
                       <span
                         dir={isEn ? 'ltr' : 'rtl'}
-                        style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 700 }}
+                        style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 700, color: theme.emeraldHighlight }}
                       >
-                        {totalAmt > 0 ? formatAmount(totalAmt) : emptyVal}
+                        {formatAmount(advanceAmt)}
                       </span>
                     </div>
                   )}
+
+                  {biltyFeeAmt > 0 && (
+                    <div
+                      data-testid="bilty-fee-row"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '4px 8px',
+                        borderBottom: borderLight,
+                        backgroundColor: theme.cellBg
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: theme.primaryColor }}>
+                        {isEn ? 'Bilty Fee' : 'بلٹی فیس'}
+                      </span>
+                      <span
+                        dir={isEn ? 'ltr' : 'rtl'}
+                        style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 800, color: '#0f172a' }}
+                      >
+                        {formatAmount(biltyFeeAmt)}
+                      </span>
+                    </div>
+                  )}
+
+                  {mazdooriFeeAmt > 0 && (
+                    <div
+                      data-testid="mazdoori-fee-row"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '4px 8px',
+                        borderBottom: borderLight,
+                        backgroundColor: theme.cellBg
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: theme.primaryColor }}>
+                        {isEn ? 'Mazdoori' : 'مزدوری'}
+                      </span>
+                      <span
+                        dir={isEn ? 'ltr' : 'rtl'}
+                        style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 800, color: '#0f172a' }}
+                      >
+                        {formatAmount(mazdooriFeeAmt)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    data-testid="final-payable-strip"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '7px 8px',
+                      borderTop: `1.5px solid ${theme.goldAccent}`,
+                      backgroundColor: theme.pastelRowB,
+                      backgroundImage: theme.freightTotalGrad,
+                      fontWeight: 900,
+                      fontSize: isEn ? '11px' : '12px',
+                      color: theme.primaryColor
+                    }}
+                  >
+                    <span>
+                      {hasAdvance || hasExtras
+                        ? (isEn ? 'Pending Amount' : 'کل قابل ادا')
+                        : (isEn ? 'TOTAL FREIGHT' : 'کل کرایہ')}
+                    </span>
+                    <span
+                      dir={isEn ? 'ltr' : 'rtl'}
+                      style={{ fontFamily: isEn ? monoFont : urBodyFont, fontWeight: 900, color: theme.maroonAccent }}
+                    >
+                      {hasAdvance || hasExtras
+                        ? formatAmount(pendingAmt)
+                        : (totalAmt > 0 ? formatAmount(totalAmt) : emptyVal)}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1139,11 +1221,11 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
             </span>
           </div>
 
-          {/* Row G: BOLD LEGAL TERMS & CONDITIONS + SIGNATURE-ALIGNED QR WITH PURPOSE CAPTION & 3-PARTY SIGNATURES */}
+          {/* Row G: BOLD LEGAL TERMS & CONDITIONS + SIGNATURE-FREE DIGITAL QR VERIFICATION PANEL */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1.36fr 1fr',
+              gridTemplateColumns: '1.52fr 0.92fr',
               backgroundColor: theme.cellBg,
               alignItems: 'stretch'
             }}
@@ -1192,143 +1274,129 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
               </div>
             </div>
 
-            {/* Right: 4 Verification Boxes in 2x2 Grid */}
+            {/* Right: Dedicated Digital Bilty QR Verification Card (No Manual Signature Boxes) */}
             <div
+              data-testid="qr-verification-card"
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gridTemplateRows: 'repeat(2, minmax(0, 1fr))',
-                backgroundColor: theme.cellBg
+                padding: '10px 12px',
+                backgroundColor: '#ffffff',
+                backgroundImage: theme.paperGrad,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px'
               }}
             >
-              {/* Box 1: QR Code on crisp white quiet-zone pad + purpose caption */}
               <div
                 style={{
-                  borderInlineEnd: borderLight,
-                  borderBottom: borderLight,
-                  padding: '8px 8px',
-                  margin: '0',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  backgroundColor: '#ffffff',
-                  overflow: 'hidden'
+                  width: '100%',
+                  textAlign: 'center',
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  backgroundColor: theme.primaryColor,
+                  backgroundImage: theme.colGradLeft,
+                  borderBottom: `2px solid ${theme.goldAccent}`,
+                  color: '#ffffff',
+                  fontSize: isEn ? '10px' : '11.5px',
+                  fontWeight: 800,
+                  letterSpacing: isEn ? '0.05em' : '0',
+                  textTransform: isEn ? 'uppercase' : 'none'
                 }}
               >
-                <div
-                  style={{
-                    flex: '1 1 0%',
-                    minHeight: 0,
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingBottom: '4px'
-                  }}
-                >
-                  {activeQrUrl ? (
-                    <img
-                      src={activeQrUrl}
-                      alt={isEn ? 'Bilty Verification QR Code' : 'بلٹی تصدیقی کیو آر کوڈ'}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        maxWidth: '88px',
-                        maxHeight: '88px',
-                        objectFit: 'contain',
-                        imageRendering: 'pixelated',
-                        display: 'block',
-                        padding: '0',
-                        border: 'none',
-                        backgroundColor: '#ffffff'
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        backgroundColor: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        fontFamily: isEn ? monoFont : urBodyFont
-                      }}
-                    >
-                      {isEn ? 'QR' : 'کوڈ'}
-                    </div>
-                  )}
-                </div>
+                {isEn ? 'Digital Bilty Verification' : 'ڈیجیٹل بلٹی تصدیق'}
+              </div>
+
+              <div
+                style={{
+                  padding: '8px',
+                  borderRadius: '6px',
+                  border: `1.5px solid ${theme.primaryColor}`,
+                  backgroundColor: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {activeQrUrl ? (
+                  <img
+                    src={activeQrUrl}
+                    alt={isEn ? 'Bilty Verification QR Code' : 'بلٹی تصدیقی کیو آر کوڈ'}
+                    style={{
+                      width: '104px',
+                      height: '104px',
+                      objectFit: 'contain',
+                      imageRendering: 'pixelated',
+                      display: 'block',
+                      padding: '0',
+                      border: 'none',
+                      backgroundColor: '#ffffff'
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '104px',
+                      height: '104px',
+                      backgroundColor: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      fontFamily: isEn ? monoFont : urBodyFont,
+                      color: theme.primaryColor
+                    }}
+                  >
+                    {isEn ? 'QR' : 'کوڈ'}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ width: '100%', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div
                   data-testid="qr-purpose-caption"
                   style={{
-                    width: '100%',
-                    borderTop: `1px solid ${theme.primaryColor}`,
-                    paddingTop: '4px',
-                    textAlign: 'center',
-                    fontSize: isEn ? '8.5px' : '10px',
-                    fontWeight: 700,
+                    fontSize: isEn ? '10px' : '11.5px',
+                    fontWeight: 800,
                     color: theme.primaryColor,
-                    lineHeight: '1.2'
+                    lineHeight: '1.3'
                   }}
                 >
                   {isEn ? 'Scan to verify Bilty' : 'تصدیقِ بلٹی کیلئے اسکین کریں'}
                 </div>
-              </div>
 
-              {/* Box 2: Driver Signature */}
-              <div
-                style={{
-                  borderBottom: borderLight,
-                  padding: '8px 8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  backgroundColor: theme.pastelRowC
-                }}
-              >
-                <div style={{ width: '100%', borderTop: `1px solid ${theme.primaryColor}`, paddingTop: '4px', fontSize: isEn ? '9.5px' : '11px', fontWeight: 700, color: theme.primaryColor }}>
-                  {isEn ? 'Driver Signature' : 'دستخط ڈرائیور'}
+                <div
+                  dir="ltr"
+                  style={{
+                    display: 'inline-block',
+                    margin: '0 auto',
+                    padding: '2px 10px',
+                    borderRadius: '4px',
+                    border: `1px solid ${theme.goldAccent}`,
+                    backgroundColor: theme.pastelRowB,
+                    fontFamily: monoFont,
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    color: theme.maroonAccent
+                  }}
+                >
+                  {record.biltyNo}
                 </div>
-              </div>
 
-              {/* Box 3: Sender Signature */}
-              <div
-                style={{
-                  borderInlineEnd: borderLight,
-                  padding: '8px 8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  backgroundColor: theme.pastelRowA
-                }}
-              >
-                <div style={{ width: '100%', borderTop: `1px solid ${theme.primaryColor}`, paddingTop: '4px', fontSize: isEn ? '9.5px' : '11px', fontWeight: 700, color: theme.primaryColor }}>
-                  {isEn ? 'Sender Signature' : 'دستخط بھیجنے والا'}
-                </div>
-              </div>
-
-              {/* Box 4: Receiver Signature */}
-              <div
-                style={{
-                  padding: '8px 8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  backgroundColor: theme.pastelRowB
-                }}
-              >
-                <div style={{ width: '100%', borderTop: `1px solid ${theme.primaryColor}`, paddingTop: '4px', fontSize: isEn ? '9.5px' : '11px', fontWeight: 700, color: theme.primaryColor }}>
-                  {isEn ? 'Receiver Signature' : 'دستخط وصول کنندہ'}
+                <div
+                  style={{
+                    marginTop: '2px',
+                    padding: '3px 6px',
+                    borderRadius: '4px',
+                    backgroundColor: theme.pastelRowC,
+                    border: `1px solid ${theme.emeraldAccent}`,
+                    fontSize: isEn ? '9px' : '10.5px',
+                    fontWeight: 800,
+                    color: theme.emeraldAccent
+                  }}
+                >
+                  {isEn ? 'Computer-Verified Official Record' : 'کمپیوٹرائزڈ مصدقہ سرکاری ریکارڈ'}
                 </div>
               </div>
             </div>

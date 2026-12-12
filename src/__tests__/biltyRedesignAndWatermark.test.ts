@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { formatBiltyWhatsAppSummary } from '../utils/pdfHelper';
 import { sanitizeContactOrCnic } from '../utils/biltyHelpers';
 import { BiltyView } from '../components/views/BiltyView';
+import { PrintableBilty } from '../components/PrintableBilty';
 import type { BiltyRecord } from '../types';
 
 const readWorkspaceFile = (relPath: string): string => {
@@ -13,7 +14,7 @@ const readWorkspaceFile = (relPath: string): string => {
 };
 
 describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Controls', () => {
-  it('enforces all 9 PDF layout edits, frameless enlarged logo, pure language separation, and 2x2 QR + 3 signatures in PrintableBilty', () => {
+  it('enforces Mini Mazda 6-column cargo table, conditional fees, frameless enlarged logo, pure language separation, and signature-free QR + Terms in PrintableBilty', () => {
     const printableSrc = readWorkspaceFile('src/components/PrintableBilty.tsx');
 
     // 1. Consignee CNIC replaces Receiving Point
@@ -70,12 +71,17 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(printableSrc).not.toContain('Truck No.');
     expect(printableSrc).not.toContain('SERVICE.');
 
-    // 5. Conditional Advance & Pending when advance > 0, Total Freight only when advance === 0
+    // 5. Mini Mazda 6-column cargo & freight table with conditional Advance, Bilty Fee, and Mazdoori Fee rows
+    expect(printableSrc).toContain('six-col-cargo-freight-table');
     expect(printableSrc).toContain('const hasAdvance = advanceAmt > 0');
+    expect(printableSrc).toContain('const hasExtras = biltyFeeAmt > 0 || mazdooriFeeAmt > 0');
+    expect(printableSrc).toContain('bilty-fee-row');
+    expect(printableSrc).toContain('mazdoori-fee-row');
+    expect(printableSrc).toContain('final-payable-strip');
     expect(printableSrc).toContain('Advance Paid');
     expect(printableSrc).toContain('Pending Amount');
     expect(printableSrc).toContain('پیشگی وصول');
-    expect(printableSrc).toContain('بقایا رقم');
+    expect(printableSrc).toContain('کل قابل ادا');
 
     // 6. Full-width Remarks replacing Delivery At
     expect(printableSrc).toContain('Remarks :');
@@ -83,15 +89,18 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(printableSrc).not.toContain('Delivery At');
     expect(printableSrc).not.toContain('مقامِ ترسیل');
 
-    // 7. 2x2 Edge-to-Edge QR + 3-party Signature Grid (Driver, Sender, Receiver) without Zahdan / For Warraich Goods
-    expect(printableSrc).toContain("width: '100%'");
-    expect(printableSrc).toContain("height: '100%'");
-    expect(printableSrc).toContain('Driver Signature');
-    expect(printableSrc).toContain('Sender Signature');
-    expect(printableSrc).toContain('Receiver Signature');
-    expect(printableSrc).toContain('دستخط ڈرائیور');
-    expect(printableSrc).toContain('دستخط بھیجنے والا');
-    expect(printableSrc).toContain('دستخط وصول کنندہ');
+    // 7. Signature-Free Digital QR Verification Card side by side with Terms (zero manual signature boxes)
+    expect(printableSrc).toContain('qr-verification-card');
+    expect(printableSrc).toContain('Digital Bilty Verification');
+    expect(printableSrc).toContain('ڈیجیٹل بلٹی تصدیق');
+    expect(printableSrc).toContain('Computer-Verified Official Record');
+    expect(printableSrc).toContain('کمپیوٹرائزڈ مصدقہ سرکاری ریکارڈ');
+    expect(printableSrc).not.toContain('Driver Signature');
+    expect(printableSrc).not.toContain('Sender Signature');
+    expect(printableSrc).not.toContain('Receiver Signature');
+    expect(printableSrc).not.toContain('دستخط ڈرائیور');
+    expect(printableSrc).not.toContain('دستخط بھیجنے والا');
+    expect(printableSrc).not.toContain('دستخط وصول کنندہ');
     expect(printableSrc).not.toContain('ZahdanSignatureSvg');
     expect(printableSrc).not.toContain('Zahdan Nasr');
     expect(printableSrc).not.toContain('For WARRAICH GOODS');
@@ -143,6 +152,83 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(printableSrc).toContain('Scan to verify Bilty');
     expect(printableSrc).toContain('تصدیقِ بلٹی کیلئے اسکین کریں');
     expect(printableSrc).toContain('print-color-adjust: exact !important');
+  });
+
+  it('renders PrintableBilty in both Urdu and English with conditional Bilty/Mazdoori fees, 6-column table, QR card, and zero signatures', () => {
+    const recordWithFees: BiltyRecord = {
+      id: 3001,
+      biltyNo: 'WG-4001',
+      date: '12 Dec, 2026',
+      vehicleNo: 'FSC-4455',
+      driverName: 'Sajid Ali',
+      mobileNo: '0300-1234567',
+      driverCnic: '33301-1234567-1',
+      driverLicense: 'FSD-9988',
+      sendingCity: 'Samundri',
+      receivingCity: 'Lahore',
+      senderName: 'Madina Flour Mills',
+      senderMobile: '0300-7778899',
+      senderCnic: '33301-7654321-3',
+      receiverName: 'Lahore Depot',
+      receiverMobile: '0321-4445566',
+      receiverCnic: '35202-1122334-5',
+      qty: '100 Bags',
+      itemDescription: 'Fine Wheat Flour Bags',
+      weight: '5000',
+      total: 40000,
+      advance: 10000,
+      biltyFee: 500,
+      mazdooriFee: 1500,
+      payable: 32000,
+      remarks: 'Deliver before noon',
+      language: 'en'
+    };
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(PrintableBilty, {
+        record: recordWithFees,
+        qrDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        language: 'en'
+      })
+    );
+
+    expect(enHtml).toContain('data-testid="six-col-cargo-freight-table"');
+    expect(enHtml).toContain('data-testid="bilty-fee-row"');
+    expect(enHtml).toContain('data-testid="mazdoori-fee-row"');
+    expect(enHtml).toContain('data-testid="final-payable-strip"');
+    expect(enHtml).toContain('data-testid="qr-verification-card"');
+    expect(enHtml).toContain('Rs 500');
+    expect(enHtml).toContain('Rs 1,500');
+    expect(enHtml).toContain('Rs 32,000');
+    expect(enHtml).toContain('35202-1122334-5');
+    expect(enHtml).toContain('This is a computer-generated Bilty, no signature required');
+    expect(enHtml).not.toContain('Driver Signature');
+    expect(enHtml).not.toContain('Sender Signature');
+    expect(enHtml).not.toContain('Receiver Signature');
+
+    const urNoExtraHtml = renderToStaticMarkup(
+      React.createElement(PrintableBilty, {
+        record: {
+          ...recordWithFees,
+          language: 'ur',
+          advance: 0,
+          biltyFee: 0,
+          mazdooriFee: 0,
+          payable: 40000
+        },
+        qrDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        language: 'ur'
+      })
+    );
+
+    expect(urNoExtraHtml).toContain('data-testid="six-col-cargo-freight-table"');
+    expect(urNoExtraHtml).toContain('data-testid="qr-verification-card"');
+    expect(urNoExtraHtml).not.toContain('data-testid="bilty-fee-row"');
+    expect(urNoExtraHtml).not.toContain('data-testid="mazdoori-fee-row"');
+    expect(urNoExtraHtml).toContain('یہ کمپیوٹر سے تیار کردہ بلٹی ہے، دستخط کی ضرورت نہیں');
+    expect(urNoExtraHtml).not.toContain('دستخط ڈرائیور');
+    expect(urNoExtraHtml).not.toContain('دستخط بھیجنے والا');
+    expect(urNoExtraHtml).not.toContain('دستخط وصول کنندہ');
   });
 
   it('supports custom empty fallback in sanitizeContactOrCnic for pure Urdu output', () => {
@@ -207,9 +293,34 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(urWithAdvance).toContain('پیشگی وصول:* روپے 15,000');
     expect(urWithAdvance).toContain('بقایا رقم:* روپے 30,000');
     expect(urWithAdvance).toContain('یہ کمپیوٹر سے تیار کردہ بلٹی ہے، دستخط کی ضرورت نہیں');
+
+    const enWithExtras = formatBiltyWhatsAppSummary({
+      ...baseRecord,
+      biltyFee: 500,
+      mazdooriFee: 1500,
+      payable: 32000,
+      remarks: 'Fragile Glassware'
+    });
+    expect(enWithExtras).toContain('Bilty Fee:* Rs 500');
+    expect(enWithExtras).toContain('Mazdoori Fee:* Rs 1,500');
+    expect(enWithExtras).toContain('Pending Amount:* Rs 32,000');
+    expect(enWithExtras).toContain('Remarks:* Fragile Glassware');
+
+    const urWithExtras = formatBiltyWhatsAppSummary({
+      ...baseRecord,
+      biltyFee: 500,
+      mazdooriFee: 1500,
+      payable: 32000,
+      remarks: 'احتیاط سے رکھیں',
+      language: 'ur'
+    });
+    expect(urWithExtras).toContain('بلٹی فیس:* روپے 500');
+    expect(urWithExtras).toContain('مزدوری:* روپے 1,500');
+    expect(urWithExtras).toContain('بقایا رقم:* روپے 32,000');
+    expect(urWithExtras).toContain('ریمارکس:* احتیاط سے رکھیں');
   });
 
-  it('uses single Samundri office, Language-only setup modal, Receiver CNIC, optional Advance, and Remarks in BiltyView without multi-color selector', () => {
+  it('uses single Samundri office, Language-only setup modal, Receiver CNIC, optional Advance, Mini Mazda fees/pickers, and Remarks in BiltyView without multi-color selector', () => {
     const biltyViewSrc = readWorkspaceFile('src/components/views/BiltyView.tsx');
     const helpersSrc = readWorkspaceFile('src/utils/biltyHelpers.ts');
 
@@ -229,6 +340,10 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(biltyViewSrc).toContain('Advance on Receipt (Optional)');
     expect(biltyViewSrc).toContain('Remarks (Optional)');
     expect(biltyViewSrc).not.toContain('Delivery At (Optional)');
+    expect(biltyViewSrc).toContain('BiltyContactPickerButtons');
+    expect(biltyViewSrc).toContain('computeBiltyFreightSummary');
+    expect(biltyViewSrc).toContain('Bilty Fee');
+    expect(biltyViewSrc).toContain('Mazdoori');
 
     // Bilty archive list/KPIs remain free of financial settlement clutter
     expect(biltyViewSrc).not.toContain('paymentFilter');
@@ -300,18 +415,33 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
         lang: 'en',
         initialSubTab: 'create',
         bilties: [sampleUr, sampleEn],
+        drivers: [{
+          id: 1,
+          name: 'Ustad Tariq',
+          phone: '0300-5556677',
+          cnic: '33301-1112223-1',
+          license: 'FSD-7788',
+          lictype: 'HTV',
+          licenseExpiry: '2029-01-01'
+        }],
         onAddBilty: () => {},
         onNavigate: () => {},
       })
     );
 
-    // Create Bilty: opens Language Selection modal showing Branch Address & Helpline, and has zero scrap header/office banner above Vehicle Number
+    // Create Bilty: opens Language Selection modal showing Branch Address & Helpline, and renders Mini Mazda inputs + pickers + CNIC/License
     expect(createHtml).toContain('Select Language for Bilty');
     expect(createHtml).toContain('Okara Bypass, Near 466 Chock, Samundri');
     expect(createHtml).toContain('0300-5370443');
     expect(createHtml).not.toContain('Bilty Generator');
     expect(createHtml).not.toContain('Office:');
     expect(createHtml).toContain('Vehicle No');
+    expect(createHtml).toContain('Ustad Tariq');
+    expect(createHtml).toContain('بلٹی فیس');
+    expect(createHtml).toContain('مزدوری');
+    expect(createHtml).toContain('خود مزدا');
+    expect(createHtml).toContain('<textarea');
+    expect(createHtml).toContain('خصوصی ہدایت یا نوٹ');
   });
 });
 

@@ -2145,6 +2145,7 @@ export default function App() {
             <BiltyView
               lang={lang}
               bilties={bilties}
+              drivers={drivers}
               initialSubTab={biltySubTab}
               onAddBilty={handleAddBilty}
               onUpdateBilty={handleUpdateBilty}

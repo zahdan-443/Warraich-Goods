@@ -3,6 +3,7 @@ import {
   calculateFuelCost,
   calculateRoundTrip,
   validateBiltyFreight,
+  computeBiltyFreightSummary,
   validateBiltyFinancials,
   validateFinancialNumber,
   validateTripFinancials,
@@ -119,6 +120,47 @@ describe('Warraich Goods Logistics & Security Test Suite', () => {
       const validation = validateBiltyFreight(45000, 0);
       expect(validation.isValid).toBe(true);
       expect(validation.payable).toBe(45000);
+    });
+
+    it('should include Bilty Fee and Mazdoori Fee in payable total while validating advance against base freight', () => {
+      const validation = validateBiltyFreight(45000, 15000, 500, 1200);
+      expect(validation.isValid).toBe(true);
+      expect(validation.basePayable).toBe(30000);
+      expect(validation.biltyFee).toBe(500);
+      expect(validation.mazdooriFee).toBe(1200);
+      expect(validation.payable).toBe(31700);
+
+      const negFee = validateBiltyFreight(45000, 0, -100, 0);
+      expect(negFee.isValid).toBe(false);
+    });
+
+    it('should compute accurate Bilty freight summaries and Paid vs To-Pay flags', () => {
+      const toPay = computeBiltyFreightSummary({
+        total: '40,000',
+        advance: '10,000',
+        biltyFee: '500',
+        mazdooriFee: '1500'
+      });
+      expect(toPay).toEqual({
+        total: 40000,
+        advance: 10000,
+        basePayable: 30000,
+        biltyFee: 500,
+        mazdooriFee: 1500,
+        finalPayable: 32000,
+        hasExtraCharges: true,
+        paymentType: 'To-Pay'
+      });
+
+      const paid = computeBiltyFreightSummary({
+        total: 25000,
+        advance: 25000,
+        biltyFee: 0,
+        mazdooriFee: 0
+      });
+      expect(paid.finalPayable).toBe(0);
+      expect(paid.hasExtraCharges).toBe(false);
+      expect(paid.paymentType).toBe('Paid');
     });
   });
 

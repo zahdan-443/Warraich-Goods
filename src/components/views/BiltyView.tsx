@@ -3,6 +3,7 @@ import {
   BiltyRecord,
   ContactItem,
   DICTIONARY,
+  Driver,
   Language,
   BiltyBranch,
   BiltyLanguage,
@@ -44,7 +45,8 @@ import {
   Camera,
   Upload,
   PhoneCall,
-  Lock
+  Lock,
+  Calculator
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { VoiceInputButton } from '../VoiceInputButton';
@@ -55,13 +57,18 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import {
   OfflineBlockExhaustedError,
   getContactList,
+  getStoredDrivers,
   allocateNextBiltyNumber,
   checkBiltyNoConflict,
   resolveBiltyNumberConflict,
   exportAllBiltiesCSV,
   saveStoredBilties
 } from '../../utils/storage';
-import { validateBiltyFreight, validateFinancialNumber } from '../../utils/calculator';
+import {
+  computeBiltyFreightSummary,
+  validateBiltyFreight,
+  validateFinancialNumber
+} from '../../utils/calculator';
 import { generatePdfFromElement, preloadBiltyPdfAssets, shareBiltyPdfOrWhatsApp } from '../../utils/pdfHelper';
 import { shareOrDownloadBlob } from '../../utils/nativeExport';
 import { downloadBiltyLegalZip } from '../../utils/zipHelper';
@@ -71,6 +78,7 @@ import {
 } from '../../utils/biltyHelpers';
 import { BiltyDeleteModal } from './bilty/BiltyDeleteModal';
 import { BiltyAllRecordsTab } from './bilty/BiltyAllRecordsTab';
+import { BiltyContactPickerButtons, BiltyQuickContact } from './bilty/BiltyContactPickerModal';
 import { countBiltyAttachments, LegalVaultImageKey } from './bilty/biltyVaultUtils';
 import {
   ATTACHMENT_AUDIO_HARD_CAP_BYTES,
@@ -121,6 +129,7 @@ const BiltyQrCode: React.FC<{ record: BiltyRecord; className?: string }> = ({ re
 interface BiltyViewProps {
   lang: Language;
   bilties: BiltyRecord[];
+  drivers?: Driver[];
   initialSubTab?: 'all' | 'create' | 'search';
   onAddBilty: (record: Omit<BiltyRecord, 'id'>) => BiltyRecord | Promise<BiltyRecord> | void;
   onUpdateBilty?: (record: BiltyRecord) => void;
@@ -137,6 +146,7 @@ interface BiltyViewProps {
 export const BiltyView: React.FC<BiltyViewProps> = ({
   lang,
   bilties,
+  drivers: propDrivers,
   initialSubTab,
   onAddBilty,
   onUpdateBilty,
@@ -275,6 +285,8 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
   const [weight, setWeight] = useState('');
   const [total, setTotal] = useState('');
   const [advance, setAdvance] = useState('');
+  const [biltyFee, setBiltyFee] = useState('');
+  const [mazdooriFee, setMazdooriFee] = useState('');
   const [remarks, setRemarks] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -363,6 +375,8 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
     setWeight('');
     setTotal('');
     setAdvance('');
+    setBiltyFee('');
+    setMazdooriFee('');
     setRemarks('');
     setPendingAttachments([]);
     setDraftLegalHold(false);
@@ -500,6 +514,8 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
     setWeight(record.weight || '');
     setTotal(record.total !== undefined ? String(record.total) : '');
     setAdvance(record.advance !== undefined ? String(record.advance) : '');
+    setBiltyFee(record.biltyFee && record.biltyFee > 0 ? String(record.biltyFee) : '');
+    setMazdooriFee(record.mazdooriFee && record.mazdooriFee > 0 ? String(record.mazdooriFee) : '');
     setRemarks(record.remarks || '');
     setPendingAttachments([]);
     setDraftLegalHold(Boolean(record.legalHold));
@@ -576,6 +592,117 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
     void bilties;
     return getAddaParties(effectiveBranch.id);
   }, [bilties, effectiveBranch.id]);
+
+  const registeredDrivers = useMemo<Driver[]>(() => {
+    if (propDrivers && propDrivers.length > 0) return propDrivers;
+    return getStoredDrivers();
+  }, [propDrivers, bilties.length]);
+
+  const quickContactsList = useMemo<BiltyQuickContact[]>(() => {
+    const map = new Map<string, BiltyQuickContact>();
+    const addContact = (entry: Omit<BiltyQuickContact, 'id'>) => {
+      const name = (entry.name || '').trim();
+      const phone = entry.phone ? formatBiltyMobile(entry.phone) : '';
+      if (!name && !phone) return;
+      const digits = phone.replace(/\D/g, '');
+      const key = digits ? `p_${digits.slice(-10)}` : `n_${name.toLowerCase()}`;
+      const existing = map.get(key);
+      if (existing) {
+        if (!existing.name && name) existing.name = name;
+        if (!existing.phone && phone) existing.phone = phone;
+        if (!existing.cnic && entry.cnic) existing.cnic = entry.cnic;
+        if (!existing.license && entry.license) existing.license = entry.license;
+        if (!existing.vehicleNo && entry.vehicleNo) existing.vehicleNo = entry.vehicleNo;
+        return;
+      }
+      map.set(key, {
+        ...entry,
+        id: key,
+        name,
+        phone
+      });
+    };
+
+    registeredDrivers.forEach((d) => {
+      addContact({
+        name: d.name,
+        phone: d.phone,
+        cnic: d.cnic,
+        license: d.license,
+        sourceLabelEn: 'Driver Directory',
+        sourceLabelUr: 'ڈرائیور ڈائریکٹری',
+        subtitle: [d.license, d.cnic].filter(Boolean).join(' · ')
+      });
+    });
+
+    addaPartiesList.forEach((p) => {
+      addContact({
+        name: p.name,
+        phone: p.mobile,
+        sourceLabelEn: 'Adda Party',
+        sourceLabelUr: 'اڈا پارٹی',
+        subtitle: p.city
+      });
+    });
+
+    bilties.forEach((b) => {
+      if (b.driverName || b.mobileNo) {
+        addContact({
+          name: b.driverName,
+          phone: b.mobileNo,
+          cnic: b.driverCnic,
+          license: b.driverLicense,
+          vehicleNo: b.vehicleNo,
+          sourceLabelEn: 'Bilty Driver',
+          sourceLabelUr: 'بلٹی ڈرائیور',
+          subtitle: [b.vehicleNo, b.sendingCity, b.receivingCity].filter(Boolean).join(' · ')
+        });
+      }
+      if (b.senderName || b.senderMobile) {
+        addContact({
+          name: b.senderName,
+          phone: b.senderMobile,
+          cnic: b.senderCnic,
+          sourceLabelEn: 'Sender',
+          sourceLabelUr: 'بھیجنے والا',
+          subtitle: b.sendingCity
+        });
+      }
+      if (b.receiverName || b.receiverMobile) {
+        addContact({
+          name: b.receiverName,
+          phone: b.receiverMobile,
+          cnic: b.receiverCnic,
+          sourceLabelEn: 'Receiver',
+          sourceLabelUr: 'وصول کنندہ',
+          subtitle: b.receivingCity
+        });
+      }
+    });
+
+    contactsList.forEach((c) => {
+      addContact({
+        name: c.name,
+        phone: c.phone,
+        sourceLabelEn: c.type === 'Driver' ? 'Driver' : 'Contact',
+        sourceLabelUr: c.type === 'Driver' ? 'ڈرائیور' : 'رابطہ',
+        subtitle: c.lastUsed
+      });
+    });
+
+    return Array.from(map.values()).sort((a, b) => (a.name || a.phone).localeCompare(b.name || b.phone));
+  }, [registeredDrivers, addaPartiesList, bilties, contactsList]);
+
+  const freightBreakdown = useMemo(
+    () =>
+      computeBiltyFreightSummary({
+        total,
+        advance,
+        biltyFee,
+        mazdooriFee
+      }),
+    [total, advance, biltyFee, mazdooriFee]
+  );
 
   // Dispatch volume aggregates for All Bilties (no payment totals)
   const dispatchStats = useMemo(() => {
@@ -716,14 +843,42 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
       return;
     }
 
+    const biltyFeeValidation = validateFinancialNumber(
+      biltyFee,
+      selectedLanguage === 'en' ? 'Bilty Fee' : 'بلٹی فیس',
+      { allowZero: true }
+    );
+    if (!biltyFeeValidation.isValid) {
+      setFormError(biltyFeeValidation.error || (selectedLanguage === 'en' ? 'Please enter a valid bilty fee.' : 'براہ کرم درست بلٹی فیس درج کریں۔'));
+      return;
+    }
+
+    const mazdooriFeeValidation = validateFinancialNumber(
+      mazdooriFee,
+      selectedLanguage === 'en' ? 'Mazdoori Fee' : 'مزدوری',
+      { allowZero: true }
+    );
+    if (!mazdooriFeeValidation.isValid) {
+      setFormError(mazdooriFeeValidation.error || (selectedLanguage === 'en' ? 'Please enter a valid mazdoori amount.' : 'براہ کرم درست مزدوری رقم درج کریں۔'));
+      return;
+    }
+
     const totalNum = totalValidation.value;
     const advanceNum = advanceValidation.value;
+    const biltyFeeNum = biltyFeeValidation.value;
+    const mazdooriFeeNum = mazdooriFeeValidation.value;
 
-    const validation = validateBiltyFreight(totalNum, advanceNum);
+    const validation = validateBiltyFreight(totalNum, advanceNum, biltyFeeNum, mazdooriFeeNum);
     if (!validation.isValid) {
       setFormError(validation.error || (selectedLanguage === 'en' ? 'Please enter valid freight & advance amount.' : 'درست کرایہ اور پیشگی رقم درج کریں۔'));
       return;
     }
+    const freightSummary = computeBiltyFreightSummary({
+      total: validation.total,
+      advance: validation.advance,
+      biltyFee: validation.biltyFee,
+      mazdooriFee: validation.mazdooriFee
+    });
 
     if (freightPendingEnabled && (!freightPendingPartyName.trim() || !(Number(freightPendingAmount) > 0))) {
       setFormError(
@@ -778,7 +933,10 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
         weight: weight.trim(),
         total: validation.total,
         advance: validation.advance,
+        biltyFee: validation.biltyFee > 0 ? validation.biltyFee : undefined,
+        mazdooriFee: validation.mazdooriFee > 0 ? validation.mazdooriFee : undefined,
         payable: validation.payable,
+        paymentType: freightSummary.paymentType,
         remarks: remarks.trim() || undefined,
         isDelivered: editIsDelivered,
         podConfirmation: editIsDelivered
@@ -928,7 +1086,10 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
       weight: weight.trim(),
       total: validation.total,
       advance: validation.advance,
+      biltyFee: validation.biltyFee > 0 ? validation.biltyFee : undefined,
+      mazdooriFee: validation.mazdooriFee > 0 ? validation.mazdooriFee : undefined,
       payable: validation.payable,
+      paymentType: freightSummary.paymentType,
       remarks: remarks.trim() || undefined,
       ...(isCreatorUser ? { legalHold: draftLegalHold || undefined } : {}),
       ...(isCreatorUser && pendingAttachments.length > 0 ? { attachmentCount: pendingAttachments.length } : {})
@@ -1694,6 +1855,36 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                 />
               </div>
 
+              {/* Quick Driver Directory Picker (Mini Mazda parity) */}
+              {registeredDrivers.length > 0 && (
+                <div className="rounded-xl border border-[#ecece0] bg-[#fdfbf7] p-3">
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#8e8e75]">
+                    {isEnForm ? 'Quick Pick Saved Driver' : 'محفوظ ڈرائیور منتخب کریں'}
+                  </label>
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const found = registeredDrivers.find((d) => String(d.id) === e.target.value);
+                      if (!found) return;
+                      if (found.name) setDriverName(found.name);
+                      if (found.phone) setMobileNo(formatBiltyMobile(found.phone));
+                      if (found.cnic) setDriverCnic(found.cnic);
+                      if (found.license) setDriverLicense(found.license);
+                    }}
+                    className="w-full min-h-[40px] rounded-xl border border-[#dcdcc8] bg-white px-3 py-2 text-xs font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none"
+                  >
+                    <option value="">
+                      {isEnForm ? '— Select Driver from Directory —' : '— ڈائریکٹری سے ڈرائیور منتخب کریں —'}
+                    </option>
+                    {registeredDrivers.map((d) => (
+                      <option key={d.id} value={String(d.id)}>
+                        {d.name} {d.phone ? `· ${formatBiltyMobile(d.phone)}` : ''} {d.license ? `(${d.license})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
@@ -1717,6 +1908,19 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                     onChange={(e) => setMobileNo(formatBiltyMobile(e.target.value))}
                     placeholder="0300-1234567"
                     className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none font-mono transition-all"
+                  />
+                  <BiltyContactPickerButtons
+                    isEn={isEnForm}
+                    contacts={quickContactsList}
+                    modalTitleEn="Pick Driver Contact"
+                    modalTitleUr="ڈرائیور کا رابطہ منتخب کریں"
+                    onSelect={(picked) => {
+                      if (picked.name) setDriverName(picked.name);
+                      if (picked.phone) setMobileNo(formatBiltyMobile(picked.phone));
+                      if (picked.cnic) setDriverCnic(picked.cnic);
+                      if (picked.license) setDriverLicense(picked.license);
+                      if (picked.vehicleNo && !vehicleNo.trim()) setVehicleNo(picked.vehicleNo);
+                    }}
                   />
                 </div>
               </div>
@@ -1853,6 +2057,17 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                     placeholder="0300-1234567"
                     className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none font-mono transition-all"
                   />
+                  <BiltyContactPickerButtons
+                    isEn={isEnForm}
+                    contacts={quickContactsList}
+                    modalTitleEn="Pick Sender Contact"
+                    modalTitleUr="بھیجنے والے کا رابطہ منتخب کریں"
+                    onSelect={(picked) => {
+                      if (picked.name) setSenderName(picked.name);
+                      if (picked.phone) setSenderMobile(formatBiltyMobile(picked.phone));
+                      if (picked.cnic) setSenderCnic(picked.cnic);
+                    }}
+                  />
                 </div>
               </div>
 
@@ -1885,6 +2100,17 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                     placeholder="0300-1234567"
                     className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none font-mono transition-all"
                   />
+                  <BiltyContactPickerButtons
+                    isEn={isEnForm}
+                    contacts={quickContactsList}
+                    modalTitleEn="Pick Receiver Contact"
+                    modalTitleUr="وصول کنندہ کا رابطہ منتخب کریں"
+                    onSelect={(picked) => {
+                      if (picked.name) setReceiverName(picked.name);
+                      if (picked.phone) setReceiverMobile(formatBiltyMobile(picked.phone));
+                      if (picked.cnic) setReceiverCnic(picked.cnic);
+                    }}
+                  />
                 </div>
               </div>
 
@@ -1916,35 +2142,50 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                 </div>
               </div>
 
-              {/* Qty & Description */}
+              {/* Qty & Description (with Mini Mazda presets & multi-line description) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-3">
-                <div className="sm:col-span-1">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
+                <div className="sm:col-span-1 space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75]">
                     {isEnForm ? 'Quantity (Pkgs)' : t.qty}
                   </label>
                   <input
                     type="text"
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
-                    placeholder={isEnForm ? '100 Bags' : '100 بوریاں'}
+                    placeholder={isEnForm ? '100 Bags / Khud Mazda' : '100 بوریاں / خود مزدا'}
                     className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all"
                   />
+                  <div className="flex flex-wrap gap-1">
+                    {(isEnForm
+                      ? ['Khud Mazda', '10 Pkgs', '100 Bags']
+                      : ['خود مزدا', '2 گاریاں', '10 نگ', '100 بوریاں']
+                    ).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setQty(preset)}
+                        className="rounded-md border border-[#dcdcc8] bg-[#fdfbf7] px-2 py-0.5 text-[10px] font-bold text-[#4a4a35] hover:bg-[#f0f0e4] cursor-pointer transition-colors"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
                     {isEnForm ? 'Description of Goods' : t.itemDescription}
                   </label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     value={itemDescription}
                     onChange={(e) => setItemDescription(e.target.value)}
                     placeholder={isEnForm ? 'Cargo description (e.g. Rice Bags)' : 'تفصیل مال (مثلاً چاول سوپر کرنل)'}
-                    className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all"
+                    className="w-full min-h-[72px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all resize-y"
                   />
                 </div>
               </div>
 
-              {/* Weight, Receipt Total Freight & Optional Receipt Advance */}
+              {/* Weight, Freight, Advance, Bilty Fee & Mazdoori Fee */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
@@ -1984,17 +2225,108 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
+                    {isEnForm ? 'Bilty Fee (Optional)' : 'بلٹی فیس (اختیاری)'}
+                  </label>
+                  <input
+                    type="number"
+                    value={biltyFee}
+                    onChange={(e) => setBiltyFee(e.target.value)}
+                    placeholder="0"
+                    className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none font-mono transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
+                    {isEnForm ? 'Mazdoori / Labor Fee (Optional)' : 'مزدوری (اختیاری)'}
+                  </label>
+                  <input
+                    type="number"
+                    value={mazdooriFee}
+                    onChange={(e) => setMazdooriFee(e.target.value)}
+                    placeholder="0"
+                    className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none font-mono transition-all"
+                  />
+                </div>
+              </div>
+
+              {/* Live Kiraya & Fees Breakdown Card (Mini Mazda parity) */}
+              {(freightBreakdown.total > 0 || freightBreakdown.advance > 0 || freightBreakdown.hasExtraCharges) && (
+                <div className="space-y-2 rounded-2xl border border-[#1a477a]/20 bg-[#fff9f0] p-3">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-[#1a477a]">
+                    <Calculator className="h-3.5 w-3.5 text-[#d97706]" />
+                    <span>{isEnForm ? 'Freight & Fees Calculator' : 'کرایہ و اضافی اخراجات کا حساب'}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl border border-[#ecece0] bg-white px-2 py-1.5">
+                      <div className="text-[10px] font-bold text-[#8e8e75]">
+                        {isEnForm ? 'Total Freight' : 'کل کرایہ'}
+                      </div>
+                      <div className="font-mono text-xs font-black text-slate-900 tabular-nums">
+                        {freightBreakdown.total.toLocaleString('en-US')}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[#ecece0] bg-white px-2 py-1.5">
+                      <div className="text-[10px] font-bold text-[#8e8e75]">
+                        {isEnForm ? 'Advance' : 'پیشگی'}
+                      </div>
+                      <div className="font-mono text-xs font-black text-amber-700 tabular-nums">
+                        - {freightBreakdown.advance.toLocaleString('en-US')}
+                      </div>
+                    </div>
+                    <div className={`rounded-xl px-2 py-1.5 ${freightBreakdown.hasExtraCharges ? 'border border-[#ecece0] bg-white text-slate-900' : 'bg-[#1a477a] text-white'}`}>
+                      <div className={`text-[10px] font-bold ${freightBreakdown.hasExtraCharges ? 'text-[#8e8e75]' : 'text-amber-200'}`}>
+                        {isEnForm ? 'Remaining Freight' : 'بقایا کرایہ'}
+                      </div>
+                      <div className="font-mono text-xs font-black tabular-nums">
+                        {freightBreakdown.basePayable.toLocaleString('en-US')}
+                      </div>
+                    </div>
+                  </div>
+                  {freightBreakdown.hasExtraCharges && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {freightBreakdown.biltyFee > 0 && (
+                        <div className="flex items-center justify-between rounded-xl border border-[#ecece0] bg-white px-2.5 py-1 text-xs">
+                          <span className="font-bold text-[#8e8e75]">{isEnForm ? 'Bilty Fee' : 'بلٹی فیس'}</span>
+                          <span className="font-mono font-black text-slate-900 tabular-nums">
+                            + {freightBreakdown.biltyFee.toLocaleString('en-US')}
+                          </span>
+                        </div>
+                      )}
+                      {freightBreakdown.mazdooriFee > 0 && (
+                        <div className="flex items-center justify-between rounded-xl border border-[#ecece0] bg-white px-2.5 py-1 text-xs">
+                          <span className="font-bold text-[#8e8e75]">{isEnForm ? 'Mazdoori' : 'مزدوری'}</span>
+                          <span className="font-mono font-black text-slate-900 tabular-nums">
+                            + {freightBreakdown.mazdooriFee.toLocaleString('en-US')}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between rounded-xl bg-[#1a477a] px-3 py-1.5 text-white sm:col-span-full">
+                        <span className="text-[11px] font-bold text-amber-200">
+                          {isEnForm ? 'Total Payable' : 'کل قابل ادا'}
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums">
+                          {isEnForm ? `Rs ${freightBreakdown.finalPayable.toLocaleString('en-US')}` : `${freightBreakdown.finalPayable.toLocaleString('en-US')} روپے`}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Full-Width Remarks */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#8e8e75] mb-1.5">
                   {isEnForm ? 'Remarks (Optional)' : 'ریمارکس / خصوصی ہدایت (اختیاری)'}
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder={isEnForm ? 'Special instructions or notes' : 'خصوصی ہدایت یا نوٹ'}
-                  className="w-full min-h-[44px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all"
+                  className="w-full min-h-[64px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all resize-y"
                 />
               </div>
 
@@ -2016,7 +2348,7 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                             );
                           }
                           if (!freightPendingAmount) {
-                            const net = Math.max(0, (Number(total) || 0) - (Number(advance) || 0));
+                            const net = freightBreakdown.finalPayable;
                             if (net > 0) setFreightPendingAmount(String(net));
                           }
                         }

@@ -256,8 +256,16 @@ export function formatBiltyWhatsAppSummary(record: BiltyRecord): string {
   const isEn = record.language === 'en';
   const totalAmt = Math.max(0, Number(record.total) || 0);
   const advanceAmt = Math.max(0, Number(record.advance) || 0);
-  const pendingAmt = Math.max(0, Number(record.payable ?? (totalAmt - advanceAmt)) || 0);
+  const biltyFeeAmt = Math.max(0, Number(record.biltyFee) || 0);
+  const mazdooriFeeAmt = Math.max(0, Number(record.mazdooriFee) || 0);
   const hasAdvance = advanceAmt > 0;
+  const hasExtras = biltyFeeAmt > 0 || mazdooriFeeAmt > 0;
+  const computedPayable = Math.max(0, totalAmt - advanceAmt) + biltyFeeAmt + mazdooriFeeAmt;
+  const pendingAmt = Math.max(
+    0,
+    hasExtras ? computedPayable : Number(record.payable ?? computedPayable) || 0
+  );
+  const showPendingLine = hasAdvance || hasExtras;
   const verifyLink = getBiltyVerificationUrl(record);
 
   const cleanUrTitle = (company.nameUr || 'وڑائچ گڈز ٹرانسپورٹ کمپنی').replace(/\s*\(رجسٹرڈ\)\s*/g, '').trim();
@@ -279,9 +287,12 @@ export function formatBiltyWhatsAppSummary(record: BiltyRecord): string {
         `📦 *Goods:* ${record.itemDescription || 'General Cargo'}`,
         `📦 *Qty:* ${record.qty || '-'}`,
         `⚖️ *Weight:* ${record.weight || '-'} KG`,
+        record.remarks ? `📝 *Remarks:* ${record.remarks}` : '',
         totalAmt > 0 ? `💰 *Total Freight:* Rs ${fmt(totalAmt)}` : '',
         hasAdvance ? `💵 *Advance Paid:* Rs ${fmt(advanceAmt)}` : '',
-        hasAdvance ? `⏳ *Pending Amount:* Rs ${fmt(pendingAmt)}` : '',
+        biltyFeeAmt > 0 ? `🧾 *Bilty Fee:* Rs ${fmt(biltyFeeAmt)}` : '',
+        mazdooriFeeAmt > 0 ? `👷 *Mazdoori Fee:* Rs ${fmt(mazdooriFeeAmt)}` : '',
+        showPendingLine ? `⏳ *Pending Amount:* Rs ${fmt(pendingAmt)}` : '',
         `───────────────────────`,
         `📍 *Head Office:* ${officeInfo.addressEn}`,
         `📞 *Helpline:* ${officeInfo.phone}`,
@@ -304,9 +315,12 @@ export function formatBiltyWhatsAppSummary(record: BiltyRecord): string {
         `📦 *تفصیلِ سامان:* ${record.itemDescription || 'جنرل کارگو'}`,
         `📦 *تعداد:* ${record.qty || '-'} نگ / کارٹن`,
         `⚖️ *وزن:* ${record.weight || '-'} کلوگرام`,
+        record.remarks ? `📝 *ریمارکس:* ${record.remarks}` : '',
         totalAmt > 0 ? `💰 *کل کرایہ:* روپے ${fmt(totalAmt)}` : '',
         hasAdvance ? `💵 *پیشگی وصول:* روپے ${fmt(advanceAmt)}` : '',
-        hasAdvance ? `⏳ *بقایا رقم:* روپے ${fmt(pendingAmt)}` : '',
+        biltyFeeAmt > 0 ? `🧾 *بلٹی فیس:* روپے ${fmt(biltyFeeAmt)}` : '',
+        mazdooriFeeAmt > 0 ? `👷 *مزدوری:* روپے ${fmt(mazdooriFeeAmt)}` : '',
+        showPendingLine ? `⏳ *بقایا رقم:* روپے ${fmt(pendingAmt)}` : '',
         `───────────────────────`,
         `📍 *ہیڈ آفس:* ${officeInfo.addressUr}`,
         `📞 *ہیلپ لائن:* ${officeInfo.phone}`,
