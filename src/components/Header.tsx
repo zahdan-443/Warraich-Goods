@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Briefcase, Menu, Palette, Sun, Moon, Monitor, Share2, Phone, MapPin, Mail, Info, Building2, ChevronLeft, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
+import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Briefcase, Menu, Palette, Sun, Moon, Monitor, Phone, MapPin, Mail, Info, Building2, ChevronLeft, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
 import { DICTIONARY, Language, AppNotification, UserRole, BranchConfig } from '../types';
 import { CompanyLogo } from './CompanyLogo';
 import { logoIconData } from '../assets/dashboardIcons';
@@ -28,7 +28,6 @@ import {
 import { getCrashReportingConsent, setCrashReportingConsent } from '../utils/crashReportingService';
 import { isOwnerEmail } from '../utils/authUtils';
 import { APP_VERSION } from '../constants/version';
-import { PALM_STORE_URL, shareTextOrUrl } from '../utils/externalLinks';
 import { syncSystemBarsAppearance } from '../utils/systemBars';
 
 interface HeaderProps {
@@ -111,7 +110,6 @@ export const Header: React.FC<HeaderProps> = ({
   });
   const [notifPerm, setNotifPerm] = useState<NotificationPermission>('default');
   const [testSent, setTestSent] = useState(false);
-  const [copyToast, setCopyToast] = useState(false);
 
   useEffect(() => {
     if (isNotificationSupported()) {
@@ -315,38 +313,12 @@ export const Header: React.FC<HeaderProps> = ({
     showAccountDeletionModal
   ]);
 
-  const handleShareApp = async () => {
-    const shareTitle = lang === 'ur'
-      ? 'ڈرائیور دوست - روڈ فریٹ و فلیٹ مینیجر'
-      : 'Driver Dost - Road Freight, Trip & Fleet Manager';
-    const shareText = lang === 'ur'
-      ? 'ڈرائیور دوست - ٹرپ اخراجات کیلکولیٹر، ٹول ٹیکس، ڈیزل مانیٹر اور فلیٹ مینجمنٹ سسٹم۔'
-      : 'Driver Dost - Road Freight, Trip Diary, Toll Calculator & Fleet Management System.';
-    const shareUrl = PALM_STORE_URL;
-
-    const status = await shareTextOrUrl({
-      title: shareTitle,
-      text: shareText,
-      url: shareUrl,
-      dialogTitle: lang === 'ur' ? 'ڈرائیور دوست ایپ شیئر کریں' : 'Share Driver Dost App'
-    });
-    if (status === 'copied') {
-      setCopyToast(true);
-      setTimeout(() => setCopyToast(false), 2500);
-    }
-  };
-
   const unreadCount = notifications.filter(n => n.unread).length;
 
   const isOwnerUser = isOwnerEmail(userEmail);
 
   return (
     <>
-      {copyToast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-[#4a4a35] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg animate-in fade-in">
-          {lang === 'ur' ? 'ایپ کا لنک کاپی ہو گیا ہے!' : 'App link copied to clipboard!'}
-        </div>
-      )}
 
       {/* CLEAN SINGLE LINE TOP HEADER: Logo, Brand Name & Notification Bell Icon ONLY */}
       <header className="sticky top-0 z-50 bg-[#fdfbf7] dark:bg-[#16181e] border-b border-[#e2e2d5] dark:border-[#2d313b] shadow-2xs transition-all pt-[env(safe-area-inset-top,0px)]">
@@ -716,42 +688,6 @@ export const Header: React.FC<HeaderProps> = ({
                     <Shield className="w-4 h-4 text-[#c59b27]" />
                     <span>{lang === 'ur' ? 'ایکسپورٹ پرائیویسی مینیو کھولیں' : 'Open Export Privacy Controls'}</span>
                   </button>
-                </div>
-
-                {/* SECOND LAST ITEM: SHARE APP PROMINENT CARD */}
-                <div className="p-4 rounded-3xl bg-emerald-50/90 dark:bg-[#15231c] border border-emerald-200 dark:border-emerald-800/60 space-y-2.5 shadow-2xs">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a2e24] border border-emerald-200 dark:border-emerald-800/60 shadow-2xs text-emerald-700 dark:text-emerald-400 shrink-0">
-                      <Share2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="font-serif font-bold text-sm text-emerald-950 dark:text-emerald-200">
-                        {lang === 'ur' ? 'ایپ شیئر کریں' : 'Share Driver Dost App'}
-                      </div>
-                      <div className="text-[11px] text-emerald-700 dark:text-emerald-400/90">
-                        {lang === 'ur' ? 'اپنے دوستوں اور ڈرائیور بھائیوں کے ساتھ ایپ شیئر کریں' : 'Send app link to drivers & fellow transporters'}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      handleCloseMenu();
-                      handleShareApp();
-                    }}
-                    className="w-full min-h-[44px] py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
-                  >
-                    <Share2 className="w-4 h-4 text-emerald-200 shrink-0" />
-                    <span>{lang === 'ur' ? 'ایپ کا لنک شیئر کریں (پام اسٹور)' : 'Share App Link (Palm Store)'}</span>
-                  </button>
-                  <a
-                    href={PALM_STORE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[44px] py-2.5 px-4 bg-[#1e3a68] hover:bg-[#162a4d] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all active:scale-95"
-                  >
-                    <Download className="w-4 h-4 text-[#f3d478] shrink-0" />
-                    <span>{lang === 'ur' ? 'پام اسٹور سے ڈرائیور دوست ڈاؤن لوڈ کریں' : 'Download Driver Dost on Palm Store'}</span>
-                  </a>
                 </div>
 
                 {/* NATIVE APP STATUS OR PWA INSTALL CARD */}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ActiveTab, Language } from '../types';
 
-export const MIN_SPLASH_DURATION_MS = 2800;
-export const MAX_SPLASH_DURATION_MS = 4500;
+export const MIN_SPLASH_DURATION_MS = 900;
+export const MAX_SPLASH_DURATION_MS = 2200;
+const FADE_DURATION_MS = 180;
 
 interface SplashScreenProps {
   onDismiss: () => void;
@@ -19,10 +20,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 }) => {
   const [fadeOut, setFadeOut] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const dismissedRef = useRef(false);
+  const mountTimeRef = useRef<number>(Date.now());
+  const dismissingRef = useRef(false);
+  const completedRef = useRef(false);
   const minElapsedRef = useRef(false);
   const syncReadyRef = useRef(Boolean(isSyncReady));
   const onDismissRef = useRef(onDismiss);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const explicitLang = (() => {
     try {
@@ -39,21 +43,36 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     onDismissRef.current = onDismiss;
   }, [onDismiss]);
 
+  const finishDismiss = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    try {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    } catch {}
+    if (typeof onDismissRef.current === 'function') {
+      onDismissRef.current();
+    }
+  }, []);
+
   const dismiss = useCallback(() => {
-    if (dismissedRef.current) return;
-    dismissedRef.current = true;
+    if (completedRef.current) return;
+    if (dismissingRef.current) {
+      // Second tap or failsafe while fade is in progress -> complete immediately
+      finishDismiss();
+      return;
+    }
+    dismissingRef.current = true;
     setFadeOut(true);
 
-    setTimeout(() => {
-      try {
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
-      } catch {}
-      if (typeof onDismissRef.current === 'function') {
-        onDismissRef.current();
-      }
-    }, 220);
-  }, []);
+    fadeTimerRef.current = setTimeout(() => {
+      finishDismiss();
+    }, FADE_DURATION_MS);
+  }, [finishDismiss]);
 
   // Dismiss once both minimum splash window and startup sync have completed
   useEffect(() => {
@@ -63,33 +82,69 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     }
   }, [isSyncReady, dismiss]);
 
-  // Single mount effect: strictly timed display (2.8s min, 4.5s max failsafe)
+  // Wall-clock resilient mount effect: guaranteed dismissal even across StrictMode or throttled WebViews
   useEffect(() => {
-    // Clean up initial HTML loader if still present
+    // Clean up initial HTML loader immediately so SplashScreen handles reveal cleanly
     try {
-      const initialLoader = document.getElementById('app-initial-loader');
-      if (initialLoader) {
-        initialLoader.remove();
+      const win = window as unknown as {
+        __wg_app_mounted?: boolean;
+        __wg_hide_initial_loader?: () => void;
+      };
+      win.__wg_app_mounted = true;
+      if (typeof win.__wg_hide_initial_loader === 'function') {
+        win.__wg_hide_initial_loader();
+      } else {
+        document.getElementById('app-initial-loader')?.remove();
       }
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
     } catch {}
+
+    const evaluateWallClock = () => {
+      if (completedRef.current) return;
+      const elapsed = Date.now() - mountTimeRef.current;
+      if (elapsed >= MIN_SPLASH_DURATION_MS) {
+        minElapsedRef.current = true;
+        if (syncReadyRef.current) {
+          dismiss();
+          return;
+        }
+      }
+      if (elapsed >= MAX_SPLASH_DURATION_MS) {
+        dismiss();
+      }
+    };
+
+    const remainingMin = Math.max(0, MIN_SPLASH_DURATION_MS - (Date.now() - mountTimeRef.current));
+    const remainingMax = Math.max(0, MAX_SPLASH_DURATION_MS - (Date.now() - mountTimeRef.current));
 
     const minTimer = setTimeout(() => {
       minElapsedRef.current = true;
       if (syncReadyRef.current) {
         dismiss();
       }
-    }, MIN_SPLASH_DURATION_MS);
+    }, remainingMin);
 
     // Guaranteed failsafe timer: under NO circumstance can splash stay visible past MAX_SPLASH_DURATION_MS
     const failsafe = setTimeout(() => {
       dismiss();
-    }, MAX_SPLASH_DURATION_MS);
+    }, remainingMax);
+
+    // Hard wall-clock heartbeat for throttled WebView / backgrounded tab wakeups
+    const watchdog = setInterval(evaluateWallClock, 250);
+    window.addEventListener('visibilitychange', evaluateWallClock);
+    window.addEventListener('focus', evaluateWallClock);
 
     return () => {
       clearTimeout(minTimer);
       clearTimeout(failsafe);
+      clearInterval(watchdog);
+      window.removeEventListener('visibilitychange', evaluateWallClock);
+      window.removeEventListener('focus', evaluateWallClock);
+      if (fadeTimerRef.current) {
+        clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
       try {
         document.body.style.overflow = '';
         document.documentElement.style.overflow = '';
@@ -127,12 +182,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       style={{
         opacity: fadeOut ? 0 : 1,
         pointerEvents: fadeOut ? 'none' : 'auto',
-        transition: 'opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
         touchAction: 'manipulation',
       }}
     >
       {/* Top Quick Skip Button */}
-      <div 
+      <div
         className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20"
         onClick={(e) => {
           e.stopPropagation();
@@ -168,7 +223,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         />
 
         {/* Subtle Brand Loading Status Bar at Bottom */}
-        <div 
+        <div
           className="absolute bottom-5 sm:bottom-8 inset-x-0 flex flex-col items-center justify-center gap-2 pointer-events-none px-4"
           dir={activeLang === 'en' ? 'ltr' : 'rtl'}
         >

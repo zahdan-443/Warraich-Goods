@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.3-r1';
+const CACHE_NAME = 'driver-dost-1.3.3-r2';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -207,10 +207,10 @@ self.addEventListener('fetch', (event) => {
     const isStandaloneHtml = /(?:^|\/)(privacy|terms|delete-account|404)\.html$/i.test(url.pathname);
     event.respondWith(
       (async () => {
-        // Attempt network first with snappy 2-second timeout
+        // Attempt network first with 4-second timeout
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2000);
+          const timeoutId = setTimeout(() => controller.abort(), 4000);
           const networkResponse = await fetch(event.request, { signal: controller.signal });
           clearTimeout(timeoutId);
 
@@ -286,6 +286,18 @@ self.addEventListener('fetch', (event) => {
       // 2. Fetch from network
       try {
         const res = await fetch(event.request);
+        const contentType = (res.headers && res.headers.get('content-type')) || '';
+        const isCodeAsset = /\.(js|mjs|css)(\?|$)/i.test(url.pathname);
+        if (isCodeAsset && (!res.ok || contentType.includes('text/html'))) {
+          // Stale cached index.html likely requested an outdated chunk hash; purge cached shell
+          const cache = await caches.open(CACHE_NAME);
+          await Promise.allSettled([
+            cache.delete('./'),
+            cache.delete('index.html'),
+            cache.delete('./index.html')
+          ]);
+          return new Response('', { status: 503, statusText: 'Stale asset invalidated' });
+        }
         if (res && (res.status === 200 || res.type === 'opaque')) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(event.request, res.clone());

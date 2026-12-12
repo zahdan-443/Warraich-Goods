@@ -197,6 +197,32 @@ export default function App() {
     }
   }, [shouldPromptLanguageOnOpen]);
 
+  // Guarantee pre-React initial loader is removed and splash cannot remain stuck at App level
+  useEffect(() => {
+    try {
+      const win = window as unknown as {
+        __wg_app_mounted?: boolean;
+        __wg_hide_initial_loader?: () => void;
+      };
+      win.__wg_app_mounted = true;
+      if (typeof win.__wg_hide_initial_loader === 'function') {
+        win.__wg_hide_initial_loader();
+      } else {
+        document.getElementById('app-initial-loader')?.remove();
+      }
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!showSplash) return;
+    const hardSplashSafetyTimer = setTimeout(() => {
+      handleDismissSplash();
+    }, 3000);
+    return () => clearTimeout(hardSplashSafetyTimer);
+  }, [showSplash, handleDismissSplash]);
+
   const handleSelectInitialLanguage = React.useCallback((selected: Language) => {
     setLang(selected);
     try {
@@ -1950,7 +1976,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative">
+    <div data-wg-mounted="1" className="min-h-screen min-h-[100dvh] bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative">
       {showSplash ? (
         <SplashScreen
           lang={lang}

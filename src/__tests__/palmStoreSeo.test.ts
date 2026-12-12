@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PALM_STORE_URL, PUBLIC_APP_SHARE_URL } from '../utils/externalLinks';
+import { PUBLIC_APP_SHARE_URL } from '../utils/externalLinks';
 
 const ROOT = process.cwd();
-const EXPECTED_PALM_URL = 'https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK';
+const REMOVED_PALM_HOST = 'palmplaystore.com';
 
-describe('Palm Store SEO, Sitemap & Share URL Integration', () => {
+describe('Splash Boot Reliability, Sitemap & Removal of Palm Store / App Share Links', () => {
   it('publishes identical updated sitemaps at repository root and public/ with all 5 public pages', () => {
     const rootSitemapPath = path.join(ROOT, 'sitemap.xml');
     const publicSitemapPath = path.join(ROOT, 'public/sitemap.xml');
@@ -31,33 +31,33 @@ describe('Palm Store SEO, Sitemap & Share URL Integration', () => {
     expect(publicXml).toContain('<lastmod>2026-11-26</lastmod>');
   });
 
-  it('includes descriptive Palm Store anchor and MobileApplication JSON-LD in index.html without Click here copy', () => {
+  it('removes all Palm Store URLs and app share links from index.html, externalLinks, Header, and HomeView', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-
-    expect(html).toContain(EXPECTED_PALM_URL);
-    expect(html).toContain('"@type": "MobileApplication"');
-    expect(html).toContain(`"installUrl": "${EXPECTED_PALM_URL}"`);
-    expect(html).toContain('Download Driver Dost on Palm Store');
+    expect(html).not.toContain(REMOVED_PALM_HOST);
+    expect(html).not.toContain('Download Driver Dost on Palm Store');
+    expect(html).not.toContain('"@type": "MobileApplication"');
     expect(html.toLowerCase()).not.toContain('click here');
-  });
 
-  it('uses the official Palm Store URL for public share links and side menu sharing instead of localhost', () => {
-    expect(PALM_STORE_URL).toBe(EXPECTED_PALM_URL);
-    expect(PUBLIC_APP_SHARE_URL).toBe(EXPECTED_PALM_URL);
+    const externalLinksSrc = fs.readFileSync(path.join(ROOT, 'src/utils/externalLinks.ts'), 'utf8');
+    expect(externalLinksSrc).not.toContain('PALM_STORE_URL');
+    expect(externalLinksSrc).not.toContain(REMOVED_PALM_HOST);
+    expect(PUBLIC_APP_SHARE_URL).toBe('https://zahdan-443.github.io/Warraich-Goods/');
 
     const headerSrc = fs.readFileSync(path.join(ROOT, 'src/components/Header.tsx'), 'utf8');
-    expect(headerSrc).toContain('PALM_STORE_URL');
-    expect(headerSrc).toContain('const shareUrl = PALM_STORE_URL;');
-    expect(headerSrc).toContain('Download Driver Dost on Palm Store');
+    expect(headerSrc).not.toContain('PALM_STORE_URL');
+    expect(headerSrc).not.toContain(REMOVED_PALM_HOST);
+    expect(headerSrc).not.toContain('Share Driver Dost App');
+    expect(headerSrc).not.toContain('Share App Link (Palm Store)');
+    expect(headerSrc).not.toContain('Download Driver Dost on Palm Store');
 
     const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/views/HomeView.tsx'), 'utf8');
-    expect(homeSrc).toContain('PALM_STORE_URL');
-    expect(homeSrc).toContain('Download Driver Dost on Palm Store');
-    expect(homeSrc).toContain('پام اسٹور سے ڈرائیور دوست ڈاؤن لوڈ کریں');
-    expect(homeSrc).not.toContain('!isNativeApp()');
+    expect(homeSrc).not.toContain('PALM_STORE_URL');
+    expect(homeSrc).not.toContain(REMOVED_PALM_HOST);
+    expect(homeSrc).not.toContain('Download Driver Dost on Palm Store');
+    expect(homeSrc).not.toContain('پام اسٹور سے ڈرائیور دوست ڈاؤن لوڈ کریں');
   });
 
-  it('shows instant pre-React splash image inside #root without flashing Palm Store links before SplashScreen mounts', () => {
+  it('includes instant pre-React splash watchdog inside #root and reliable SplashScreen dismissal without freezing', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const rootStart = html.indexOf('<div id="root"');
     const noscriptStart = html.indexOf('<noscript>');
@@ -68,12 +68,21 @@ describe('Palm Store SEO, Sitemap & Share URL Integration', () => {
     expect(rootMarkup).toContain('id="app-initial-loader"');
     expect(rootMarkup).toContain('./splash.png');
     expect(rootMarkup).not.toContain('<a');
-    expect(rootMarkup).not.toContain('Download Driver Dost on Palm Store');
+
+    expect(html).toContain('__wg_app_mounted');
+    expect(html).toContain('__wg_hide_initial_loader');
+    expect(html).toContain('wg_boot_sw_recovered');
 
     const splashSrc = fs.readFileSync(path.join(ROOT, 'src/components/SplashScreen.tsx'), 'utf8');
-    expect(splashSrc).toContain('MIN_SPLASH_DURATION_MS = 2800');
-    expect(splashSrc).toContain('MAX_SPLASH_DURATION_MS = 4500');
-    expect(splashSrc).toContain('isSyncReady');
+    expect(splashSrc).toContain('MIN_SPLASH_DURATION_MS = 900');
+    expect(splashSrc).toContain('MAX_SPLASH_DURATION_MS = 2200');
+    expect(splashSrc).toContain('mountTimeRef');
+    expect(splashSrc).toContain('visibilitychange');
+    expect(splashSrc).toContain('finishDismiss');
+
+    const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
+    expect(appSrc).toContain('hardSplashSafetyTimer');
+    expect(appSrc).toContain('handleDismissSplash');
+    expect(appSrc).toContain('__wg_app_mounted = true');
   });
 });
-

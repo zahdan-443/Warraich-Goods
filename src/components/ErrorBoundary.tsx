@@ -31,6 +31,19 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     this.setState({ errorInfo });
+    try {
+      const win = window as unknown as { __wg_hide_initial_loader?: () => void };
+      if (typeof win.__wg_hide_initial_loader === 'function') {
+        win.__wg_hide_initial_loader();
+      } else {
+        document.getElementById('app-initial-loader')?.remove();
+      }
+      document.getElementById('app-splash-screen')?.remove();
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    } catch {
+      // Ignore DOM cleanup fallback errors
+    }
     console.error('Driver Dost React ErrorBoundary caught an error:', error, errorInfo);
     try {
       logError('ErrorBoundary Catch', error, { componentStack: errorInfo?.componentStack });
