@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.3-mxk55pvq';
+const CACHE_NAME = 'driver-dost-1.3.3-mxk5wpad';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,35 +53,35 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AddaPanelView-Cjk3WHjf.js',
-  './assets/BiltyView-CUlETenU.js',
-  './assets/DashcamView-VMo4qdcO.js',
-  './assets/DriversView-BPfV_hng.js',
-  './assets/FuelLogView-C1Pw8jRp.js',
-  './assets/LedgerView-DV7hGSE5.js',
-  './assets/MapView-C2U5a4xk.js',
+    './assets/AddaPanelView-DxBrvz-s.js',
+  './assets/BiltyView-DNBuwNbv.js',
+  './assets/DashcamView-B8MdR64s.js',
+  './assets/DriversView-Cqsvt5DN.js',
+  './assets/FuelLogView-CvKu8M_q.js',
+  './assets/LedgerView--Txmf6rc.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MiniMazdaWorkspace-BacJILCe.js',
-  './assets/NavigationView-DOmZvzwq.js',
-  './assets/RoutesView-1_0tyeDF.js',
-  './assets/TollPlazaView-DxqiEg_o.js',
-  './assets/TripCostView-0Hsg55um.js',
-  './assets/VehicleAccountView-BVuhXvr6.js',
-  './assets/VehiclesView-CuhnoENl.js',
-  './assets/VerifyView-D6jUObND.js',
+  './assets/MapView-FUwuJ9QP.js',
+  './assets/MiniMazdaWorkspace-BrN6L2fw.js',
+  './assets/NavigationView-BuWnqHo6.js',
+  './assets/RoutesView-HScgTVb9.js',
+  './assets/TollPlazaView-BDoNzVhI.js',
+  './assets/TripCostView-BgjIQtSU.js',
+  './assets/VehicleAccountView-Dg2FH-7j.js',
+  './assets/VehiclesView-CAaHjsw1.js',
+  './assets/VerifyView-CWUS7Vcn.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-BPVeczLT.js',
-  './assets/index-C3XiFs8S.css',
+  './assets/index-CCAFo59a.css',
+  './assets/index-DMQiIbZr.js',
   './assets/mazda_stamp_sketch-CeWHwI4a.jpg',
-  './assets/pdfGenerator-B3Yc8bLN.js',
-  './assets/pdfHelper-CKzQGyHc.js',
-  './assets/storage-BNHq1THG.js',
+  './assets/pdfGenerator-5lUcwYH9.js',
+  './assets/pdfHelper-B2bdDDBZ.js',
+  './assets/storage-ECYIQmqr.js',
   './assets/vendor-firebase-gqTtFYg5.js',
-  './assets/vendor-pdf-CranoSLi.js',
-  './assets/vendor-react-6h9bB-nZ.js',
+  './assets/vendor-pdf-D7xuT4fT.js',
+  './assets/vendor-react-CGh0pE5p.js',
   './assets/web-BdekSGfl.js',
-  './assets/web-CoP36RIF.js',
   './assets/web-DNNC4F5d.js',
+  './assets/web-DdRAotgJ.js',
   './assets/web-DhqXZkIq.js'
 ];
 
@@ -236,10 +236,10 @@ self.addEventListener('fetch', (event) => {
     const isStandaloneHtml = /(?:^|\/)(privacy|terms|delete-account|404)\.html$/i.test(url.pathname);
     event.respondWith(
       (async () => {
-        // Attempt network first with snappy 2-second timeout
+        // Attempt network first with 4-second timeout
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2000);
+          const timeoutId = setTimeout(() => controller.abort(), 4000);
           const networkResponse = await fetch(event.request, { signal: controller.signal });
           clearTimeout(timeoutId);
 
@@ -315,6 +315,18 @@ self.addEventListener('fetch', (event) => {
       // 2. Fetch from network
       try {
         const res = await fetch(event.request);
+        const contentType = (res.headers && res.headers.get('content-type')) || '';
+        const isCodeAsset = /\.(js|mjs|css)(\?|$)/i.test(url.pathname);
+        if (isCodeAsset && (!res.ok || contentType.includes('text/html'))) {
+          // Stale cached index.html likely requested an outdated chunk hash; purge cached shell
+          const cache = await caches.open(CACHE_NAME);
+          await Promise.allSettled([
+            cache.delete('./'),
+            cache.delete('index.html'),
+            cache.delete('./index.html')
+          ]);
+          return new Response('', { status: 503, statusText: 'Stale asset invalidated' });
+        }
         if (res && (res.status === 200 || res.type === 'opaque')) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(event.request, res.clone());

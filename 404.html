@@ -93,32 +93,9 @@
           "name": "Driver Dost",
           "alternateName": "ڈرائیور دوست",
           "url": "https://zahdan-443.github.io/Warraich-Goods/",
-          "sameAs": ["https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK"],
           "applicationCategory": "BusinessApplication",
           "operatingSystem": "All",
           "browserRequirements": "Requires JavaScript. Requires HTML5.",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "PKR"
-          },
-          "author": {
-            "@type": "Organization",
-            "name": "Warraich Goods Transport Company",
-            "url": "https://warraichgoods.eu.cc/"
-          }
-        },
-        {
-          "@type": "MobileApplication",
-          "@id": "https://zahdan-443.github.io/Warraich-Goods/#android-app",
-          "name": "Driver Dost",
-          "alternateName": "ڈرائیور دوست",
-          "url": "https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK",
-          "installUrl": "https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK",
-          "downloadUrl": "https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK",
-          "sameAs": ["https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK"],
-          "applicationCategory": "BusinessApplication",
-          "operatingSystem": "Android",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -137,8 +114,7 @@
           "alternateName": "وڑائچ گڈز ٹرانسپورٹ کمپنی",
           "url": "https://warraichgoods.eu.cc/",
           "sameAs": [
-            "https://zahdan-443.github.io/Warraich-Goods/",
-            "https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK"
+            "https://zahdan-443.github.io/Warraich-Goods/"
           ],
           "logo": "https://zahdan-443.github.io/Warraich-Goods/logo.png"
         }
@@ -206,10 +182,10 @@
         });
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-BPVeczLT.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/vendor-react-6h9bB-nZ.js">
+    <script type="module" crossorigin src="./assets/index-DMQiIbZr.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-CGh0pE5p.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-firebase-gqTtFYg5.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-C3XiFs8S.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CCAFo59a.css">
   </head>
   <body class="bg-[#fdfbf7] text-[#4a4a35] font-sans antialiased min-h-full selection:bg-[#8b9d77] selection:text-white">
     <div id="root" class="min-h-screen flex flex-col">
@@ -225,6 +201,18 @@
       </div>
       <script>
         (function() {
+          window.__wg_app_mounted = false;
+          window.__wg_hide_initial_loader = function() {
+            try {
+              var loader = document.getElementById('app-initial-loader');
+              if (loader && loader.parentNode) {
+                loader.parentNode.removeChild(loader);
+              }
+              if (document.body) document.body.style.overflow = '';
+              if (document.documentElement) document.documentElement.style.overflow = '';
+            } catch (_) {}
+          };
+
           try {
             var q = window.location.search || '';
             if (/[?&](page|view|bilty|biltyNo|vdata)=/i.test(q)) {
@@ -232,6 +220,80 @@
               if (el) el.style.display = 'none';
             }
           } catch (_) {}
+
+          function attemptBootRecovery(reason) {
+            if (window.__wg_app_mounted) return;
+            try {
+              var hasSwController = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+              var alreadyRecovered = false;
+              try {
+                alreadyRecovered = sessionStorage.getItem('wg_boot_sw_recovered') === '1';
+              } catch (_) {}
+
+              if (hasSwController && !alreadyRecovered && (typeof navigator === 'undefined' || navigator.onLine)) {
+                try {
+                  sessionStorage.setItem('wg_boot_sw_recovered', '1');
+                } catch (_) {}
+                Promise.all([
+                  navigator.serviceWorker.getRegistrations().then(function(regs) {
+                    return Promise.all(regs.map(function(r) { return r.unregister(); }));
+                  }).catch(function() {}),
+                  (typeof caches !== 'undefined'
+                    ? caches.keys().then(function(keys) {
+                        return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+                      }).catch(function() {})
+                    : Promise.resolve())
+                ]).finally(function() {
+                  window.location.reload();
+                });
+                return;
+              }
+            } catch (_) {}
+
+            window.__wg_hide_initial_loader();
+            try {
+              var root = document.getElementById('root');
+              if (root && !root.querySelector('[data-wg-mounted="1"]') && !document.getElementById('wg-boot-fallback')) {
+                var box = document.createElement('div');
+                box.id = 'wg-boot-fallback';
+                box.style.cssText = 'min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#fdfbf7;color:#4a4a35;font-family:sans-serif;gap:12px;';
+                box.innerHTML =
+                  '<h2 style="margin:0;font-size:18px;font-weight:700;">Driver Dost · ڈرائیور دوست</h2>' +
+                  '<p style="margin:0;font-size:13px;color:#5a5a40;max-width:340px;">' +
+                  (reason ? 'ایپ لوڈ ہونے میں تاخیر ہوئی ہے۔ براہ کرم دوبارہ لوڈ کریں۔<br/>App took too long to start. Please reload.' : 'Please reload the app.') +
+                  '</p>' +
+                  '<button type="button" id="wg-boot-reload-btn" style="padding:10px 20px;border:none;border-radius:12px;background:#1e3a68;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Reload · دوبارہ لوڈ کریں</button>';
+                root.appendChild(box);
+                var btn = document.getElementById('wg-boot-reload-btn');
+                if (btn) {
+                  btn.addEventListener('click', function() {
+                    if ('serviceWorker' in navigator) {
+                      navigator.serviceWorker.getRegistrations().then(function(regs) {
+                        regs.forEach(function(r) { r.unregister(); });
+                      }).catch(function() {});
+                    }
+                    window.location.reload();
+                  });
+                }
+              }
+            } catch (_) {}
+          }
+
+          window.addEventListener('error', function(event) {
+            if (window.__wg_app_mounted) return;
+            var target = event && event.target;
+            var isAssetTag = target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK');
+            var msg = (event && event.message) || '';
+            if (isAssetTag || /chunk|module|import|syntaxerror/i.test(msg)) {
+              attemptBootRecovery('asset_error');
+            }
+          }, true);
+
+          setTimeout(function() {
+            if (!window.__wg_app_mounted) {
+              attemptBootRecovery('timeout');
+            }
+          }, 5500);
         })();
       </script>
     </div>
@@ -241,16 +303,6 @@
         <p class="text-sm text-[#62774f]">
           Bilingual (Urdu &amp; English) road freight calculator, toll estimation, route weather, and fleet management utility by Warraich Goods Transport Company.
         </p>
-        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="https://palmplaystore.com/detail/com.warraichgoods.driverdost?country=PK"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1e3a68] text-white text-sm font-bold shadow-sm hover:bg-[#162a4d] transition-colors"
-          >
-            Download Driver Dost on Palm Store · پام اسٹور سے ڈرائیور دوست ڈاؤن لوڈ کریں
-          </a>
-        </div>
         <footer class="pt-4 text-xs text-[#8e8e75] flex flex-wrap items-center justify-center gap-4">
           <a href="privacy.html" class="hover:underline">Privacy Policy</a>
           <a href="terms.html" class="hover:underline">Terms of Use</a>
