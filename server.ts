@@ -144,13 +144,32 @@ function setWeatherCache(key: string, data: unknown): void {
 }
 
 app.get('/api/weather', async (req, res) => {
-  const lat = Number(req.query.latitude);
-  const lon = Number(req.query.longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+  const rawLat = String(req.query.latitude || '').trim();
+  const rawLon = String(req.query.longitude || '').trim();
+  const latParts = rawLat.split(',').map((s) => s.trim()).filter(Boolean);
+  const lonParts = rawLon.split(',').map((s) => s.trim()).filter(Boolean);
+
+  if (
+    latParts.length === 0 ||
+    latParts.length !== lonParts.length ||
+    latParts.length > 50
+  ) {
     return res.status(400).json({ error: 'Valid numeric latitude and longitude required' });
   }
 
-  const cacheKey = `${lat.toFixed(4)}_${lon.toFixed(4)}`;
+  const lats = latParts.map(Number);
+  const lons = lonParts.map(Number);
+  const allValid = lats.every((lat, i) => {
+    const lon = lons[i];
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  });
+  if (!allValid) {
+    return res.status(400).json({ error: 'Valid numeric latitude and longitude required' });
+  }
+
+  const normalizedLat = lats.map((n) => n.toFixed(4)).join(',');
+  const normalizedLon = lons.map((n) => n.toFixed(4)).join(',');
+  const cacheKey = `${normalizedLat}_${normalizedLon}`;
   const cached = weatherCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < WEATHER_CACHE_TTL) {
     return res.json(cached.data);
@@ -158,8 +177,8 @@ app.get('/api/weather', async (req, res) => {
 
   try {
     const params = new URLSearchParams({
-      latitude: String(lat),
-      longitude: String(lon),
+      latitude: normalizedLat,
+      longitude: normalizedLon,
       current: 'temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility',
       hourly: 'precipitation_probability',
       forecast_days: '1',
@@ -189,7 +208,7 @@ app.get('/api/weather', async (req, res) => {
   }
 });
 
-// Pakistan Fuel Prices Proxy Endpoint (Official PSO POL Archives with 30-min cache)
+// Pakistan Fuel Prices Proxy Endpoint (PSO POL Archives + OGRA JSON fallbacks with 30-min cache)
 let fuelProxyCache: { timestamp: number; data: Record<string, unknown> } | null = null;
 const FUEL_PROXY_TTL = 30 * 60 * 1000;
 
@@ -198,9 +217,10 @@ app.get('/api/fuel-prices', async (_req, res) => {
     return res.json(fuelProxyCache.data);
   }
 
+  // 1. Try Official PSO POL Archives HTML
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 6000);
     const psoRes = await fetch('https://psopk.com/fuel-prices/pol/archives', {
       signal: controller.signal
     });
@@ -237,6 +257,67 @@ app.get('/api/fuel-prices', async (_req, res) => {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn('PSO archive proxy notice:', message);
+  }
+
+  // 2. Fallback server-side to OGRA JSON providers (avoids browser CORS issues)
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const ekRes = await fetch('https://eklitre.pk/v2/latest', { signal: controller.signal });
+    clearTimeout(timeout);
+    if (ekRes.ok) {
+      const ekJson = (await ekRes.json()) as {
+        day?: {
+          effective_date?: string;
+          products?: Record<string, { pump_price?: number }>;
+        };
+      };
+      const products = ekJson?.day?.products;
+      if (products?.diesel?.pump_price && products?.petrol?.pump_price) {
+        const payload = {
+          diesel: Number(products.diesel.pump_price).toFixed(2),
+          petrol: Number(products.petrol.pump_price).toFixed(2),
+          ldo: products.light_diesel?.pump_price ? Number(products.light_diesel.pump_price).toFixed(2) : undefined,
+          kerosene: products.kerosene?.pump_price ? Number(products.kerosene.pump_price).toFixed(2) : undefined,
+          effectiveDate: ekJson.day?.effective_date || '',
+          source: 'OGRA / PSO (eklitre.pk)'
+        };
+        fuelProxyCache = { timestamp: Date.now(), data: payload };
+        return res.json(payload);
+      }
+    }
+  } catch {
+    // try next fallback
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const aoRes = await fetch('https://api2.autoones.com/api/fuel-prices', { signal: controller.signal });
+    clearTimeout(timeout);
+    if (aoRes.ok) {
+      const aoJson = (await aoRes.json()) as {
+        prices?: Array<{ slug?: string; price_pkr?: number; effective_date?: string }>;
+      };
+      const prices = Array.isArray(aoJson?.prices) ? aoJson.prices : [];
+      const findSlug = (s: string) => prices.find((p) => String(p?.slug || '').toLowerCase() === s);
+      const diesel = findSlug('diesel');
+      const petrol = findSlug('petrol');
+      if (diesel?.price_pkr && petrol?.price_pkr) {
+        const payload = {
+          diesel: Number(diesel.price_pkr).toFixed(2),
+          petrol: Number(petrol.price_pkr).toFixed(2),
+          ldo: findSlug('ldo')?.price_pkr ? Number(findSlug('ldo')!.price_pkr).toFixed(2) : undefined,
+          kerosene: findSlug('kerosene')?.price_pkr ? Number(findSlug('kerosene')!.price_pkr).toFixed(2) : undefined,
+          effectiveDate: diesel.effective_date || petrol.effective_date || '',
+          source: 'OGRA (api2.autoones.com)'
+        };
+        fuelProxyCache = { timestamp: Date.now(), data: payload };
+        return res.json(payload);
+      }
+    }
+  } catch {
+    // ignore fallback error
   }
 
   if (fuelProxyCache) {

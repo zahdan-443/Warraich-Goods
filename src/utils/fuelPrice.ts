@@ -619,10 +619,7 @@ export async function fetchLiveFuelPrices(
       };
 
       const requests: Array<Promise<ParsedProviderResult | null>> = [
-        fetchEklitreLatest(),
-        fetchJsonWithTimeout('https://api2.autoones.com/api/fuel-prices', 8000)
-          .then(parseAutoonesPayload)
-          .catch(() => null)
+        fetchEklitreLatest()
       ];
 
       if (
@@ -641,6 +638,15 @@ export async function fetchLiveFuelPrices(
       const settled = await Promise.all(requests);
       for (const item of settled) {
         if (item) candidates.push(item);
+      }
+
+      if (candidates.length === 0) {
+        const autoonesFallback = await fetchJsonWithTimeout('https://api2.autoones.com/api/fuel-prices', 8000)
+          .then(parseAutoonesPayload)
+          .catch(() => null);
+        if (autoonesFallback) {
+          candidates.push(autoonesFallback);
+        }
       }
     }
 

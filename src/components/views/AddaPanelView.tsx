@@ -192,11 +192,11 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
     );
   }, [isCreator, callerCleanEmail, activeBranch, userBranchAccess]);
 
-  const canManageStaff = isCreator || isBranchOwnerUser || Boolean(branchPermissions.manageBranchStaff);
+  const canManageStaff = isCreator || isBranchOwnerUser || Boolean(branchPermissions?.manageBranchStaff);
   const canEditCompany = isCreator || isBranchOwnerUser;
-  const canViewAllBilties = isCreator || Boolean(branchPermissions.viewAllBilties);
+  const canViewAllBilties = isCreator || Boolean(branchPermissions?.viewAllBilties);
   const canSearchBilties =
-    canViewAllBilties || Boolean(branchPermissions.createBilty || branchPermissions.editDeleteBilty);
+    canViewAllBilties || Boolean(branchPermissions?.createBilty || branchPermissions?.editDeleteBilty);
 
   const [subModule, setSubModule] = useState<AddaSubModule>('hub');
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
