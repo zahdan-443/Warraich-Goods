@@ -1,6 +1,7 @@
 import type { ActiveTab } from '../types';
 
 export const DOUBLE_BACK_EXIT_WINDOW_MS = 2000;
+export const HOME_RETURN_COOLDOWN_MS = 750;
 const MAX_TAB_HISTORY_LENGTH = 30;
 
 /**
@@ -67,22 +68,40 @@ export function popTabHistory(
 
 /**
  * Evaluates whether pressing Back should exit the application.
- * Guarantees exit can ONLY happen when already on Dashboard ('home')
+ * Guarantees exit can ONLY happen when already settled on Dashboard ('home')
  * and pressed twice within `windowMs` (default 2000ms).
+ * Any press within `homeCooldownMs` after returning from an inner page is absorbed cleanly.
  */
 export function evaluateDoubleBackExit(params: {
   activeTab: ActiveTab;
   lastPressTs: number;
   now: number;
   windowMs?: number;
+  returnedToHomeAt?: number;
+  homeCooldownMs?: number;
 }): {
   shouldExit: boolean;
   showToast: boolean;
   nextLastPressTs: number;
 } {
-  const { activeTab, lastPressTs, now, windowMs = DOUBLE_BACK_EXIT_WINDOW_MS } = params;
+  const {
+    activeTab,
+    lastPressTs,
+    now,
+    windowMs = DOUBLE_BACK_EXIT_WINDOW_MS,
+    returnedToHomeAt = 0,
+    homeCooldownMs = HOME_RETURN_COOLDOWN_MS
+  } = params;
 
   if (activeTab !== 'home') {
+    return {
+      shouldExit: false,
+      showToast: false,
+      nextLastPressTs: 0
+    };
+  }
+
+  if (returnedToHomeAt > 0 && now - returnedToHomeAt < homeCooldownMs) {
     return {
       shouldExit: false,
       showToast: false,
@@ -139,6 +158,7 @@ export function pushUserActivatedBackSlot(label?: string): void {
       '',
       baseUrl
     );
+    window.dispatchEvent(new CustomEvent('wg:ua-history-slot'));
   } catch {
     // Ignore history errors in restricted embedded contexts
   }

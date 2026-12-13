@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DOUBLE_BACK_EXIT_WINDOW_MS,
+  HOME_RETURN_COOLDOWN_MS,
   evaluateDoubleBackExit,
   popTabHistory,
   pushTabHistory
@@ -55,8 +56,8 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(stack).toEqual(['home']);
   });
 
-  it('enforces double-back exit ONLY on Dashboard (home) within 2000ms window', () => {
-    // Non-home tabs must NEVER trigger exit even with recent timestamp
+  it('enforces double-back exit ONLY after settling on Dashboard (home) within 2000ms window', () => {
+    // Non-home tabs (including Adda Counter / addaPanel) must NEVER trigger exit even with recent timestamp
     const nonHomePress = evaluateDoubleBackExit({
       activeTab: 'addaPanel',
       lastPressTs: 1000,
@@ -68,25 +69,55 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
       nextLastPressTs: 0
     });
 
-    // First Back press on home shows exit toast and records timestamp
-    const firstHomePress = evaluateDoubleBackExit({
+    // Rapid second press of a double-back started on Adda Counter (within HOME_RETURN_COOLDOWN_MS)
+    // must NEVER exit and must NOT arm the exit toast yet
+    const returnedAt = 5000;
+    const quickFollowUpAfterAdda = evaluateDoubleBackExit({
       activeTab: 'home',
       lastPressTs: 0,
-      now: 5000
+      now: returnedAt + 250,
+      returnedToHomeAt: returnedAt
     });
-    expect(firstHomePress).toEqual({
+    expect(quickFollowUpAfterAdda).toEqual({
       shouldExit: false,
-      showToast: true,
-      nextLastPressTs: 5000
+      showToast: false,
+      nextLastPressTs: 0
     });
 
-    // Second Back press within 2000ms exits
-    const secondQuickPress = evaluateDoubleBackExit({
+    // Even a rapid 3rd tap within cooldown still must not exit
+    const rapidThirdTap = evaluateDoubleBackExit({
       activeTab: 'home',
-      lastPressTs: firstHomePress.nextLastPressTs,
-      now: 5000 + DOUBLE_BACK_EXIT_WINDOW_MS - 1
+      lastPressTs: quickFollowUpAfterAdda.nextLastPressTs,
+      now: returnedAt + HOME_RETURN_COOLDOWN_MS - 1,
+      returnedToHomeAt: returnedAt
     });
-    expect(secondQuickPress).toEqual({
+    expect(rapidThirdTap).toEqual({
+      shouldExit: false,
+      showToast: false,
+      nextLastPressTs: 0
+    });
+
+    // Once settled on Main Dashboard (>= HOME_RETURN_COOLDOWN_MS), 1st press shows exit toast
+    const firstHomePressAfterReturn = evaluateDoubleBackExit({
+      activeTab: 'home',
+      lastPressTs: 0,
+      now: returnedAt + HOME_RETURN_COOLDOWN_MS,
+      returnedToHomeAt: returnedAt
+    });
+    expect(firstHomePressAfterReturn).toEqual({
+      shouldExit: false,
+      showToast: true,
+      nextLastPressTs: returnedAt + HOME_RETURN_COOLDOWN_MS
+    });
+
+    // 2nd press on Main Dashboard within 2000ms exits
+    const secondHomePressAfterReturn = evaluateDoubleBackExit({
+      activeTab: 'home',
+      lastPressTs: firstHomePressAfterReturn.nextLastPressTs,
+      now: returnedAt + HOME_RETURN_COOLDOWN_MS + 350,
+      returnedToHomeAt: returnedAt
+    });
+    expect(secondHomePressAfterReturn).toEqual({
       shouldExit: true,
       showToast: false,
       nextLastPressTs: 0
@@ -146,7 +177,7 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(step5.nextRoute).toEqual(ROOT_WORKSPACE_ROUTE);
   });
 
-  it('keeps App.tsx unified history guard, user-activated push slots, and non-exiting popstate on Capacitor', () => {
+  it('keeps App.tsx unified history guard, home cooldown, StrictMode listener guard, and non-exiting popstate on Capacitor', () => {
     const appSrc = readProjectFile('src/App.tsx');
     const addaSrc = readProjectFile('src/components/views/AddaPanelView.tsx');
     const wmmSrc = readProjectFile('src/miniMazda/components/MiniMazdaWorkspace.tsx');
@@ -158,6 +189,10 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(appSrc).toContain("syncHistoryGuard(target, target === 'home' ? 'replace' : 'push')");
     expect(appSrc).toContain('onBackToDashboard={handleUiStepBack}');
     expect(appSrc).toContain('onStepBack={handleUiStepBack}');
+    expect(appSrc).toContain('returnedToHomeAtRef');
+    expect(appSrc).toContain('HOME_RETURN_COOLDOWN_MS');
+    expect(appSrc).toContain('userActivatedGuardCountRef');
+    expect(appSrc).toContain('if (disposed)');
 
     const popStart = appSrc.indexOf('const handlePopState = () => {');
     const popEnd = appSrc.indexOf("window.addEventListener('popstate', handlePopState)");

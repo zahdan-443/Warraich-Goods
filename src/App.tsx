@@ -137,7 +137,8 @@ import {
   pushTabHistory,
   popTabHistory,
   evaluateDoubleBackExit,
-  dispatchModalBackEvent
+  dispatchModalBackEvent,
+  HOME_RETURN_COOLDOWN_MS
 } from './utils/backNavigation';
 
 export default function App() {
@@ -461,7 +462,8 @@ export default function App() {
   const tabHistoryRef = useRef<ActiveTab[]>(['home']);
   const exitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastNativeBackAtRef = useRef<number>(0);
-  const hasUserActivatedHistoryRef = useRef<boolean>(false);
+  const returnedToHomeAtRef = useRef<number>(0);
+  const userActivatedGuardCountRef = useRef<number>(0);
   const explicitSignOutRef = useRef<boolean>(false);
 
   const resetExitToastState = React.useCallback(() => {
@@ -553,31 +555,39 @@ export default function App() {
         : '#home';
       window.history.replaceState({ __wgRoot: true, tab: 'home' }, '', rootUrl);
       syncHistoryGuard(resolvedInitialTab, 'push');
+      userActivatedGuardCountRef.current = 0;
     } catch {}
 
-    // Arm a user-activated browser history slot on the first gesture while at Dashboard
-    // so Chrome/Android WebView's History Manipulation Intervention never skips Back.
+    // Keep up to 2 user-activated browser history guard slots refreshed on real interactions
+    // so Chrome/Android WebView's History Manipulation Intervention never skips past inner tabs on double-back.
     const armUserActivatedGuard = () => {
-      if (hasUserActivatedHistoryRef.current) return;
-      hasUserActivatedHistoryRef.current = true;
-      if (activeTabRef.current === 'home') {
-        syncHistoryGuard('home', 'push');
+      if (Capacitor.isNativePlatform()) return;
+      if (userActivatedGuardCountRef.current < 2) {
+        syncHistoryGuard(activeTabRef.current || 'home', 'push');
+        userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
       }
     };
-    window.addEventListener('pointerdown', armUserActivatedGuard, { once: true, passive: true });
-    window.addEventListener('keydown', armUserActivatedGuard, { once: true, passive: true });
+    const onUaHistorySlot = () => {
+      userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
+    };
+    window.addEventListener('pointerdown', armUserActivatedGuard, { capture: true, passive: true });
+    window.addEventListener('keydown', armUserActivatedGuard, { capture: true, passive: true });
+    window.addEventListener('wg:ua-history-slot', onUaHistorySlot);
     return () => {
-      window.removeEventListener('pointerdown', armUserActivatedGuard);
-      window.removeEventListener('keydown', armUserActivatedGuard);
+      window.removeEventListener('pointerdown', armUserActivatedGuard, { capture: true });
+      window.removeEventListener('keydown', armUserActivatedGuard, { capture: true });
+      window.removeEventListener('wg:ua-history-slot', onUaHistorySlot);
     };
   }, [syncHistoryGuard]);
 
   const handleNavigate = (newTab: ActiveTab | string, subSection?: string) => {
     const target = (newTab === 'vehicles' ? 'vehicle' : newTab) as ActiveTab;
-    hasUserActivatedHistoryRef.current = true;
     resetExitToastState();
 
     if (isStoreBuild && target === 'dashcam') {
+      if (activeTabRef.current !== 'home') {
+        returnedToHomeAtRef.current = Date.now();
+      }
       tabHistoryRef.current = ['home'];
       activeTabRef.current = 'home';
       setActiveTab('home');
@@ -598,12 +608,24 @@ export default function App() {
       setAddaInitialAction(null);
     }
     if (target !== activeTabRef.current) {
+      const prevTab = activeTabRef.current;
+      if (target === 'home' && prevTab !== 'home') {
+        returnedToHomeAtRef.current = Date.now();
+      } else if (target !== 'home' && !Capacitor.isNativePlatform()) {
+        while (userActivatedGuardCountRef.current < 2) {
+          syncHistoryGuard(prevTab || 'home', 'push');
+          userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
+        }
+      }
       tabHistoryRef.current = pushTabHistory(tabHistoryRef.current, target);
       activeTabRef.current = target;
       setActiveTab(target);
       // Push a real user-activated history entry when leaving Dashboard or navigating deeper
       // so hardware/browser Back always steps back one page instead of exiting on Adda Panel.
       syncHistoryGuard(target, target === 'home' ? 'replace' : 'push');
+      if (target !== 'home' && !Capacitor.isNativePlatform()) {
+        userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
+      }
       try {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch {}
@@ -631,9 +653,13 @@ export default function App() {
   showLangPickerRef.current = showLangPicker;
 
   const stepBackOneTab = React.useCallback((): ActiveTab => {
-    const res = popTabHistory(tabHistoryRef.current, activeTabRef.current);
+    const prevTab = activeTabRef.current;
+    const res = popTabHistory(tabHistoryRef.current, prevTab);
     tabHistoryRef.current = res.nextStack;
     activeTabRef.current = res.nextTab;
+    if (res.nextTab === 'home' && prevTab !== 'home') {
+      returnedToHomeAtRef.current = Date.now();
+    }
     setActiveTab(res.nextTab);
     resetExitToastState();
     try {
@@ -713,11 +739,13 @@ export default function App() {
         return { exited: false, currentTab: 'home' };
       }
 
-      // Priority 3: On Dashboard ('home'), require double Back press within 2 seconds to exit app
+      // Priority 3: On Dashboard ('home'), require double Back press within 2 seconds AFTER settling on Dashboard
       const exitDecision = evaluateDoubleBackExit({
-        activeTab: 'home',
+        activeTab: activeTabRef.current,
         lastPressTs: lastBackPressTime.current,
-        now: Date.now()
+        now: Date.now(),
+        returnedToHomeAt: returnedToHomeAtRef.current,
+        homeCooldownMs: HOME_RETURN_COOLDOWN_MS
       });
       lastBackPressTime.current = exitDecision.nextLastPressTs;
 
@@ -726,17 +754,21 @@ export default function App() {
         return { exited: true, currentTab: 'home' };
       }
 
-      setExitToast(true);
-      if ('vibrate' in navigator) {
-        try { navigator.vibrate(25); } catch {}
-      }
-      if (exitToastTimerRef.current) {
-        clearTimeout(exitToastTimerRef.current);
-      }
-      exitToastTimerRef.current = setTimeout(() => {
+      if (exitDecision.showToast) {
+        setExitToast(true);
+        if ('vibrate' in navigator) {
+          try { navigator.vibrate(25); } catch {}
+        }
+        if (exitToastTimerRef.current) {
+          clearTimeout(exitToastTimerRef.current);
+        }
+        exitToastTimerRef.current = setTimeout(() => {
+          setExitToast(false);
+          exitToastTimerRef.current = null;
+        }, 2000);
+      } else {
         setExitToast(false);
-        exitToastTimerRef.current = null;
-      }, 2000);
+      }
       return { exited: false, currentTab: 'home' };
     },
     [resetExitToastState, stepBackOneTab]
@@ -758,7 +790,8 @@ export default function App() {
       }).catch(() => {});
     }
 
-    // 2. Android Hardware / Gesture Back Button handling (Single permanent listener)
+    // 2. Android Hardware / Gesture Back Button handling (Single permanent listener, StrictMode-safe)
+    let disposed = false;
     let removeCapListener: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
       CapApp.addListener('backButton', () => {
@@ -767,12 +800,19 @@ export default function App() {
           CapApp.exitApp();
         }
       }).then((handle) => {
-        removeCapListener = () => handle.remove();
+        if (disposed) {
+          void handle.remove().catch(() => {});
+          return;
+        }
+        removeCapListener = () => {
+          void handle.remove().catch(() => {});
+        };
       }).catch(() => {});
     }
 
-    // 3. Web / PWA browser popstate handling with permanent 2-slot guard
+    // 3. Web / PWA browser popstate handling with permanent user-activated guard
     const handlePopState = () => {
+      userActivatedGuardCountRef.current = Math.max(0, userActivatedGuardCountRef.current - 1);
       if (Capacitor.isNativePlatform() && Date.now() - lastNativeBackAtRef.current < 500) {
         return;
       }
@@ -791,6 +831,7 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
 
     return () => {
+      disposed = true;
       window.removeEventListener('popstate', handlePopState);
       if (removeCapListener) removeCapListener();
       if (exitToastTimerRef.current) {
@@ -1140,16 +1181,20 @@ export default function App() {
   // Route protection: if active tab is bilty/addaPanel and user is not authorized, redirect to home
   useEffect(() => {
     if (activeTab === 'bilty' && !isBiltyAuthorized) {
+      returnedToHomeAtRef.current = Date.now();
       tabHistoryRef.current = ['home'];
       activeTabRef.current = 'home';
       setActiveTab('home');
+      resetExitToastState();
     }
     if (activeTab === 'addaPanel' && !isBiltyAuthorized && !canManageBranchStaff) {
+      returnedToHomeAtRef.current = Date.now();
       tabHistoryRef.current = ['home'];
       activeTabRef.current = 'home';
       setActiveTab('home');
+      resetExitToastState();
     }
-  }, [activeTab, isBiltyAuthorized, canManageBranchStaff]);
+  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, resetExitToastState]);
 
   // Real Network Connectivity and Ambient Auto-Sync Engine
   useEffect(() => {
@@ -1696,16 +1741,20 @@ export default function App() {
   // Route Protection for Bilty Generator & Adda Panel
   useEffect(() => {
     if (activeTab === 'bilty' && !isBiltyAuthorized) {
+      returnedToHomeAtRef.current = Date.now();
       tabHistoryRef.current = ['home'];
       activeTabRef.current = 'home';
       setActiveTab('home');
+      resetExitToastState();
     }
     if (activeTab === 'addaPanel' && !isBiltyAuthorized && !canManageBranchStaff) {
+      returnedToHomeAtRef.current = Date.now();
       tabHistoryRef.current = ['home'];
       activeTabRef.current = 'home';
       setActiveTab('home');
+      resetExitToastState();
     }
-  }, [activeTab, isBiltyAuthorized, canManageBranchStaff]);
+  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, resetExitToastState]);
 
   // Sync lang class to body
   useEffect(() => {
