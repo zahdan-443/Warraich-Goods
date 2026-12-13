@@ -217,12 +217,8 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
     formatMobileWithDash(ph)
   );
   const formattedPatronPhone = formatMobileWithDash(st.patronPhone || '');
-  const senderDisplay = [bilty.senderName, formattedSenderPhone]
-    .filter(Boolean)
-    .join(' · ');
-  const receiverDisplay = [bilty.receiverName, formattedReceiverPhone]
-    .filter(Boolean)
-    .join(' · ');
+  const hasSenderDetails = Boolean(bilty.senderName || formattedSenderPhone);
+  const hasReceiverDetails = Boolean(bilty.receiverName || formattedReceiverPhone);
 
   const titleTrimmed = (st.brandTitleUrdu || '').trim();
   const hasSamundriSuffix =
@@ -543,16 +539,54 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                 <span className="font-nastaliq w-[92px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                   بھیجنے والے:
                 </span>
-                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900">
-                  {senderDisplay}
+                <span
+                  data-testid="wmm-sender-display"
+                  className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900"
+                >
+                  {hasSenderDetails && (
+                    <>
+                      {bilty.senderName && <span>{bilty.senderName}</span>}
+                      {bilty.senderName && formattedSenderPhone && (
+                        <span className="mx-1.5 text-slate-500" aria-hidden="true">·</span>
+                      )}
+                      {formattedSenderPhone && (
+                        <span
+                          dir="ltr"
+                          style={{ unicodeBidi: 'isolate' }}
+                          className="inline-block font-mono text-[13.5px] font-bold text-slate-900 tabular-nums"
+                        >
+                          {formattedSenderPhone}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </span>
               </div>
               <div className="col-span-6 flex items-baseline gap-1.5">
                 <span className="font-nastaliq w-[92px] shrink-0 text-right text-[13.5px] font-bold leading-[1.65] text-[#dc2626]">
                   وصول کرنے والے:
                 </span>
-                <span className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900">
-                  {receiverDisplay}
+                <span
+                  data-testid="wmm-receiver-display"
+                  className="min-h-[22px] min-w-0 flex-1 truncate border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14.5px] font-bold text-slate-900"
+                >
+                  {hasReceiverDetails && (
+                    <>
+                      {bilty.receiverName && <span>{bilty.receiverName}</span>}
+                      {bilty.receiverName && formattedReceiverPhone && (
+                        <span className="mx-1.5 text-slate-500" aria-hidden="true">·</span>
+                      )}
+                      {formattedReceiverPhone && (
+                        <span
+                          dir="ltr"
+                          style={{ unicodeBidi: 'isolate' }}
+                          className="inline-block font-mono text-[13.5px] font-bold text-slate-900 tabular-nums"
+                        >
+                          {formattedReceiverPhone}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </span>
               </div>
             </div>
@@ -608,12 +642,12 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     {bilty.packagesCount || ''}
                   </td>
                   <td
-                    className={`relative h-full border-e border-slate-800 px-2 pt-3 pb-1.5 text-center font-sans font-bold text-slate-900 ${goodsTextClass}`}
+                    className={`relative h-full border-e border-slate-800 px-2 pt-3.5 pb-1.5 text-center font-sans font-bold text-slate-900 ${goodsTextClass}`}
                   >
                     <div className="flex h-full min-h-[280px] flex-col justify-between gap-2">
                       <div
                         data-testid="wmm-goods-description-cell"
-                        className="flex flex-1 items-center justify-center py-2 text-center"
+                        className="flex flex-1 items-start justify-center pt-0 pb-2 text-center"
                       >
                         <div className="w-full whitespace-pre-wrap break-words text-center">
                           {bilty.goodsDescription || ''}
@@ -649,73 +683,116 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                       </div>
                     </div>
                   </td>
-                  <td className="border-e border-slate-800 px-1.5 pt-4 pb-3 font-sans text-sm font-bold text-slate-900">
+                  <td className="border-e border-slate-800 px-1.5 pt-3.5 pb-3 font-sans text-sm font-bold text-slate-900">
                     {bilty.weight || ''}
                   </td>
-                  <td className="border-e border-slate-800 px-1.5 pt-4 pb-12 font-mono text-[15px] font-bold text-slate-900 tabular-nums">
+                  <td className="border-e border-slate-800 px-1.5 pt-3.5 pb-3 font-mono text-[15px] font-bold text-slate-900 tabular-nums">
                     <span dir="ltr" className="inline-block">
                       {totalFreight > 0 ? totalFreight.toLocaleString('en-PK') : ''}
                     </span>
                   </td>
-                  <td className="border-e border-slate-800 px-1.5 pt-4 pb-12 font-mono text-[15px] font-bold text-slate-900 tabular-nums">
+                  <td className="border-e border-slate-800 px-1.5 pt-3.5 pb-3 font-mono text-[15px] font-bold text-slate-900 tabular-nums">
                     <span dir="ltr" className="inline-block">
                       {advanceVal > 0 ? advanceVal.toLocaleString('en-PK') : ''}
                     </span>
                   </td>
-                  <td className="px-1.5 pt-4 pb-12 font-mono text-lg font-extrabold text-slate-900 tabular-nums">
-                    <span dir="ltr" className="inline-block">
-                      {totalFreight > 0 || basePayable > 0
-                        ? basePayable.toLocaleString('en-PK')
-                        : ''}
-                    </span>
-                    {hasExtraCharges && (
-                      <div className="mt-3 flex flex-col gap-1.5 px-1">
-                        {biltyFee > 0 && (
-                          <div className="flex items-center justify-between gap-1.5 rounded-xs border border-slate-800 bg-slate-50/90 px-2 py-1">
-                            <span className="font-nastaliq text-[11px] font-bold leading-[1.4] text-[#dc2626]">
-                              بلٹی
+                  <td className="h-full p-0 align-top font-mono text-slate-900 tabular-nums">
+                    {(totalFreight > 0 || advanceVal > 0 || hasExtraCharges) && (
+                      <div
+                        data-testid="wmm-col6-breakdown"
+                        className="flex h-full min-h-[280px] flex-col justify-between"
+                      >
+                        <div className="flex items-center justify-between gap-1.5 border-b border-slate-300/80 px-2 pt-3.5 pb-2">
+                          <span className="font-nastaliq shrink-0 text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                            کرایہ
+                          </span>
+                          <span
+                            dir="ltr"
+                            style={{ unicodeBidi: 'isolate' }}
+                            className="font-mono text-[15.5px] font-extrabold text-slate-900 tabular-nums"
+                          >
+                            {totalFreight > 0 || basePayable > 0
+                              ? basePayable.toLocaleString('en-PK')
+                              : '0'}
+                          </span>
+                        </div>
+
+                        <div className="mt-auto flex flex-col">
+                          {(advanceVal > 0 || hasExtraCharges) && (
+                            <div className="flex flex-col gap-1 px-2 py-1.5">
+                              {advanceVal > 0 && (
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="font-nastaliq text-[11.5px] font-bold leading-[1.4] text-[#15803d]">
+                                    پیشگی وصول
+                                  </span>
+                                  <span
+                                    dir="ltr"
+                                    style={{ unicodeBidi: 'isolate' }}
+                                    className="font-mono text-[13.5px] font-bold text-[#15803d] tabular-nums"
+                                  >
+                                    {advanceVal.toLocaleString('en-PK')}
+                                  </span>
+                                </div>
+                              )}
+                              {biltyFee > 0 && (
+                                <div
+                                  data-testid="wmm-bilty-fee-row"
+                                  className="flex items-center justify-between gap-1.5"
+                                >
+                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                                    بلٹی
+                                  </span>
+                                  <span
+                                    dir="ltr"
+                                    style={{ unicodeBidi: 'isolate' }}
+                                    className="font-mono text-[14.5px] font-bold text-slate-900 tabular-nums"
+                                  >
+                                    {biltyFee.toLocaleString('en-PK')}
+                                  </span>
+                                </div>
+                              )}
+                              {mazdooriFee > 0 && (
+                                <div
+                                  data-testid="wmm-mazdoori-fee-row"
+                                  className="flex items-center justify-between gap-1.5"
+                                >
+                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                                    مزدوری
+                                  </span>
+                                  <span
+                                    dir="ltr"
+                                    style={{ unicodeBidi: 'isolate' }}
+                                    className="font-mono text-[14.5px] font-bold text-slate-900 tabular-nums"
+                                  >
+                                    {mazdooriFee.toLocaleString('en-PK')}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <div
+                            data-testid="wmm-col6-total-strip"
+                            className="flex items-center justify-between gap-1.5 border-t-[1.5px] border-slate-900 bg-[#fef9c3]/95 px-2.5 py-2.5"
+                          >
+                            <span className="font-nastaliq shrink-0 text-[15.5px] font-bold leading-[1.45] text-[#dc2626]">
+                              {advanceVal > 0 || hasExtraCharges ? 'کل قابل ادا' : 'کل کرایہ'}
                             </span>
                             <span
                               dir="ltr"
-                              className="font-mono text-[13.5px] font-bold text-slate-900 tabular-nums"
+                              style={{ unicodeBidi: 'isolate' }}
+                              className="font-mono text-[23px] font-extrabold leading-none text-slate-900 tabular-nums"
                             >
-                              {biltyFee.toLocaleString('en-PK')}
+                              {finalPayable.toLocaleString('en-PK')}
                             </span>
                           </div>
-                        )}
-                        {mazdooriFee > 0 && (
-                          <div className="flex items-center justify-between gap-1.5 rounded-xs border border-slate-800 bg-slate-50/90 px-2 py-1">
-                            <span className="font-nastaliq text-[11px] font-bold leading-[1.4] text-[#dc2626]">
-                              مزدوری
-                            </span>
-                            <span
-                              dir="ltr"
-                              className="font-mono text-[13.5px] font-bold text-slate-900 tabular-nums"
-                            >
-                              {mazdooriFee.toLocaleString('en-PK')}
-                            </span>
-                          </div>
-                        )}
+                        </div>
                       </div>
                     )}
                   </td>
                 </tr>
               </tbody>
             </table>
-
-            {hasExtraCharges && (
-              <div className="pointer-events-none absolute bottom-0 left-0 z-20 flex w-[50%] items-center justify-between border-t-[1.5px] border-r border-slate-900 bg-[#fef9c3]/95 px-3 py-1.5">
-                <span className="font-nastaliq text-[12px] font-bold leading-[1.5] text-[#dc2626]">
-                  کل قابل ادا
-                </span>
-                <span
-                  dir="ltr"
-                  className="font-mono text-[18px] font-extrabold text-slate-900 tabular-nums"
-                >
-                  {finalPayable.toLocaleString('en-PK')}
-                </span>
-              </div>
-            )}
           </div>
 
           {/* Footer: Terms (Side "شرائط" + Vertical Divider + Spaced Clauses) + Patron Box */}

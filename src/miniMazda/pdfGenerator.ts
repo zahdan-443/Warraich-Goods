@@ -802,7 +802,8 @@ export async function generateBiltyPdfBlob(
     width: number,
     yPos: number,
     label: string,
-    val: string
+    nameVal: string,
+    phoneVal: string
   ) => {
     const fixedLabelSlot = 144;
     ctx.fillStyle = '#dc2626';
@@ -814,9 +815,50 @@ export async function generateBiltyPdfBlob(
     const lineLeft = xStartRight - width + 8;
     const centerX = (lineLeft + lineRight) / 2;
     const maxW = Math.max(40, lineRight - lineLeft - 10);
+
+    const cleanName = (nameVal || '').trim();
+    const cleanPhone = (phoneVal || '').trim();
+    const sepText = ' · ';
+
     ctx.fillStyle = '#0f172a';
-    ctx.font = getCleanDataFont(700, 23.5);
-    drawCenteredFit(val || '', centerX, yPos, maxW, false);
+    if (cleanName && cleanPhone) {
+      ctx.font = getCleanDataFont(700, 23.5);
+      const nameW = ctx.measureText(cleanName).width;
+      const sepW = ctx.measureText(sepText).width;
+      ctx.font = getMonoFont(700, 21.5);
+      const phoneW = ctx.measureText(cleanPhone).width;
+      const totalW = nameW + sepW + phoneW;
+      const scaleX = totalW > maxW ? Math.max(0.55, maxW / totalW) : 1;
+
+      ctx.save();
+      ctx.translate(centerX, yPos);
+      if (scaleX < 1) {
+        ctx.scale(scaleX, 1);
+      }
+      const spanRight = totalW / 2;
+      const spanLeft = -totalW / 2;
+
+      ctx.font = getCleanDataFont(700, 23.5);
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillText(cleanName, spanRight, 0);
+
+      ctx.textAlign = 'center';
+      ctx.fillText(sepText, spanRight - nameW - sepW / 2, 0);
+
+      ctx.font = getMonoFont(700, 21.5);
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.fillText(cleanPhone, spanLeft, 0);
+      ctx.restore();
+      ctx.direction = 'rtl';
+    } else if (cleanPhone) {
+      ctx.font = getMonoFont(700, 21.5);
+      drawCenteredFit(cleanPhone, centerX, yPos, maxW, true);
+    } else if (cleanName) {
+      ctx.font = getCleanDataFont(700, 23.5);
+      drawCenteredFit(cleanName, centerX, yPos, maxW, false);
+    }
 
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 1.8;
@@ -831,14 +873,16 @@ export async function generateBiltyPdfBlob(
     halfMetaW,
     y,
     'بھیجنے والے:',
-    [bilty.senderName, formattedSenderPhone].filter(Boolean).join(' · ')
+    bilty.senderName || '',
+    formattedSenderPhone
   );
   drawMatchedPartyField(
     innerX + halfMetaW,
     halfMetaW,
     y,
     'وصول کرنے والے:',
-    [bilty.receiverName, formattedReceiverPhone].filter(Boolean).join(' · ')
+    bilty.receiverName || '',
+    formattedReceiverPhone
   );
 
   y += 34;
@@ -949,52 +993,134 @@ export async function generateBiltyPdfBlob(
     }
 
     ctx.fillStyle = '#0f172a';
-    if (col.mono) {
+    if (col.mono && idx !== 5) {
       ctx.font = getMonoFont(700, 28);
       ctx.direction = 'ltr';
       ctx.textAlign = 'center';
-      ctx.fillText(col.val, cx - col.w / 2, y + headerH + 78);
+      ctx.fillText(col.val, cx - col.w / 2, y + headerH + 68);
       ctx.direction = 'rtl';
-
-      if (idx === 5 && hasExtraCharges) {
+    } else if (idx === 5) {
+      if (totalFreight > 0 || advanceVal > 0 || hasExtraCharges) {
         const cellLeft = cx - col.w;
-        const boxX = cellLeft + 14;
-        const boxW = col.w - 28;
-        const boxH = 44;
-        let extraY = y + headerH + 122;
+        const padX = 16;
+        const topRowY = y + headerH + 68;
 
-        const extraRows: { label: string; amount: number }[] = [];
-        if (biltyFee > 0) extraRows.push({ label: 'بلٹی', amount: biltyFee });
-        if (mazdooriFee > 0) extraRows.push({ label: 'مزدوری', amount: mazdooriFee });
+        // Top Freight Row matching Warraich Goods Col 6 top line
+        ctx.fillStyle = '#dc2626';
+        ctx.font = getNastaliqFont(700, 18.5);
+        ctx.textAlign = 'right';
+        ctx.fillText('کرایہ', cx - padX, topRowY);
 
-        extraRows.forEach((item) => {
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(boxX, extraY, boxW, boxH);
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(boxX, extraY, boxW, boxH);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = getMonoFont(700, 24.5);
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          (totalFreight > 0 || basePayable > 0 ? basePayable : 0).toLocaleString('en-PK'),
+          cellLeft + padX,
+          topRowY
+        );
+        ctx.direction = 'rtl';
 
-          ctx.fillStyle = '#dc2626';
-          ctx.font = getNastaliqFont(700, 17);
-          ctx.textAlign = 'right';
-          ctx.fillText(item.label, boxX + boxW - 12, extraY + boxH / 2 + 1);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cellLeft + 8, topRowY + 28);
+        ctx.lineTo(cx - 8, topRowY + 28);
+        ctx.stroke();
 
-          ctx.fillStyle = '#0f172a';
-          ctx.font = getMonoFont(700, 20);
-          ctx.direction = 'ltr';
-          ctx.textAlign = 'left';
-          ctx.fillText(
-            item.amount.toLocaleString('en-PK'),
-            boxX + 12,
-            extraY + boxH / 2 + 1
-          );
-          ctx.direction = 'rtl';
+        // Bottom Enlarged Total Row strictly inside Col 6
+        const totalBarH = 66;
+        const totalBarY = y + headerH + bodyH - totalBarH;
 
-          extraY += boxH + 10;
-        });
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(cellLeft + 1.5, totalBarY, col.w - 3, totalBarH - 1.5);
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cellLeft, totalBarY);
+        ctx.lineTo(cx, totalBarY);
+        ctx.stroke();
+
+        const bottomLabel = advanceVal > 0 || hasExtraCharges ? 'کل قابل ادا' : 'کل کرایہ';
+        ctx.fillStyle = '#dc2626';
+        ctx.font = getNastaliqFont(700, 22);
+        ctx.textAlign = 'right';
+        ctx.fillText(bottomLabel, cx - 14, totalBarY + totalBarH / 2 + 1);
+        const totalLabelW = ctx.measureText(bottomLabel).width;
+
+        const finalValStr = finalPayable.toLocaleString('en-PK');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = getMonoFont(700, 33);
+        const availValW = Math.max(60, col.w - 36 - totalLabelW);
+        const rawValW = Math.max(1, ctx.measureText(finalValStr).width);
+        const valScaleX = rawValW > availValW ? Math.max(0.58, availValW / rawValW) : 1;
+        ctx.save();
+        ctx.translate(cellLeft + 14, totalBarY + totalBarH / 2 + 1);
+        if (valScaleX < 1) {
+          ctx.scale(valScaleX, 1);
+        }
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        ctx.fillText(finalValStr, 0, 0);
+        ctx.restore();
+        ctx.direction = 'rtl';
+
+        // Plain inline breakdown rows (NO frames, NO backgrounds) stacked cleanly above Total
+        const extraRows: {
+          label: string;
+          amount: number;
+          labelColor: string;
+          valColor: string;
+        }[] = [];
+        if (advanceVal > 0) {
+          extraRows.push({
+            label: 'پیشگی وصول',
+            amount: advanceVal,
+            labelColor: '#15803d',
+            valColor: '#15803d',
+          });
+        }
+        if (biltyFee > 0) {
+          extraRows.push({
+            label: 'بلٹی',
+            amount: biltyFee,
+            labelColor: '#dc2626',
+            valColor: '#0f172a',
+          });
+        }
+        if (mazdooriFee > 0) {
+          extraRows.push({
+            label: 'مزدوری',
+            amount: mazdooriFee,
+            labelColor: '#dc2626',
+            valColor: '#0f172a',
+          });
+        }
+
+        if (extraRows.length > 0) {
+          const rowStep = 36;
+          let rowY = totalBarY - 24 - (extraRows.length - 1) * rowStep;
+          extraRows.forEach((item) => {
+            ctx.fillStyle = item.labelColor;
+            ctx.font = getNastaliqFont(700, 17.5);
+            ctx.textAlign = 'right';
+            ctx.fillText(item.label, cx - padX, rowY);
+
+            ctx.fillStyle = item.valColor;
+            ctx.font = getMonoFont(700, 21.5);
+            ctx.direction = 'ltr';
+            ctx.textAlign = 'left';
+            ctx.fillText(item.amount.toLocaleString('en-PK'), cellLeft + padX, rowY);
+            ctx.direction = 'rtl';
+
+            rowY += rowStep;
+          });
+        }
       }
     } else if (idx === 1) {
-      // Enlarged multi-line Goods Description (تفصیل مال) preserving explicit Enter breaks
+      // Top-row aligned, horizontally centered multi-line Goods Description (تفصیل مال)
       const availableGoodsH = Math.max(120, bodyH - (96 + remarksBandH));
       let chosenSize = 30;
       let chosenStep = 44;
@@ -1013,12 +1139,7 @@ export async function generateBiltyPdfBlob(
         }
       }
 
-      const blockH = goodsLines.length * chosenStep;
-      const startY =
-        y +
-        headerH +
-        38 +
-        Math.max(0, (availableGoodsH - blockH) / 2);
+      const startY = y + headerH + 68;
 
       ctx.font = getCleanDataFont(700, chosenSize);
       ctx.textAlign = 'center';
@@ -1042,46 +1163,9 @@ export async function generateBiltyPdfBlob(
     cx -= col.w;
   });
 
-  if (hasExtraCharges) {
-    const freightSpanW = 156 + 144 + 304;
-    const totalBarH = 54;
-    const totalBarY = y + headerH + bodyH - totalBarH;
-
-    ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(innerX + 1, totalBarY, freightSpanW - 2, totalBarH - 1);
-
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(innerX, totalBarY);
-    ctx.lineTo(innerX + freightSpanW, totalBarY);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(innerX + freightSpanW, totalBarY);
-    ctx.lineTo(innerX + freightSpanW, y + headerH + bodyH);
-    ctx.stroke();
-
-    ctx.fillStyle = '#dc2626';
-    ctx.font = getNastaliqFont(700, 18.5);
-    ctx.textAlign = 'right';
-    ctx.fillText('کل قابل ادا', innerX + freightSpanW - 18, totalBarY + totalBarH / 2 + 1);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = getMonoFont(700, 26);
-    ctx.direction = 'ltr';
-    ctx.textAlign = 'left';
-    ctx.fillText(
-      finalPayable.toLocaleString('en-PK'),
-      innerX + 20,
-      totalBarY + totalBarH / 2 + 1
-    );
-    ctx.direction = 'rtl';
-
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(innerX, y, innerW, headerH + bodyH);
-  }
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(innerX, y, innerW, headerH + bodyH);
 
   // Motto + Manager Signature
   const mottoClean = (st.mottoUrdu || '')

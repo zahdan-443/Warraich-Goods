@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   Download,
@@ -125,11 +125,15 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
     });
   }, [bilties]);
 
+  const prevExternalSubViewRef = useRef(externalSubView);
+
   useEffect(() => {
-    if (!externalSubView) return;
+    const prevExternal = prevExternalSubViewRef.current;
+    prevExternalSubViewRef.current = externalSubView;
+    if (!externalSubView || externalSubView === prevExternal) return;
     if (externalSubView === 'preview' && !previewRecord) {
       setSubTab('list');
-    } else if (externalSubView === 'wizard' && !canCreateBilty && !editingBilty) {
+    } else if (externalSubView === 'wizard' && !canCreateBilty && !(editingBilty && canEditDeleteBilty)) {
       setSubTab('list');
     } else {
       if (externalSubView !== 'wizard') {
@@ -137,7 +141,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       }
       setSubTab(externalSubView);
     }
-  }, [externalSubView, previewRecord, canCreateBilty, editingBilty]);
+  }, [externalSubView, previewRecord, canCreateBilty, canEditDeleteBilty, editingBilty]);
 
   const filteredBilties = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -207,32 +211,30 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             </div>
           </div>
 
-          {hasExtras && (
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-3">
-              {biltyFee > 0 && (
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
-                  <span className="text-[11px] text-slate-500">{t.biltyFeeLabel}</span>
-                  <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
-                    + {formatCurrencyPKR(biltyFee)}
-                  </div>
+          {(hasExtras || total > 0 || adv > 0) && (
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-3">
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
+                <span className="text-[11px] text-slate-500">{t.biltyFeeLabel}</span>
+                <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
+                  + {formatCurrencyPKR(biltyFee)}
                 </div>
-              )}
-              {mazdooriFee > 0 && (
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
-                  <span className="text-[11px] text-slate-500">{t.mazdooriFeeLabel}</span>
-                  <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
-                    + {formatCurrencyPKR(mazdooriFee)}
-                  </div>
-                </div>
-              )}
-              <div className="flex items-center justify-between rounded-lg bg-blue-900 px-3 py-2 text-white sm:col-span-full sm:flex">
-                <span className="text-xs font-semibold text-blue-100">
-                  {t.totalPayableLabel}
-                </span>
-                <span className="font-mono text-sm font-extrabold tabular-nums">
-                  {formatCurrencyPKR(finalPayable)}
-                </span>
               </div>
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
+                <span className="text-[11px] text-slate-500">{t.mazdooriFeeLabel}</span>
+                <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
+                  + {formatCurrencyPKR(mazdooriFee)}
+                </div>
+              </div>
+              {hasExtras && (
+                <div className="flex items-center justify-between rounded-lg bg-blue-900 px-3 py-2 text-white sm:col-span-full sm:flex">
+                  <span className="text-xs font-semibold text-blue-100">
+                    {t.totalPayableLabel}
+                  </span>
+                  <span className="font-mono text-sm font-extrabold tabular-nums">
+                    {formatCurrencyPKR(finalPayable)}
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -728,6 +730,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
           initialValues={wizardInitialValues}
           lang={lang}
           saveButtonLabel={t.wizardSaveAndPrint}
+          startInReview={Boolean(editingBilty)}
           onCancel={() => {
             setEditingBilty(null);
             setSubTab('list');
@@ -864,29 +867,31 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewRecord(b);
-                          setSubTab('preview');
-                          onSubViewChange?.('preview');
-                        }}
-                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>{t.previewBiltyShort}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleShareWhatsApp(b)}
-                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        <span>WhatsApp</span>
-                      </button>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreviewRecord(b);
+                            setSubTab('preview');
+                            onSubViewChange?.('preview');
+                          }}
+                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>{t.previewBiltyShort}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleShareWhatsApp(b)}
+                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          <span>WhatsApp</span>
+                        </button>
+                      </div>
                       {canEditDeleteBilty && (
-                        <>
+                        <div className="grid grid-cols-2 gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -895,19 +900,21 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                               onSubViewChange?.('wizard');
                             }}
                             title={t.edit}
-                            className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-slate-700 hover:bg-slate-100"
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
+                            <span>{t.edit}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(b)}
                             title={t.delete}
-                            className="inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50"
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
+                            <span>{t.delete}</span>
                           </button>
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1016,17 +1023,19 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                                     onSubViewChange?.('wizard');
                                   }}
                                   title={t.edit}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100"
+                                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
+                                  <span>{t.edit}</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setDeleteTarget(b)}
                                   title={t.delete}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                                  className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-red-50/60 px-2.5 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer whitespace-nowrap"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
+                                  <span>{t.delete}</span>
                                 </button>
                               </>
                             )}
@@ -1123,6 +1132,32 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 <UploadCloud className="h-3.5 w-3.5" />
                 {t.savePdfDrive}
               </button>
+              {canEditDeleteBilty && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingBilty(previewRecord);
+                      setSubTab('wizard');
+                      onSubViewChange?.('wizard');
+                    }}
+                    title={t.edit}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {t.edit}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(previewRecord)}
+                    title={t.delete}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t.delete}
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
@@ -1184,6 +1219,36 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 <UploadCloud className="h-4 w-4" />
                 <span>{t.savePdfDrive}</span>
               </button>
+              {canEditDeleteBilty && (
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileActionsOpen(false);
+                      setEditingBilty(previewRecord);
+                      setSubTab('wizard');
+                      onSubViewChange?.('wizard');
+                    }}
+                    title={t.edit}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>{t.edit}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileActionsOpen(false);
+                      setDeleteTarget(previewRecord);
+                    }}
+                    title={t.delete}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>{t.delete}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </MobileBottomSheet>
         </div>

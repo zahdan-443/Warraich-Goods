@@ -850,13 +850,13 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
               </div>
               <div
                 style={{
-                  padding: '12px 12px',
+                  padding: '14px 12px',
                   flex: '1 1 0%',
                   position: 'relative',
                   overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'center',
+                  justifyContent: 'flex-start',
                   alignItems: 'center',
                   textAlign: 'center',
                   gap: '6px',

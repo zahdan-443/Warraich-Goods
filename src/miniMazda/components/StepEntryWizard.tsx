@@ -37,6 +37,7 @@ interface StepEntryWizardProps {
   initialValues: Record<string, string>;
   lang: Language;
   saveButtonLabel?: string;
+  startInReview?: boolean;
   onCancel: () => void;
   onSave: (values: Record<string, string>) => void;
 }
@@ -47,13 +48,14 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
   initialValues,
   lang,
   saveButtonLabel,
+  startInReview = false,
   onCancel,
   onSave,
 }) => {
   const t = TRANSLATIONS[lang];
   const [stepIndex, setStepIndex] = useState(0);
   const [values, setValues] = useState<Record<string, string>>(initialValues);
-  const [inReview, setInReview] = useState(false);
+  const [inReview, setInReview] = useState(Boolean(startInReview));
 
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>(
     null

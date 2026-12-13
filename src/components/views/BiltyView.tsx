@@ -46,7 +46,9 @@ import {
   Upload,
   PhoneCall,
   Lock,
-  Calculator
+  Calculator,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { VoiceInputButton } from '../VoiceInputButton';
@@ -2899,22 +2901,56 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
       {selectedModalBilty && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border-2 border-[#0f2942] my-auto space-y-4 max-h-[95vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-sm font-black bg-slate-900 text-white px-3 py-1 rounded">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-sm font-black bg-slate-900 text-white px-3 py-1 rounded shrink-0">
                   {selectedModalBilty.biltyNo}
                 </span>
-                <span className="text-xs font-bold text-slate-700">
+                <span className="text-xs font-bold text-slate-700 truncate">
                   {isUrdu ? 'بلٹی رسید معائنہ' : 'Bilty Inspection'}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedModalBilty(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-all cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {canEditDeleteBilty && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selectedModalBilty;
+                        setSelectedModalBilty(null);
+                        handleStartEditBilty(target);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      title={isUrdu ? 'بلٹی ترمیم کریں' : 'Edit Bilty'}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>{isUrdu ? 'ترمیم' : 'Edit'}</span>
+                    </button>
+                    {onDeleteBilty && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = selectedModalBilty;
+                          setSelectedModalBilty(null);
+                          setBiltyToDelete(target);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        title={isUrdu ? 'حذف کریں' : 'Delete'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isUrdu ? 'حذف' : 'Delete'}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedModalBilty(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {renderBiltyPreview(selectedModalBilty)}

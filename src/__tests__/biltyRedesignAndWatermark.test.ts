@@ -197,7 +197,8 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(enHtml).toContain('data-testid="final-payable-strip"');
     expect(enHtml).toContain('data-testid="qr-verification-card"');
     expect(enHtml).toContain('data-testid="cargo-goods-description-text"');
-    expect(enHtml).toContain('justify-content:center;align-items:center;text-align:center');
+    expect(enHtml).toContain('padding:14px 12px');
+    expect(enHtml).toContain('justify-content:flex-start;align-items:center;text-align:center');
     expect(enHtml).not.toContain('data-testid="company-name-hairline"');
     expect(enHtml).not.toContain('data-testid="truck-art-ribbon"');
     const enQrSection = enHtml.slice(enHtml.indexOf('data-testid="qr-verification-card"'));

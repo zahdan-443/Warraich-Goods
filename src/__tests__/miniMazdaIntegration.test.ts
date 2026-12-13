@@ -19,6 +19,7 @@ import {
 } from '../miniMazda/i18n';
 import {
   computeMiniMazdaKiraya,
+  createEmptyDatabase,
   mergeImportedDriverSheets,
   migrateStationerySettings,
 } from '../miniMazda/storage';
@@ -402,7 +403,12 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(wrapped.join(' ')).toContain('onto next line');
   });
 
-  it('enforces centered Bilty entries, borderless larger Remarks, right-side Terms vertical divider, and 450 DPI PDF output', () => {
+  it('enforces centered Bilty entries on top table row, LTR isolated party phones, plain Col 6 breakdown with enlarged total, Edit/Delete actions, and 450 DPI PDF output', async () => {
+    const React = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { OfficialBiltySheet } = await import('../miniMazda/components/OfficialBiltySheet');
+    const { BiltyMaker } = await import('../miniMazda/components/BiltyMaker');
+
     const sheetSrc = fs.readFileSync(
       path.resolve(__dirname, '../miniMazda/components/OfficialBiltySheet.tsx'),
       'utf8'
@@ -427,9 +433,14 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       path.resolve(__dirname, '../miniMazda/components/DriveSettings.tsx'),
       'utf8'
     );
+    const biltyMakerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/BiltyMaker.tsx'),
+      'utf8'
+    );
 
     // Formatting wired across all Mini Mazda forms
     expect(wizardSrc).toContain('formatInput');
+    expect(wizardSrc).toContain('startInReview');
     expect(driverRegSrc).toContain('formatGariWithDash');
     expect(driverRegSrc).toContain('formatMobileWithDash');
     expect(orderRegSrc).toContain('formatMobileWithDash');
@@ -450,11 +461,121 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(pdfGenSrc).toContain("createPageCanvas('ur', W, H, 3)");
     expect(pdfGenSrc).toContain('wrapMultilineParagraphs');
 
-    // Centered Bilty number and vertically/horizontally centered تفصیل مال in both sheet and PDF
+    // Centered Bilty number and horizontally centered, top-row aligned تفصیل مال in both sheet and PDF
     expect(sheetSrc).toContain('data-testid="wmm-bilty-number-value"');
     expect(sheetSrc).toContain('data-testid="wmm-goods-description-cell"');
-    expect(sheetSrc).toContain('flex flex-1 items-center justify-center py-2 text-center');
+    expect(sheetSrc).toContain('flex flex-1 items-start justify-center pt-0 pb-2 text-center');
     expect(pdfGenSrc).toContain('rightEdge - rightMetaW / 2');
-    expect(pdfGenSrc).toContain('(availableGoodsH - blockH) / 2');
+    expect(pdfGenSrc).toContain('const startY = y + headerH + 68;');
+
+    // Sender & Receiver LTR phone isolation + segmented PDF draw
+    expect(sheetSrc).toContain('data-testid="wmm-sender-display"');
+    expect(sheetSrc).toContain('data-testid="wmm-receiver-display"');
+    expect(pdfGenSrc).toContain("ctx.direction = 'ltr';\n      ctx.textAlign = 'left';\n      ctx.fillText(cleanPhone");
+
+    // Col 6 plain Bilty & Mazdoori rows + NO 3-col bottom bar + enlarged bottom total inside Col 6
+    const biltyPdfSection = pdfGenSrc.slice(
+      pdfGenSrc.indexOf('export async function generateBiltyPdfBlob'),
+      pdfGenSrc.indexOf('export async function generateRooznamchaPdfBlob')
+    );
+    expect(sheetSrc).toContain('data-testid="wmm-col6-breakdown"');
+    expect(sheetSrc).toContain('data-testid="wmm-col6-total-strip"');
+    expect(sheetSrc).not.toContain('w-[50%] items-center justify-between');
+    expect(sheetSrc).not.toContain('rounded-xs border border-slate-800 bg-slate-50/90');
+    expect(biltyPdfSection).not.toContain('const freightSpanW = 156 + 144 + 304;');
+    expect(biltyPdfSection).not.toContain("ctx.fillStyle = '#f8fafc';");
+    expect(biltyPdfSection).toContain('getMonoFont(700, 33)');
+
+    const baseSettings = createEmptyDatabase(
+      WARRAICH_MINI_MAZDA_BRANCH_ID,
+      DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+    ).settings;
+
+    // Render check: OfficialBiltySheet renders LTR phones & Col 6 plain fees with enlarged total
+    const renderedSheet = renderToStaticMarkup(
+      React.createElement(OfficialBiltySheet, {
+        bilty: {
+          id: 'b_test',
+          biltyNumber: '355',
+          date: '2026-12-13',
+          gariNumber: 'GAM-718',
+          driverName: 'Tariq',
+          driverPhone: '0300-1112223',
+          senderName: 'Haji Akram',
+          senderPhone: '03017188167',
+          receiverName: 'Bilal Traders',
+          receiverPhone: '03214445566',
+          fromCity: 'Samundri',
+          toCity: 'Lahore',
+          packagesCount: '20 Bags',
+          goodsDescription: 'Super Kernel Rice',
+          weight: '1000 KG',
+          freightAmount: 26000,
+          advancePaid: 6000,
+          biltyFee: 500,
+          mazdooriFee: 1000,
+          balanceDue: 21500,
+          paymentType: 'To-Pay',
+          notes: '',
+          updatedAt: Date.now(),
+        },
+        settings: baseSettings,
+      })
+    );
+    expect(renderedSheet).toContain('dir="ltr"');
+    expect(renderedSheet).toContain('0301-7188167');
+    expect(renderedSheet).toContain('0321-4445566');
+    expect(renderedSheet).toContain('data-testid="wmm-bilty-fee-row"');
+    expect(renderedSheet).toContain('data-testid="wmm-mazdoori-fee-row"');
+    expect(renderedSheet).toContain('data-testid="wmm-col6-total-strip"');
+    expect(renderedSheet).toContain('21,500');
+
+    // Render check: BiltyMaker exposes Edit & Delete buttons when canEditDeleteBilty is true
+    expect(biltyMakerSrc).toContain('startInReview={Boolean(editingBilty)}');
+    const makerHtml = renderToStaticMarkup(
+      React.createElement(BiltyMaker, {
+        bilties: [
+          {
+            id: 'b_edit',
+            biltyNumber: '301',
+            date: '2026-12-13',
+            gariNumber: 'GAM-718',
+            driverName: 'Tariq',
+            driverPhone: '0300-1112223',
+            senderName: 'Sender',
+            senderPhone: '0301-1234567',
+            receiverName: 'Receiver',
+            receiverPhone: '0321-7654321',
+            fromCity: 'Samundri',
+            toCity: 'Lahore',
+            packagesCount: '10',
+            goodsDescription: 'Cargo',
+            weight: '500',
+            freightAmount: 20000,
+            advancePaid: 0,
+            biltyFee: 300,
+            mazdooriFee: 700,
+            balanceDue: 21000,
+            paymentType: 'To-Pay',
+            notes: '',
+            updatedAt: Date.now(),
+          },
+        ],
+        drivers: [],
+        contacts: [],
+        settings: baseSettings,
+        lang: 'en',
+        canCreateBilty: true,
+        canEditDeleteBilty: true,
+        onSaveBilty: (r) => ({ ...r, id: 'x', updatedAt: Date.now() }),
+        onUpdateBilty: () => {},
+        onDeleteBilty: () => {},
+        onSavePdfToDrive: async () => {},
+        onNotify: () => {},
+      })
+    );
+    expect(makerHtml).toContain('title="Edit"');
+    expect(makerHtml).toContain('title="Delete"');
+    expect(makerHtml).toContain('مزدوری: Rs. 700');
   });
 });
