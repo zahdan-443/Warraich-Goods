@@ -141,6 +141,8 @@ export function dispatchViewBackEvent(): boolean {
   return ev.defaultPrevented;
 }
 
+let lastPushBackSlotTs = 0;
+
 /**
  * Pushes a user-activated browser history slot when stepping into nested views or sub-modules.
  * Prevents Chromium/Android WebView's History Manipulation Intervention from skipping
@@ -149,16 +151,21 @@ export function dispatchViewBackEvent(): boolean {
 export function pushUserActivatedBackSlot(label?: string): void {
   if (typeof window === 'undefined' || !window.history) return;
   try {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (cap?.isNativePlatform?.()) return;
+    const now = Date.now();
+    if (now - lastPushBackSlotTs < 150) return;
+    lastPushBackSlotTs = now;
     const currentHash = window.location.hash || '#home';
     const baseUrl = window.location.search
       ? `${window.location.pathname}${window.location.search}${currentHash}`
       : currentHash;
     window.history.pushState(
-      { __wgGuard: true, sub: label || 'sub', ts: Date.now() },
+      { __wgGuard: true, sub: label || 'sub', ts: now },
       '',
       baseUrl
     );
-    window.dispatchEvent(new CustomEvent('wg:ua-history-slot'));
+    window.dispatchEvent(new CustomEvent('wg:ua-history-slot', { detail: { ts: now } }));
   } catch {
     // Ignore history errors in restricted embedded contexts
   }

@@ -46,6 +46,7 @@ import { TollCalculatorModal } from '../TollCalculatorModal';
 import { checkExpiringDocuments, processExpiryNotifications, ExpiringDocumentItem } from '../../utils/documentExpiry';
 import { resolveEffectiveCompanyDetails } from '../../utils/addaBillingStorage';
 import { formatSalutationGreeting, isMiniMazdaBranch, isOwnerEmail } from '../../utils/authUtils';
+import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
 
 // Embedded high-resolution base64 images - 100% offline proof, zero 404s, works across all Android PWA & APK wrappers
 import {
@@ -347,6 +348,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [showTollCalculatorModal, showSafarDiaryModal, showRecentLogs]);
 
   const openModalWithHistory = (setter: React.Dispatch<React.SetStateAction<boolean>>) => {
+    pushUserActivatedBackSlot('home:modal');
     setter(true);
   };
 
@@ -369,6 +371,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           const isCreatorUser = isOwnerEmail(userEmail);
           const resolvedCompany = resolveEffectiveCompanyDetails(activeBranch, companyProfile);
           const companyTitle = lang === 'ur' ? resolvedCompany.nameUr : resolvedCompany.nameEn;
+          const businessDisplayName =
+            activeBranch && !activeBranch.isHeadOffice
+              ? (lang === 'ur'
+                  ? (activeBranch.companyHeaderUr?.trim() || activeBranch.nameUr)
+                  : (activeBranch.companyHeaderEn?.trim() || activeBranch.nameEn))
+              : companyTitle;
 
           const assignedPersonName = (() => {
             if (!isCreatorUser) {
@@ -397,32 +405,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
               data-testid="home-owner-adda-panel"
               className="rounded-3xl bg-[#0f2942] text-white p-4 sm:p-5 shadow-sm border border-[#1e4068] space-y-3.5 animate-in fade-in"
             >
-              {/* Company Name Header (Branch switching lives strictly in Adda / Owner Panel) */}
-              <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-white/15 pb-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    <h2 className="text-sm sm:text-base font-black text-amber-300 tracking-wide truncate">
-                      {companyTitle}
-                    </h2>
-                  </div>
-                  <p
-                    data-testid="home-welcome-note"
-                    className="text-xs sm:text-sm font-bold text-white/95"
+              {/* Business Name Header — Strictly Once & Full-Width Single-Line Person Greeting */}
+              <div className="w-full space-y-1.5 border-b border-white/15 pb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
+                  <h2
+                    data-testid="home-business-name"
+                    className="min-w-0 flex-1 text-sm sm:text-base font-black text-amber-300 tracking-wide truncate"
                   >
-                    {formatSalutationGreeting(
-                      lang,
-                      assignedPersonName,
-                      isCreatorUser ? 'Mr' : userBranchAccess?.salutation
-                    )}
-                  </p>
+                    {businessDisplayName}
+                  </h2>
                 </div>
-
-                {activeBranch && (
-                  <span className="shrink-0 text-[11px] sm:text-xs font-bold text-amber-200/90">
-                    {lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}
-                  </span>
-                )}
+                <p
+                  data-testid="home-welcome-note"
+                  className="w-full whitespace-nowrap truncate text-[13px] sm:text-sm font-bold text-white/95 leading-snug"
+                >
+                  {formatSalutationGreeting(
+                    lang,
+                    assignedPersonName,
+                    isCreatorUser ? 'Mr' : userBranchAccess?.salutation
+                  )}
+                </p>
               </div>
 
               {/* Strictly 2 Primary Buttons */}

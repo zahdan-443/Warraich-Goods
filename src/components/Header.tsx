@@ -29,6 +29,7 @@ import { getCrashReportingConsent, setCrashReportingConsent } from '../utils/cra
 import { isOwnerEmail } from '../utils/authUtils';
 import { APP_VERSION } from '../constants/version';
 import { syncSystemBarsAppearance } from '../utils/systemBars';
+import { pushUserActivatedBackSlot } from '../utils/backNavigation';
 
 interface HeaderProps {
   lang: Language;
@@ -94,6 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [internalShowTopMenu, setInternalShowTopMenu] = useState(false);
   const isMenuOpen = showTopMenuExternal !== undefined ? showTopMenuExternal : internalShowTopMenu;
   const handleOpenMenu = () => {
+    pushUserActivatedBackSlot('header:menu');
     if (onOpenTopMenu) onOpenTopMenu();
     else setInternalShowTopMenu(true);
   };
@@ -372,7 +374,10 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             <button
-              onClick={() => setShowNotifs(true)}
+              onClick={() => {
+                pushUserActivatedBackSlot('header:notifs');
+                setShowNotifs(true);
+              }}
               className="p-2 rounded-xl bg-white dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] hover:border-[#8b9d77] text-[#5a5a40] dark:text-slate-200 relative cursor-pointer active:scale-95 transition-all shadow-2xs shrink-0"
               title={lang === 'ur' ? 'نوٹیفیکیشنز' : 'Notifications'}
               aria-label={lang === 'ur' ? 'نوٹیفیکیشنز کھولیں' : 'Open Notifications'}
@@ -515,6 +520,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <button
                         onClick={() => {
                           handleCloseMenu();
+                          pushUserActivatedBackSlot('header:account-delete');
                           setShowAccountDeletionModal(true);
                         }}
                         className="w-full py-2 px-3 rounded-xl bg-gray-50 dark:bg-[#1a1c22] hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-500 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border border-gray-200 dark:border-[#2d313b] hover:border-red-200 dark:hover:border-red-900/50 transition-all"
@@ -654,6 +660,7 @@ export const Header: React.FC<HeaderProps> = ({
                     type="button"
                     onClick={() => {
                       handleCloseMenu();
+                      pushUserActivatedBackSlot('header:notif-settings');
                       setShowNotifSettingsModal(true);
                     }}
                     className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#f0f0e4] dark:bg-[#22252c] hover:bg-[#e2e2d5] dark:hover:bg-[#2d313b] text-[#5a5a40] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition-all"
@@ -681,6 +688,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     onClick={() => {
                       handleCloseMenu();
+                      pushUserActivatedBackSlot('header:export-privacy');
                       setShowExportPrivacyModal(true);
                     }}
                     className="w-full py-2.5 px-3 bg-[#1e3a68] hover:bg-[#162a4d] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
@@ -739,6 +747,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   onClick={() => {
                     handleCloseMenu();
+                    pushUserActivatedBackSlot('header:privacy');
                     setShowPrivacyPolicyModal(true);
                   }}
                   className="w-full p-3.5 rounded-3xl bg-emerald-50/80 dark:bg-[#15231c] hover:bg-emerald-100/80 dark:hover:bg-[#1b2f25] border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs text-left cursor-pointer transition-all group active:scale-[0.98]"
@@ -765,6 +774,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   onClick={() => {
                     handleCloseMenu();
+                    pushUserActivatedBackSlot('header:about');
                     setShowAboutModal(true);
                   }}
                   className="w-full p-4 rounded-3xl bg-gradient-to-r from-blue-50/80 via-[#fdfbf7] to-[#f7f5ed] dark:from-[#131d2e] dark:via-[#16181e] dark:to-[#121316] border border-blue-200/80 dark:border-[#2d313b] hover:border-blue-300 dark:hover:border-blue-500/50 shadow-2xs text-left cursor-pointer transition-all group active:scale-[0.98]"

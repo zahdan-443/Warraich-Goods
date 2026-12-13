@@ -138,6 +138,7 @@ import {
   popTabHistory,
   evaluateDoubleBackExit,
   dispatchModalBackEvent,
+  pushUserActivatedBackSlot,
   HOME_RETURN_COOLDOWN_MS
 } from './utils/backNavigation';
 
@@ -234,6 +235,16 @@ export default function App() {
     document.documentElement.dir = selected === 'ur' ? 'rtl' : 'ltr';
     document.body.classList.toggle('urdu', selected === 'ur');
     setShowLangPicker(false);
+    if (!Capacitor.isNativePlatform() && userActivatedGuardCountRef.current === 0) {
+      try {
+        const baseUrl = window.location.search
+          ? `${window.location.pathname}${window.location.search}#home`
+          : '#home';
+        window.history.pushState({ __wgGuard: true, tab: 'home' }, '', baseUrl);
+        lastHistoryPushAtRef.current = Date.now();
+        userActivatedGuardCountRef.current = 1;
+      } catch {}
+    }
   }, []);
   const [authLoading, setAuthLoading] = useState(false);
   const [showBiltyAccessModal, setShowBiltyAccessModal] = useState(false);
@@ -464,6 +475,7 @@ export default function App() {
   const lastNativeBackAtRef = useRef<number>(0);
   const returnedToHomeAtRef = useRef<number>(0);
   const userActivatedGuardCountRef = useRef<number>(0);
+  const lastHistoryPushAtRef = useRef<number>(0);
   const explicitSignOutRef = useRef<boolean>(false);
 
   const resetExitToastState = React.useCallback(() => {
@@ -483,6 +495,7 @@ export default function App() {
         : `#${tab}`;
       if (mode === 'push') {
         window.history.pushState({ __wgGuard: true, tab }, '', targetUrl);
+        lastHistoryPushAtRef.current = Date.now();
       } else {
         window.history.replaceState({ __wgGuard: true, tab }, '', targetUrl);
       }
@@ -552,22 +565,30 @@ export default function App() {
     try {
       const rootUrl = window.location.search
         ? `${window.location.pathname}${window.location.search}`
-        : '#home';
-      window.history.replaceState({ __wgRoot: true, tab: 'home' }, '', rootUrl);
-      syncHistoryGuard(resolvedInitialTab, 'push');
+        : `#${resolvedInitialTab}`;
+      // Replace initial history entry WITHOUT calling pushState before user activation,
+      // avoiding Chromium History Manipulation Intervention marking root entries skippable.
+      window.history.replaceState({ __wgRoot: true, tab: resolvedInitialTab }, '', rootUrl);
       userActivatedGuardCountRef.current = 0;
     } catch {}
 
-    // Keep up to 2 user-activated browser history guard slots refreshed on real interactions
-    // so Chrome/Android WebView's History Manipulation Intervention never skips past inner tabs on double-back.
-    const armUserActivatedGuard = () => {
+    // Keep 1 user-activated Home buffer entry on non-interactive surfaces so Back on Dashboard
+    // never exits Chromium on the first press, without colliding with button click navigation.
+    const armUserActivatedGuard = (ev?: Event) => {
       if (Capacitor.isNativePlatform()) return;
-      if (userActivatedGuardCountRef.current < 2) {
+      const targetEl = ev?.target instanceof Element ? ev.target : null;
+      if (targetEl?.closest('button, a, [role="button"], input, select, textarea, label')) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastHistoryPushAtRef.current < 500) return;
+      if (userActivatedGuardCountRef.current < 1) {
         syncHistoryGuard(activeTabRef.current || 'home', 'push');
         userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
       }
     };
     const onUaHistorySlot = () => {
+      lastHistoryPushAtRef.current = Date.now();
       userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
     };
     window.addEventListener('pointerdown', armUserActivatedGuard, { capture: true, passive: true });
@@ -611,20 +632,17 @@ export default function App() {
       const prevTab = activeTabRef.current;
       if (target === 'home' && prevTab !== 'home') {
         returnedToHomeAtRef.current = Date.now();
-      } else if (target !== 'home' && !Capacitor.isNativePlatform()) {
-        while (userActivatedGuardCountRef.current < 2) {
-          syncHistoryGuard(prevTab || 'home', 'push');
-          userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
-        }
       }
       tabHistoryRef.current = pushTabHistory(tabHistoryRef.current, target);
       activeTabRef.current = target;
       setActiveTab(target);
-      // Push a real user-activated history entry when leaving Dashboard or navigating deeper
+      // Push strictly 1 real user-activated history entry when leaving Dashboard or navigating deeper
       // so hardware/browser Back always steps back one page instead of exiting on Adda Panel.
-      syncHistoryGuard(target, target === 'home' ? 'replace' : 'push');
-      if (target !== 'home' && !Capacitor.isNativePlatform()) {
-        userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
+      if (!Capacitor.isNativePlatform()) {
+        syncHistoryGuard(target, target === 'home' ? 'replace' : 'push');
+        if (target !== 'home') {
+          userActivatedGuardCountRef.current = Math.min(6, userActivatedGuardCountRef.current + 1);
+        }
       }
       try {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -651,6 +669,9 @@ export default function App() {
 
   const showLangPickerRef = useRef(showLangPicker);
   showLangPickerRef.current = showLangPicker;
+
+  const showSplashRef = useRef(showSplash);
+  showSplashRef.current = showSplash;
 
   const stepBackOneTab = React.useCallback((): ActiveTab => {
     const prevTab = activeTabRef.current;
@@ -796,7 +817,20 @@ export default function App() {
     if (Capacitor.isNativePlatform()) {
       CapApp.addListener('backButton', () => {
         const res = executeBackNavigation('native');
-        if (res.exited) {
+        const hasInnerWorkspaceMounted =
+          typeof document !== 'undefined' &&
+          Boolean(
+            document.querySelector('[data-wmm-workspace="true"]') ||
+            document.querySelector('[data-adda-panel="true"]')
+          );
+        if (
+          res.exited &&
+          activeTabRef.current === 'home' &&
+          tabHistoryRef.current.length <= 1 &&
+          !showSplashRef.current &&
+          !showLangPickerRef.current &&
+          !hasInnerWorkspaceMounted
+        ) {
           CapApp.exitApp();
         }
       }).then((handle) => {
@@ -820,12 +854,13 @@ export default function App() {
       if (res.exited) {
         // On Capacitor Android, ONLY the native backButton handler exits the app.
         if (Capacitor.isNativePlatform()) {
-          syncHistoryGuard('home', 'push');
+          syncHistoryGuard('home', 'replace');
           return;
         }
         return;
       }
-      syncHistoryGuard(res.currentTab, 'push');
+      // Never call history.pushState inside popstate (lacks user activation -> triggers Chromium skippable intervention)
+      syncHistoryGuard(res.currentTab, 'replace');
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -2185,11 +2220,17 @@ export default function App() {
               showTopMenuExternal={showTopMenu}
               onOpenTopMenu={() => setShowTopMenu(true)}
               onCloseTopMenu={() => setShowTopMenu(false)}
-              onOpenBiltyAccess={() => setShowBiltyAccessModal(true)}
+              onOpenBiltyAccess={() => {
+                pushUserActivatedBackSlot('modal:bilty-access');
+                setShowBiltyAccessModal(true);
+              }}
               authLoading={authLoading}
               activeBranch={activeBranch}
               canManageBranchStaff={canManageBranchStaff}
-              onOpenBranchStaffModal={() => setShowBranchStaffModal(true)}
+              onOpenBranchStaffModal={() => {
+                pushUserActivatedBackSlot('modal:branch-staff');
+                setShowBranchStaffModal(true);
+              }}
             />
           )}
 
@@ -2252,9 +2293,15 @@ export default function App() {
                   companyProfile={companyProfile}
                   isBiltyAuthorized={isBiltyAuthorized}
                   onNavigate={handleNavigate}
-                  onOpenMenu={() => setShowTopMenu(true)}
+                  onOpenMenu={() => {
+                    pushUserActivatedBackSlot('header:menu');
+                    setShowTopMenu(true);
+                  }}
                   onOpenSignIn={handleSignIn}
-                  onOpenBiltyAccess={() => setShowBiltyAccessModal(true)}
+                  onOpenBiltyAccess={() => {
+                    pushUserActivatedBackSlot('modal:bilty-access');
+                    setShowBiltyAccessModal(true);
+                  }}
                   onSaveTrip={handleSaveTrip}
                   onLogFuelPrice={handleLogFuelPrice}
                   activeBranch={activeBranch}
@@ -2262,7 +2309,10 @@ export default function App() {
                   branchPermissions={effectiveBranchPermissions}
                   canManageBranchStaff={canManageBranchStaff}
                   onSelectBranch={isOwner ? handleSelectOwnerBranch : undefined}
-                  onOpenBranchStaffModal={canManageBranchStaff ? () => setShowBranchStaffModal(true) : undefined}
+                  onOpenBranchStaffModal={canManageBranchStaff ? () => {
+                    pushUserActivatedBackSlot('modal:branch-staff');
+                    setShowBranchStaffModal(true);
+                  } : undefined}
                 />
               )}
 
@@ -2432,7 +2482,10 @@ export default function App() {
               onClearInitialAction={() => setAddaInitialAction(null)}
               onSelectBranch={isOwner ? handleSelectOwnerBranch : undefined}
               onBranchesUpdated={(updatedBranches) => setBranches(updatedBranches)}
-              onOpenBiltyAccess={isOwner ? () => setShowBiltyAccessModal(true) : undefined}
+              onOpenBiltyAccess={isOwner ? () => {
+                pushUserActivatedBackSlot('modal:bilty-access');
+                setShowBiltyAccessModal(true);
+              } : undefined}
             />
           )}
         </React.Suspense>

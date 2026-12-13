@@ -9,6 +9,8 @@ import {
   popTabHistory,
   pushTabHistory
 } from '../utils/backNavigation';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   popWorkspaceRoute,
   pushWorkspaceRoute,
@@ -16,6 +18,9 @@ import {
   ROOT_WORKSPACE_ROUTE,
   WorkspaceRoute
 } from '../miniMazda/navigation';
+import { HomeView } from '../components/views/HomeView';
+import { DEFAULT_HEAD_OFFICE_BRANCH, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH } from '../utils/branchContext';
+import { FULL_OWNER_PERMISSIONS } from '../utils/authUtils';
 
 function readProjectFile(relPath: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
@@ -200,8 +205,19 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(popEnd).toBeGreaterThan(popStart);
     const popBlock = appSrc.slice(popStart, popEnd);
     expect(popBlock).not.toContain('CapApp.exitApp');
+    // Critical: popstate must NEVER pushState (lacks user activation -> triggers Chromium skippable exit on Adda Panel)
+    expect(popBlock).not.toContain("'push'");
+    expect(popBlock).toContain("syncHistoryGuard(res.currentTab, 'replace')");
+
+    // Critical: never pushState on mount without gesture or synchronously loop pushState in handleNavigate
+    expect(appSrc).not.toContain('syncHistoryGuard(resolvedInitialTab, \'push\')');
+    expect(appSrc).not.toContain('while (userActivatedGuardCountRef.current < 2)');
+    expect(appSrc).toContain("document.querySelector('[data-wmm-workspace=\"true\"]')");
+    expect(appSrc).toContain("document.querySelector('[data-adda-panel=\"true\"]')");
+    expect(appSrc).toContain('!hasInnerWorkspaceMounted');
 
     expect(addaSrc).toContain('pushUserActivatedBackSlot');
+    expect(addaSrc).toContain('data-adda-panel="true"');
     expect(wmmSrc).toContain('pushUserActivatedBackSlot');
   });
 
@@ -277,5 +293,49 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
       const sha256 = crypto.createHash('sha256').update(fs.readFileSync(manifestPath)).digest('hex');
       expect(sha256).toBe('eb265574e07cf003dd8ed2ac83d94c9521a2e64418236b0d48d2a2e400adb944');
     }
+  });
+
+  it('renders HomeView Owner/Adda card with business name strictly once and person greeting on a single line', () => {
+    const miniHtml = renderToStaticMarkup(
+      React.createElement(HomeView, {
+        lang: 'en',
+        trips: [],
+        vehicles: [],
+        drivers: [],
+        bilties: [],
+        userEmail: 'warraichgoods43@gmail.com',
+        userDisplayName: 'Zahdan Nasar Warraich',
+        isBiltyAuthorized: true,
+        onNavigate: () => {},
+        activeBranch: DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+        branchPermissions: FULL_OWNER_PERMISSIONS,
+        canManageBranchStaff: true
+      })
+    );
+
+    expect(miniHtml.match(/Warraich Mini Mazda Goods \(Samundri\)/g)?.length).toBe(1);
+    expect(miniHtml).toContain('data-testid="home-business-name"');
+    expect(miniHtml).toContain('whitespace-nowrap truncate');
+    expect(miniHtml).toContain('Welcome Mr ZAHDAN NASAR WARRAICH');
+
+    const headHtml = renderToStaticMarkup(
+      React.createElement(HomeView, {
+        lang: 'en',
+        trips: [],
+        vehicles: [],
+        drivers: [],
+        bilties: [],
+        userEmail: 'warraichgoods43@gmail.com',
+        userDisplayName: 'Zahdan Nasar Warraich',
+        isBiltyAuthorized: true,
+        onNavigate: () => {},
+        activeBranch: DEFAULT_HEAD_OFFICE_BRANCH,
+        branchPermissions: FULL_OWNER_PERMISSIONS,
+        canManageBranchStaff: true
+      })
+    );
+
+    expect(headHtml.match(/WARRAICH GOODS TRANSPORT COMPANY/g)?.length).toBe(1);
+    expect(headHtml).not.toContain('Samundri (Head Office)');
   });
 });

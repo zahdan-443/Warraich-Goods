@@ -362,6 +362,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   );
 
   const openPartyForBilling = (partyKey: string, initialType: 'all' | 'freight' | 'commission' = 'all') => {
+    pushUserActivatedBackSlot(`adda:bill:${partyKey}`);
     const grp = partyGroups.find(g => g.partyKey === partyKey);
     setSelectedPartyKey(partyKey);
     setPartyBillFilter(initialType);
@@ -576,6 +577,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   };
 
   const openPaymentModal = (bill: AddaBillRecord) => {
+    pushUserActivatedBackSlot(`adda:payment:${bill.id}`);
     const remainingRupees = fromPaisa(getBillRemainingPaisa(bill));
     setPaymentModalBillId(bill.id);
     setPaymentAmountInput(remainingRupees > 0 ? String(remainingRupees) : '');
@@ -1181,6 +1183,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   if (useMiniMazdaWorkspace && activeBranch) {
     return (
       <div
+        data-adda-panel="true"
         className="flex-1 flex flex-col w-full min-h-0 bg-slate-50 animate-in fade-in duration-200"
         dir={isUr ? 'rtl' : 'ltr'}
       >
@@ -1219,6 +1222,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
   return (
     <div
+      data-adda-panel="true"
       className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
       dir={isUr ? 'rtl' : 'ltr'}
     >
@@ -1583,7 +1587,13 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setShowAddComm(v => !v)}
+              onClick={() => {
+                setShowAddComm(v => {
+                  const next = !v;
+                  if (next) pushUserActivatedBackSlot('adda:add-comm');
+                  return next;
+                });
+              }}
               className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1878,7 +1888,13 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setShowAddFreight(v => !v)}
+              onClick={() => {
+                setShowAddFreight(v => {
+                  const next = !v;
+                  if (next) pushUserActivatedBackSlot('adda:add-freight');
+                  return next;
+                });
+              }}
               className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -2686,7 +2702,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                               </span>
                               <button
                                 type="button"
-                                onClick={() => setPreviewBill(b)}
+                                onClick={() => {
+                                  pushUserActivatedBackSlot(`adda:preview-bill:${b.id}`);
+                                  setPreviewBill(b);
+                                }}
                                 className="px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-[11px] font-bold cursor-pointer"
                               >
                                 {isUr ? 'دیکھیں / شیئر' : 'View / Share'}
