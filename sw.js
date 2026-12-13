@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.3-mxk7e8ov';
+const CACHE_NAME = 'driver-dost-1.3.3-mxllnumd';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,36 +53,36 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AddaPanelView-Bwv0cA63.js',
-  './assets/BiltyView-DZWpWTJj.js',
-  './assets/DashcamView-BtU8F8Uc.js',
-  './assets/DriversView-Cl_oc5mg.js',
-  './assets/FuelLogView-fnbSK8my.js',
-  './assets/LedgerView-DIiF1q9Q.js',
+    './assets/AddaPanelView-ZTcdqpy9.js',
+  './assets/BiltyView-LrJMG-3M.js',
+  './assets/DashcamView-Be6x4Fve.js',
+  './assets/DriversView-3eOcpWtX.js',
+  './assets/FuelLogView-HSX7tDD5.js',
+  './assets/LedgerView-PLrypCEC.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MapView-tXoN5b4k.js',
-  './assets/MiniMazdaWorkspace-CpfR_8TL.js',
-  './assets/NavigationView-DMzT9uTo.js',
-  './assets/RoutesView-BzIAM4Kj.js',
-  './assets/TollPlazaView-CzWHLn9S.js',
-  './assets/TripCostView-RtP0YXBP.js',
-  './assets/VehicleAccountView-C_rplolC.js',
-  './assets/VehiclesView-ChDsXVM6.js',
-  './assets/VerifyView-Dy5bdUKa.js',
+  './assets/MapView-DpHZ5yn9.js',
+  './assets/MiniMazdaWorkspace-DqBMqNX_.js',
+  './assets/NavigationView-D-4w1P5-.js',
+  './assets/RoutesView-BSd8wdg5.js',
+  './assets/TollPlazaView-B65qweu6.js',
+  './assets/TripCostView-DlZI6jw1.js',
+  './assets/VehicleAccountView-DxBRxNLF.js',
+  './assets/VehiclesView-YBAZRo0h.js',
+  './assets/VerifyView-DR2_UfXv.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-CCAFo59a.css',
-  './assets/index-D4hCrf-g.js',
+  './assets/index-DbLL8kfV.js',
+  './assets/index-OhA-VtJB.css',
   './assets/mazda_stamp_sketch-CeWHwI4a.jpg',
-  './assets/pdfGenerator-BQfBkToY.js',
-  './assets/pdfHelper-DaR83wSB.js',
-  './assets/storage-Cm3dI7qm.js',
+  './assets/pdfGenerator-Dq1b8HUn.js',
+  './assets/pdfHelper-CSuEOX5H.js',
+  './assets/storage-CAh-i257.js',
   './assets/vendor-firebase-gqTtFYg5.js',
   './assets/vendor-pdf-D7xuT4fT.js',
   './assets/vendor-react-CGh0pE5p.js',
   './assets/web-BdekSGfl.js',
+  './assets/web-BpW8GUDU.js',
   './assets/web-DNNC4F5d.js',
-  './assets/web-DhqXZkIq.js',
-  './assets/web-oQWqaEcz.js'
+  './assets/web-DhqXZkIq.js'
 ];
 
 // 1. Install Event: Precache All Shell Assets + Parse HTML for Vite Bundles
@@ -93,19 +93,34 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_NAME);
       const allToCache = Array.from(new Set([...CORE_STATIC_ASSETS, ...BUILD_ASSETS]));
 
-      // Pre-cache known static & build assets with fault tolerance
+      // Pre-cache known static & build assets with retry for transient mobile glitches
+      const failedUrls = [];
       await Promise.allSettled(
         allToCache.map(async (url) => {
           try {
             const res = await fetch(url, { cache: 'no-cache' });
             if (res && (res.status === 200 || res.type === 'opaque')) {
               await cache.put(url, res);
+            } else {
+              failedUrls.push(url);
             }
           } catch (e) {
-            // Silently continue on individual asset fetch failure
+            failedUrls.push(url);
           }
         })
       );
+      if (failedUrls.length > 0 && failedUrls.length <= 24) {
+        await Promise.allSettled(
+          failedUrls.map(async (url) => {
+            try {
+              const res = await fetch(url);
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                await cache.put(url, res);
+              }
+            } catch (e) {}
+          })
+        );
+      }
 
       // Fetch and cache index.html under multiple canonical keys
       try {
@@ -236,10 +251,10 @@ self.addEventListener('fetch', (event) => {
     const isStandaloneHtml = /(?:^|\/)(privacy|terms|delete-account|404)\.html$/i.test(url.pathname);
     event.respondWith(
       (async () => {
-        // Attempt network first with 4-second timeout
+        // Attempt network first with fast 1.5-second timeout so offline/lie-fi opens cached shell quickly
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 4000);
+          const timeoutId = setTimeout(() => controller.abort(), 1500);
           const networkResponse = await fetch(event.request, { signal: controller.signal });
           clearTimeout(timeoutId);
 
