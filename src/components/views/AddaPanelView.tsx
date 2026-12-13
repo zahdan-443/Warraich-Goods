@@ -99,6 +99,7 @@ import { openWhatsAppMessage } from '../../utils/externalLinks';
 import { PrintableAddaBill, formatAddaBillWhatsAppText } from '../PrintableAddaBill';
 import { OwnerBranchesPanel } from '../OwnerBranchesPanel';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
 
 const LazyMiniMazdaWorkspace = React.lazy(() =>
   import('../../miniMazda/components/MiniMazdaWorkspace').then(m => ({
@@ -200,6 +201,14 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
   const [subModule, setSubModule] = useState<AddaSubModule>('hub');
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+
+  const openSubModule = (nextModule: AddaSubModule) => {
+    if (nextModule !== 'hub' && nextModule !== subModule) {
+      pushUserActivatedBackSlot(`adda:${nextModule}`);
+    }
+    setSubModule(nextModule);
+    setNotice(null);
+  };
 
   // Isolated Adda data states
   const [freightItems, setFreightItems] = useState<AddaPendingFreight[]>(() =>
@@ -1195,16 +1204,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             onToggleLang={onToggleLang}
             onBackToHome={() => onNavigate('home')}
             onSelectBranch={onSelectBranch}
-            onOpenStaff={() => {
-              setSubModule('staff');
-              setNotice(null);
-            }}
+            onOpenStaff={() => openSubModule('staff')}
             onOpenBranches={
               isCreator
-                ? () => {
-                    setSubModule('branches');
-                    setNotice(null);
-                  }
+                ? () => openSubModule('branches')
                 : undefined
             }
             onStepBack={onStepBack}
@@ -1379,10 +1382,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 2. Commission pending */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('commission');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('commission')}
               className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-800/60 hover:border-amber-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
@@ -1406,10 +1406,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 3. Freight pending */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('freight');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('freight')}
               className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/60 hover:border-sky-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
@@ -1433,10 +1430,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 4. Create new bill */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('bill');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('bill')}
               className="group text-start p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
@@ -1462,10 +1456,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 5. Branch Staff, Roles & Access & View All Staff */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('staff');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('staff')}
               className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-[#1a477a] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
@@ -1495,10 +1486,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 6. Edit/Modify Company Details */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('company');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('company')}
               className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
@@ -1525,10 +1513,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {isCreator && (
               <button
                 type="button"
-                onClick={() => {
-                  setSubModule('branches');
-                  setNotice(null);
-                }}
+                onClick={() => openSubModule('branches')}
                 className="group text-start p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -1553,10 +1538,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             {/* 8. Business report */}
             <button
               type="button"
-              onClick={() => {
-                setSubModule('report');
-                setNotice(null);
-              }}
+              onClick={() => openSubModule('report')}
               className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">

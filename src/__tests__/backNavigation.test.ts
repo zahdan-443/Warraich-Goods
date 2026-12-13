@@ -146,15 +146,28 @@ describe('Back Navigation State Machine & Multi-Screen Invariants', () => {
     expect(step5.nextRoute).toEqual(ROOT_WORKSPACE_ROUTE);
   });
 
-  it('keeps App.tsx unified 2-slot history guard, modal-first dispatch, and step-back routing', () => {
+  it('keeps App.tsx unified history guard, user-activated push slots, and non-exiting popstate on Capacitor', () => {
     const appSrc = readProjectFile('src/App.tsx');
+    const addaSrc = readProjectFile('src/components/views/AddaPanelView.tsx');
+    const wmmSrc = readProjectFile('src/miniMazda/components/MiniMazdaWorkspace.tsx');
 
     expect(appSrc).toContain("new CustomEvent('app-back-button', { cancelable: true })");
     expect(appSrc).toContain('dispatchModalBackEvent()');
     expect(appSrc).toContain('__wgRoot: true');
     expect(appSrc).toContain('__wgGuard: true');
+    expect(appSrc).toContain("syncHistoryGuard(target, target === 'home' ? 'replace' : 'push')");
     expect(appSrc).toContain('onBackToDashboard={handleUiStepBack}');
     expect(appSrc).toContain('onStepBack={handleUiStepBack}');
+
+    const popStart = appSrc.indexOf('const handlePopState = () => {');
+    const popEnd = appSrc.indexOf("window.addEventListener('popstate', handlePopState)");
+    expect(popStart).toBeGreaterThan(-1);
+    expect(popEnd).toBeGreaterThan(popStart);
+    const popBlock = appSrc.slice(popStart, popEnd);
+    expect(popBlock).not.toContain('CapApp.exitApp');
+
+    expect(addaSrc).toContain('pushUserActivatedBackSlot');
+    expect(wmmSrc).toContain('pushUserActivatedBackSlot');
   });
 
   it('prevents infinite recursion in MiniMazdaWorkspace app-back-button and closes overlays modal-first', () => {

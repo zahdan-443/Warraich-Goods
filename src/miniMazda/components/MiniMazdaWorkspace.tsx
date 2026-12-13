@@ -85,6 +85,7 @@ import {
   WorkspaceRoute,
   WorkspaceSubView,
 } from '../navigation';
+import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
 import { BiltyMaker } from './BiltyMaker';
 import { ConfirmModal } from './ConfirmModal';
 import { Dashboard } from './Dashboard';
@@ -1280,10 +1281,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             : tab === 'bilty' && ledgerRef.current.bilties.length === 0 && canCreateBilty
               ? 'wizard'
               : 'list';
+      const prevLen = historyRef.current.length;
       const nextStack = pushWorkspaceRoute(historyRef.current, {
         tab,
         subView: nextSubView,
       });
+      if (nextStack.length > prevLen) {
+        pushUserActivatedBackSlot(`wmm:${tab}:${nextSubView}`);
+      }
       applyWorkspaceHistory(nextStack, allowWizard ? tab : null);
       setMobileMenuOpen(false);
     },
@@ -1296,9 +1301,13 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         tab: activeTabRef.current,
         subView: nextSubView,
       };
+      const prevLen = historyRef.current.length;
       const nextStack = options?.replace
         ? replaceTopWorkspaceRoute(historyRef.current, route)
         : pushWorkspaceRoute(historyRef.current, route);
+      if (!options?.replace && nextStack.length > prevLen) {
+        pushUserActivatedBackSlot(`wmm:${route.tab}:${nextSubView}`);
+      }
       applyWorkspaceHistory(nextStack, null);
     },
     [applyWorkspaceHistory]

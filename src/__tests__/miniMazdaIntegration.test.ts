@@ -449,5 +449,12 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     // Ultra-sharp 450 DPI (3x scale) PDF rendering + preserved Enter multiline goods
     expect(pdfGenSrc).toContain("createPageCanvas('ur', W, H, 3)");
     expect(pdfGenSrc).toContain('wrapMultilineParagraphs');
+
+    // Centered Bilty number and vertically/horizontally centered تفصیل مال in both sheet and PDF
+    expect(sheetSrc).toContain('data-testid="wmm-bilty-number-value"');
+    expect(sheetSrc).toContain('data-testid="wmm-goods-description-cell"');
+    expect(sheetSrc).toContain('flex flex-1 items-center justify-center py-2 text-center');
+    expect(pdfGenSrc).toContain('rightEdge - rightMetaW / 2');
+    expect(pdfGenSrc).toContain('(availableGoodsH - blockH) / 2');
   });
 });

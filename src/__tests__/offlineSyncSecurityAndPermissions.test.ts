@@ -678,4 +678,23 @@ describe('Offline Resilience, Silent Revocation, LWW Auto-Sync & Strict Per-Staf
     expect(munshiBiltyHtml).not.toContain('title="Edit"');
     expect(munshiBiltyHtml).not.toContain('title="Delete"');
   });
+
+  it('preserves offline boot caches and cached staff Adda session across cold offline restarts', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const htmlSrc = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    const swSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
+    const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    const branchSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/utils/branchService.ts'), 'utf8');
+
+    expect(htmlSrc).toContain("media=\"print\" onload=\"this.media='all'\"");
+    expect(htmlSrc).toContain('15000');
+    expect(htmlSrc).toContain("if (reason === 'asset_error'");
+    expect(swSrc).toContain('controller.abort(), 1500');
+    expect(appSrc).toContain('getNativeCurrentUser');
+    expect(appSrc).toContain('ah-explicit-signout');
+    expect(branchSrc).toContain('fetchBranchByIdWithStatus');
+    expect(branchSrc).toContain('confirmedAbsent');
+    expect(branchSrc).toContain('queueMicrotask');
+  });
 });

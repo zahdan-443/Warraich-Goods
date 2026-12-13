@@ -88,7 +88,7 @@ import {
   pullRemoteBiltyAttachmentsForOwner,
   runDailyBiltyAttachmentCleanup
 } from './utils/biltyAttachments';
-import { auth, onAuthStateChanged, logoutUser, checkRedirectAuthResult, loginWithGoogle } from './utils/firebase';
+import { auth, onAuthStateChanged, logoutUser, checkRedirectAuthResult, loginWithGoogle, getNativeCurrentUser } from './utils/firebase';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Header } from './components/Header';
@@ -240,7 +240,9 @@ export default function App() {
   const [userEmail, setUserEmail] = useState<string | null>(() => {
     return localStorage.getItem('ah-gmail-user') || null;
   });
-  const [currentUid, setCurrentUid] = useState<string | null>(null);
+  const [currentUid, setCurrentUid] = useState<string | null>(() => {
+    return localStorage.getItem('ah-gmail-user-uid') || null;
+  });
   const [biltyAllowedUIDs, setBiltyAllowedUIDs] = useState<string[]>(() => {
     try {
       if (!isOwnerEmail(localStorage.getItem('ah-gmail-user'))) return [];
@@ -454,9 +456,13 @@ export default function App() {
     action();
   };
 
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  activeTabRef.current = activeTab;
   const tabHistoryRef = useRef<ActiveTab[]>(['home']);
   const exitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastNativeBackAtRef = useRef<number>(0);
+  const hasUserActivatedHistoryRef = useRef<boolean>(false);
+  const explicitSignOutRef = useRef<boolean>(false);
 
   const resetExitToastState = React.useCallback(() => {
     lastBackPressTime.current = 0;
@@ -548,10 +554,27 @@ export default function App() {
       window.history.replaceState({ __wgRoot: true, tab: 'home' }, '', rootUrl);
       syncHistoryGuard(resolvedInitialTab, 'push');
     } catch {}
+
+    // Arm a user-activated browser history slot on the first gesture while at Dashboard
+    // so Chrome/Android WebView's History Manipulation Intervention never skips Back.
+    const armUserActivatedGuard = () => {
+      if (hasUserActivatedHistoryRef.current) return;
+      hasUserActivatedHistoryRef.current = true;
+      if (activeTabRef.current === 'home') {
+        syncHistoryGuard('home', 'push');
+      }
+    };
+    window.addEventListener('pointerdown', armUserActivatedGuard, { once: true, passive: true });
+    window.addEventListener('keydown', armUserActivatedGuard, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', armUserActivatedGuard);
+      window.removeEventListener('keydown', armUserActivatedGuard);
+    };
   }, [syncHistoryGuard]);
 
   const handleNavigate = (newTab: ActiveTab | string, subSection?: string) => {
     const target = (newTab === 'vehicles' ? 'vehicle' : newTab) as ActiveTab;
+    hasUserActivatedHistoryRef.current = true;
     resetExitToastState();
 
     if (isStoreBuild && target === 'dashcam') {
@@ -578,7 +601,9 @@ export default function App() {
       tabHistoryRef.current = pushTabHistory(tabHistoryRef.current, target);
       activeTabRef.current = target;
       setActiveTab(target);
-      syncHistoryGuard(target, 'replace');
+      // Push a real user-activated history entry when leaving Dashboard or navigating deeper
+      // so hardware/browser Back always steps back one page instead of exiting on Adda Panel.
+      syncHistoryGuard(target, target === 'home' ? 'replace' : 'push');
       try {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch {}
@@ -586,8 +611,6 @@ export default function App() {
   };
 
   // Ref synchronizers to prevent listener churn and lifecycle races on Android
-  const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
 
   const showTopMenuRef = useRef(showTopMenu);
   showTopMenuRef.current = showTopMenu;
@@ -623,7 +646,7 @@ export default function App() {
     (source: 'native' | 'popstate' | 'ui'): { exited: boolean; currentTab: ActiveTab } => {
       if (source === 'native') {
         lastNativeBackAtRef.current = Date.now();
-      } else if (source === 'popstate' && Date.now() - lastNativeBackAtRef.current < 150) {
+      } else if (source === 'popstate' && Date.now() - lastNativeBackAtRef.current < 500) {
         return { exited: false, currentTab: activeTabRef.current || 'home' };
       }
 
@@ -750,10 +773,15 @@ export default function App() {
 
     // 3. Web / PWA browser popstate handling with permanent 2-slot guard
     const handlePopState = () => {
+      if (Capacitor.isNativePlatform() && Date.now() - lastNativeBackAtRef.current < 500) {
+        return;
+      }
       const res = executeBackNavigation('popstate');
       if (res.exited) {
+        // On Capacitor Android, ONLY the native backButton handler exits the app.
         if (Capacitor.isNativePlatform()) {
-          CapApp.exitApp();
+          syncHistoryGuard('home', 'push');
+          return;
         }
         return;
       }
@@ -972,6 +1000,10 @@ export default function App() {
         await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
       }
 
+      explicitSignOutRef.current = false;
+      try {
+        localStorage.removeItem('ah-explicit-signout');
+      } catch {}
       setUserEmail(email);
       setRole(finalRole);
       saveStoredRole(finalRole);
@@ -1053,6 +1085,10 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    explicitSignOutRef.current = true;
+    try {
+      localStorage.setItem('ah-explicit-signout', '1');
+    } catch {}
     if (currentUid) {
       try {
         localStorage.removeItem(`wg_v3_guest_import_deferred_${currentUid}`);
@@ -1104,9 +1140,13 @@ export default function App() {
   // Route protection: if active tab is bilty/addaPanel and user is not authorized, redirect to home
   useEffect(() => {
     if (activeTab === 'bilty' && !isBiltyAuthorized) {
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
       setActiveTab('home');
     }
     if (activeTab === 'addaPanel' && !isBiltyAuthorized && !canManageBranchStaff) {
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
       setActiveTab('home');
     }
   }, [activeTab, isBiltyAuthorized, canManageBranchStaff]);
@@ -1369,6 +1409,10 @@ export default function App() {
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
+        explicitSignOutRef.current = false;
+        try {
+          localStorage.removeItem('ah-explicit-signout');
+        } catch {}
         const userMail = user.email || user.displayName || 'Authenticated User';
         const prevEmail = localStorage.getItem('ah-gmail-user');
         const prevUid = localStorage.getItem('ah-gmail-user-uid');
@@ -1518,6 +1562,83 @@ export default function App() {
         }
         runScheduledDailyCloudBackup().catch(() => {});
       } else {
+        const isExplicitSignOut =
+          explicitSignOutRef.current ||
+          (() => {
+            try {
+              return localStorage.getItem('ah-explicit-signout') === '1';
+            } catch {
+              return false;
+            }
+          })();
+
+        if (!isExplicitSignOut) {
+          // 1. In native Android APK, Capacitor FirebaseAuthentication may hold a valid session
+          // offline or before JS Web Auth finishes syncing.
+          const nativeUser = await getNativeCurrentUser();
+          if (nativeUser?.email) {
+            const nativeEmail = nativeUser.email;
+            const ownerAccount = isOwnerEmail(nativeEmail);
+            const activeRole: UserRole = ownerAccount ? 'owner' : 'driver';
+            setUserEmail(nativeEmail);
+            setUserDisplayName(nativeUser.displayName || null);
+            if (nativeUser.uid) setCurrentUid(nativeUser.uid);
+            setRole(activeRole);
+            saveStoredRole(activeRole);
+            try {
+              localStorage.setItem('ah-gmail-user', nativeEmail);
+              if (nativeUser.uid) localStorage.setItem('ah-gmail-user-uid', nativeUser.uid);
+            } catch {}
+
+            if (!ownerAccount) {
+              const cachedAccess = getCachedUserBranchAccess(nativeEmail);
+              if (cachedAccess && cachedAccess.status === 'active' && cachedAccess.branchActive !== false) {
+                setUserBranchAccess(cachedAccess);
+                setActiveBranchId(cachedAccess.branchId);
+                setStaffBranchConfig(getCachedBranchById(cachedAccess.branchId));
+              }
+            }
+            setTrips(getStoredTrips());
+            setVehicles(getStoredVehicles());
+            setDrivers(getStoredDrivers());
+            setRoutes(getStoredRoutes());
+            setFuelLogs(getStoredFuelLog());
+            setBilties(getStoredBilties());
+            setAuthInitialized(true);
+            return;
+          }
+
+          // 2. When offline on another phone (or when offline Web Auth fails to emit a user),
+          // preserve the previously signed-in user's cached branch/Adda session so Adda Panel remains accessible offline.
+          const cachedEmail = (() => {
+            try {
+              return localStorage.getItem('ah-gmail-user');
+            } catch {
+              return null;
+            }
+          })();
+          const cachedAccess = cachedEmail && !isOwnerEmail(cachedEmail)
+            ? getCachedUserBranchAccess(cachedEmail)
+            : null;
+          const isDeviceOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (
+            isDeviceOffline &&
+            cachedEmail &&
+            (isOwnerEmail(cachedEmail) ||
+              (cachedAccess && cachedAccess.status === 'active' && cachedAccess.branchActive !== false))
+          ) {
+            setUserEmail(cachedEmail);
+            if (!isOwnerEmail(cachedEmail) && cachedAccess) {
+              setUserBranchAccess(cachedAccess);
+              setActiveBranchId(cachedAccess.branchId);
+              setStaffBranchConfig(getCachedBranchById(cachedAccess.branchId));
+            }
+            setBilties(getStoredBilties());
+            setAuthInitialized(true);
+            return;
+          }
+        }
+
         if (unsubBilty) {
           unsubBilty();
           unsubBilty = null;
@@ -1575,9 +1696,13 @@ export default function App() {
   // Route Protection for Bilty Generator & Adda Panel
   useEffect(() => {
     if (activeTab === 'bilty' && !isBiltyAuthorized) {
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
       setActiveTab('home');
     }
     if (activeTab === 'addaPanel' && !isBiltyAuthorized && !canManageBranchStaff) {
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
       setActiveTab('home');
     }
   }, [activeTab, isBiltyAuthorized, canManageBranchStaff]);

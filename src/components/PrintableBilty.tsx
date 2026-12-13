@@ -250,66 +250,50 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
           backgroundImage: theme.paperGrad
         }}
       >
-        {/* 1. HEADER: Clean Double Border + Gradient Strip with Directional 3-Column Layout & Frameless Centered Logo */}
+        {/* 1. HEADER: Clean Redesigned Executive Letterhead (No Hairline Under Company Name, No Decorative Strips) */}
         <div
           dir={isEn ? 'ltr' : 'rtl'}
           data-testid="pakistani-header-frame"
           style={{
             width: '100%',
-            margin: '3px 0 6px 0',
+            margin: '2px 0 7px 0',
             border: `2px solid ${theme.primaryColor}`,
-            borderRadius: '5px',
-            padding: '3px',
-            backgroundColor: theme.paperBg,
-            backgroundImage: theme.headerStripGrad,
+            borderRadius: '6px',
+            padding: '2.5px',
+            backgroundColor: '#fffdf8',
             position: 'relative',
-            display: 'flex'
+            display: 'flex',
+            boxShadow: '0 1px 3px rgba(26, 71, 122, 0.08)'
           }}
         >
           <div
             style={{
               flex: '1 1 0%',
-              border: `1.5px solid ${theme.goldAccent}`,
-              borderRadius: '3px',
-              backgroundColor: theme.cellBg,
-              backgroundImage: theme.headerGrad,
-              padding: '9px 12px 9px 12px',
+              border: `1px solid ${theme.goldAccent}`,
+              borderRadius: '4px',
+              backgroundColor: '#fffdf8',
+              padding: '10px 14px',
               position: 'relative',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden'
             }}
           >
-            {/* Top Gradient Strip Ribbon */}
-            <div
-              aria-hidden="true"
-              data-testid="truck-art-ribbon"
-              style={{
-                position: 'absolute',
-                top: '0',
-                left: '0',
-                right: '0',
-                height: '4px',
-                backgroundImage: theme.headerStripGrad,
-                zIndex: 1
-              }}
-            />
-
             {/* Directional 3-Column Header Grid: [Identity Column] [Center Frameless Logo] [Proprietor & 2-Line Contacts] */}
             <div
               dir={isEn ? 'ltr' : 'rtl'}
               data-testid="header-three-column-grid"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1.55fr) 108px minmax(0, 1fr)',
+                gridTemplateColumns: 'minmax(0, 1.55fr) 108px minmax(0, 1.05fr)',
                 alignItems: 'center',
-                gap: '10px',
+                gap: '12px',
                 width: '100%',
                 position: 'relative',
                 zIndex: 2
               }}
             >
-              {/* Column 1 (Right in Urdu RTL, Left in English LTR): NTN above Business Name + Hairline + Address */}
+              {/* Column 1 (Right in Urdu RTL, Left in English LTR): NTN Seal + Company Name + Clean Address Block */}
               <div
                 data-testid="header-identity-col"
                 style={{
@@ -317,7 +301,8 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   flexDirection: 'column',
                   justifyContent: 'center',
                   minWidth: 0,
-                  textAlign: isEn ? 'left' : 'right'
+                  textAlign: isEn ? 'left' : 'right',
+                  gap: '5px'
                 }}
               >
                 {/* NTN directly above Business Name */}
@@ -325,8 +310,7 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   dir="ltr"
                   style={{
                     display: 'flex',
-                    justifyContent: isEn ? 'flex-start' : 'flex-end',
-                    marginBottom: '3px'
+                    justifyContent: isEn ? 'flex-start' : 'flex-end'
                   }}
                 >
                   <div
@@ -334,9 +318,8 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     data-testid="ntn-corner-stamp"
                     style={{
                       border: `1.5px solid ${theme.primaryColor}`,
-                      borderBottom: `2px solid ${theme.goldAccent}`,
-                      borderRadius: '3px',
-                      padding: isEn ? '1.5px 8px' : '1.5px 9px',
+                      borderRadius: '4px',
+                      padding: isEn ? '2px 8px' : '2px 9px',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
@@ -344,7 +327,7 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                       fontWeight: 700,
                       fontFamily: isEn ? monoFont : urBodyFont,
                       color: theme.primaryColor,
-                      backgroundColor: '#ffffff',
+                      backgroundColor: '#f8fafc',
                       letterSpacing: isEn ? '0.04em' : '0',
                       lineHeight: isEn ? '1.3' : '1.45'
                     }}
@@ -373,21 +356,20 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   </div>
                 </div>
 
-                {/* Company Name — Bold, Dominated Pakistani Typography */}
+                {/* Company Name — Clean Crisp Typography (No underline/graphics line below) */}
                 <div data-testid="company-masthead-title">
                   {isEn ? (
                     <h1
                       style={{
                         fontFamily: "'Cinzel', 'Libre Baskerville', Georgia, 'Times New Roman', serif",
-                        fontSize: '15px',
+                        fontSize: '15.5px',
                         fontWeight: 900,
-                        letterSpacing: '0.02em',
+                        letterSpacing: '0.025em',
                         color: theme.maroonAccent,
                         margin: '0',
-                        lineHeight: '1.2',
+                        lineHeight: '1.22',
                         textTransform: 'uppercase',
-                        textAlign: 'left',
-                        textShadow: '0 1px 0 rgba(217, 119, 6, 0.22)'
+                        textAlign: 'left'
                       }}
                     >
                       {cleanEnCompanyName}
@@ -412,10 +394,9 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                         fontWeight: 900,
                         color: theme.maroonAccent,
                         margin: '0',
-                        lineHeight: '1.52',
+                        lineHeight: '1.48',
                         textAlign: 'right',
-                        whiteSpace: 'nowrap',
-                        textShadow: '0 1px 0 rgba(217, 119, 6, 0.22)'
+                        whiteSpace: 'nowrap'
                       }}
                     >
                       {cleanUrduCompanyName}
@@ -435,19 +416,7 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   )}
                 </div>
 
-                {/* Simple Solid Accent Hairline directly under Business Name */}
-                <div
-                  aria-hidden="true"
-                  data-testid="company-name-hairline"
-                  style={{
-                    width: '100%',
-                    height: '1.5px',
-                    backgroundColor: theme.goldAccent,
-                    margin: '3px 0 4px 0'
-                  }}
-                />
-
-                {/* Office Address below the hairline */}
+                {/* Office Address cleanly separated by whitespace and subtle vertical edge marker */}
                 <div
                   data-testid="header-office-address"
                   style={{
@@ -455,8 +424,10 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     fontWeight: 700,
                     fontFamily: isEn ? enBodyFont : urBodyFont,
                     color: theme.primaryColor,
-                    lineHeight: isEn ? '1.32' : '1.55',
-                    textAlign: isEn ? 'left' : 'right'
+                    lineHeight: isEn ? '1.35' : '1.55',
+                    textAlign: isEn ? 'left' : 'right',
+                    borderInlineStart: `3px solid ${theme.goldAccent}`,
+                    paddingInlineStart: '7px'
                   }}
                 >
                   {isEn ? branchInfo.addressEn : branchInfo.addressUr}
@@ -508,7 +479,10 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   flexDirection: 'column',
                   justifyContent: 'center',
                   minWidth: 0,
-                  textAlign: isEn ? 'right' : 'left'
+                  textAlign: isEn ? 'right' : 'left',
+                  borderInlineStart: `1.5px solid rgba(26, 71, 122, 0.2)`,
+                  paddingInlineStart: '10px',
+                  gap: '5px'
                 }}
               >
                 {/* Proprietor Name */}
@@ -520,14 +494,13 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     fontSize: isEn ? '11px' : '13px',
                     fontWeight: 800,
                     fontFamily: isEn ? enBodyFont : urBodyFont,
-                    lineHeight: isEn ? '1.28' : '1.58',
-                    textAlign: isEn ? 'right' : 'left',
-                    marginBottom: '4px'
+                    lineHeight: isEn ? '1.28' : '1.55',
+                    textAlign: isEn ? 'right' : 'left'
                   }}
                 >
                   {isEn ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                      <span style={{ color: theme.maroonAccent, fontSize: '9.5px', fontWeight: 800, letterSpacing: '0.06em' }}>
+                      <span style={{ color: theme.maroonAccent, fontSize: '9px', fontWeight: 800, letterSpacing: '0.07em' }}>
                         PROPRIETOR:
                       </span>
                       <span style={{ color: theme.primaryColor, fontSize: '11.5px', fontWeight: 900, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
@@ -549,7 +522,7 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '3px',
+                    gap: '3.5px',
                     alignItems: isEn ? 'flex-end' : 'flex-start'
                   }}
                 >
@@ -565,6 +538,10 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                         fontSize: '11.5px',
                         fontWeight: 800,
                         color: theme.primaryColor,
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid rgba(26, 71, 122, 0.16)',
+                        borderRadius: '4px',
+                        padding: '1.5px 6px',
                         fontVariantNumeric: 'tabular-nums',
                         lineHeight: '1.25'
                       }}
@@ -589,20 +566,6 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Bottom Gradient Strip Ribbon */}
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                bottom: '0',
-                left: '0',
-                right: '0',
-                height: '3px',
-                backgroundImage: theme.headerStripGrad,
-                zIndex: 1
-              }}
-            />
           </div>
         </div>
 
@@ -893,7 +856,9 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'flex-start',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  textAlign: 'center',
                   gap: '6px',
                   backgroundColor: theme.cellBg,
                   fontSize: isEn ? '16px' : '18.5px',
@@ -935,7 +900,16 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                     <CompanyLogo className="w-28 h-28" />
                   )}
                 </div>
-                <div style={{ position: 'relative', zIndex: 1, whiteSpace: 'pre-wrap' }}>
+                <div
+                  data-testid="cargo-goods-description-text"
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    whiteSpace: 'pre-wrap',
+                    width: '100%',
+                    textAlign: 'center'
+                  }}
+                >
                   {record.itemDescription || (isEn ? 'General Goods Cargo' : 'جنرل کارگو سامان')}
                 </div>
               </div>
@@ -1364,24 +1338,6 @@ export const PrintableBilty: React.FC<PrintableBiltyProps> = ({
                   }}
                 >
                   {isEn ? 'Scan to verify Bilty' : 'تصدیقِ بلٹی کیلئے اسکین کریں'}
-                </div>
-
-                <div
-                  dir="ltr"
-                  style={{
-                    display: 'inline-block',
-                    margin: '0 auto',
-                    padding: '2px 10px',
-                    borderRadius: '4px',
-                    border: `1px solid ${theme.goldAccent}`,
-                    backgroundColor: theme.pastelRowB,
-                    fontFamily: monoFont,
-                    fontSize: '11px',
-                    fontWeight: 900,
-                    color: theme.maroonAccent
-                  }}
-                >
-                  {record.biltyNo}
                 </div>
 
                 <div

@@ -458,12 +458,13 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
           <div className="mt-1.5 space-y-1.5 text-xs text-slate-900">
             <div className="grid grid-cols-12 items-start gap-3">
               <div className="col-span-6 space-y-2 pt-0.5">
-                <div className="flex items-baseline gap-2.5">
-                  <span className="font-nastaliq shrink-0 text-[14px] font-bold leading-[1.65] text-slate-800">
+                <div className="relative flex min-h-[30px] items-center justify-center">
+                  <span className="font-nastaliq absolute right-0 text-[14px] font-bold leading-[1.65] text-slate-800">
                     بلٹی نمبر
                   </span>
                   <span
-                    className="flex-1 text-center font-mono text-[20px] font-extrabold text-slate-900 tabular-nums"
+                    data-testid="wmm-bilty-number-value"
+                    className="px-16 text-center font-mono text-[20px] font-extrabold text-slate-900 tabular-nums"
                     dir="ltr"
                   >
                     {bilty.biltyNumber}
@@ -610,8 +611,13 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     className={`relative h-full border-e border-slate-800 px-2 pt-3 pb-1.5 text-center font-sans font-bold text-slate-900 ${goodsTextClass}`}
                   >
                     <div className="flex h-full min-h-[280px] flex-col justify-between gap-2">
-                      <div className="whitespace-pre-wrap break-words">
-                        {bilty.goodsDescription || ''}
+                      <div
+                        data-testid="wmm-goods-description-cell"
+                        className="flex flex-1 items-center justify-center py-2 text-center"
+                      >
+                        <div className="w-full whitespace-pre-wrap break-words text-center">
+                          {bilty.goodsDescription || ''}
+                        </div>
                       </div>
                       <div className="shrink-0">
                         {remarksText && (

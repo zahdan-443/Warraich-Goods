@@ -64,19 +64,34 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_NAME);
       const allToCache = Array.from(new Set([...CORE_STATIC_ASSETS, ...BUILD_ASSETS]));
 
-      // Pre-cache known static & build assets with fault tolerance
+      // Pre-cache known static & build assets with retry for transient mobile glitches
+      const failedUrls = [];
       await Promise.allSettled(
         allToCache.map(async (url) => {
           try {
             const res = await fetch(url, { cache: 'no-cache' });
             if (res && (res.status === 200 || res.type === 'opaque')) {
               await cache.put(url, res);
+            } else {
+              failedUrls.push(url);
             }
           } catch (e) {
-            // Silently continue on individual asset fetch failure
+            failedUrls.push(url);
           }
         })
       );
+      if (failedUrls.length > 0 && failedUrls.length <= 24) {
+        await Promise.allSettled(
+          failedUrls.map(async (url) => {
+            try {
+              const res = await fetch(url);
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                await cache.put(url, res);
+              }
+            } catch (e) {}
+          })
+        );
+      }
 
       // Fetch and cache index.html under multiple canonical keys
       try {
@@ -207,10 +222,10 @@ self.addEventListener('fetch', (event) => {
     const isStandaloneHtml = /(?:^|\/)(privacy|terms|delete-account|404)\.html$/i.test(url.pathname);
     event.respondWith(
       (async () => {
-        // Attempt network first with 4-second timeout
+        // Attempt network first with fast 1.5-second timeout so offline/lie-fi opens cached shell quickly
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 4000);
+          const timeoutId = setTimeout(() => controller.abort(), 1500);
           const networkResponse = await fetch(event.request, { signal: controller.signal });
           clearTimeout(timeoutId);
 

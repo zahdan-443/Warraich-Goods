@@ -435,8 +435,10 @@ async function fetchDocFromServerWithTimeout(
   }
 }
 
-export async function fetchBranchById(branchId: string): Promise<BranchConfig | null> {
-  if (!branchId) return null;
+async function fetchBranchByIdWithStatus(
+  branchId: string
+): Promise<{ branch: BranchConfig | null; confirmedAbsent: boolean }> {
+  if (!branchId) return { branch: null, confirmedAbsent: true };
   const canonical = isHeadOfficeBranchId(branchId) ? DEFAULT_HEAD_OFFICE_BRANCH_ID : branchId;
   if (db && auth.currentUser && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
@@ -446,22 +448,29 @@ export async function fetchBranchById(branchId: string): Promise<BranchConfig | 
         const normalized = normalizeFetchedBranch(data, snap.id);
         const existing = getCachedBranches().filter(b => b.id !== normalized.id);
         setCachedBranches([...existing, normalized]);
-        return normalized;
+        return { branch: normalized, confirmedAbsent: false };
       }
       // Built-in branches may exist logically before their config doc is seeded
       if (canonical === DEFAULT_HEAD_OFFICE_BRANCH_ID || canonical === WARRAICH_MINI_MAZDA_BRANCH_ID) {
-        return getCachedBranchById(canonical);
+        return { branch: getCachedBranchById(canonical), confirmedAbsent: false };
       }
       // Confirmed absent on server while online
-      return null;
+      return { branch: null, confirmedAbsent: true };
     } catch (err) {
       logBranchFirestoreWarning(err, BranchFirestoreOp.GET, `branches/${canonical}`);
       if (isBranchPermissionDeniedError(err)) {
-        return null;
+        return { branch: null, confirmedAbsent: true };
       }
+      // Timeout / offline / transient network failure must NEVER wipe cached access
+      return { branch: getCachedBranchById(canonical), confirmedAbsent: false };
     }
   }
-  return getCachedBranchById(canonical);
+  return { branch: getCachedBranchById(canonical), confirmedAbsent: false };
+}
+
+export async function fetchBranchById(branchId: string): Promise<BranchConfig | null> {
+  const res = await fetchBranchByIdWithStatus(branchId);
+  return res.branch;
 }
 
 export function subscribeToBranchesForOwner(
@@ -1052,6 +1061,19 @@ export function subscribeToUserBranchAccess(
       ? cachedAccess.branchId
       : null;
 
+  // Immediately hydrate active cached access so offline / slow mobile startups
+  // show the Adda Panel right away without waiting for Firestore listeners to settle.
+  if (cachedAccess && cachedAccess.status === 'active' && cachedAccess.branchActive !== false) {
+    const immediateBranch =
+      getCachedBranchById(cachedAccess.branchId) ||
+      buildFallbackBranchConfigFromAccess(cachedAccess);
+    queueMicrotask(() => {
+      if (!disposed && emitSeq === 0) {
+        onUpdate(cachedAccess, immediateBranch);
+      }
+    });
+  }
+
   let headDoc: UserBranchAccess | null = null;
   let headSettled = false;
   let headErrored = false;
@@ -1170,13 +1192,14 @@ export function subscribeToUserBranchAccess(
 
     let branch: BranchConfig | null = null;
     if (chosen.status === 'active' && chosen.branchActive !== false) {
-      branch = await fetchBranchById(chosen.branchId);
-      if (!branch && isCurrentlyOffline()) {
+      const branchRes = await fetchBranchByIdWithStatus(chosen.branchId);
+      branch = branchRes.branch;
+      if (!branch && !branchRes.confirmedAbsent) {
         branch =
           getCachedBranchById(chosen.branchId) ||
           buildFallbackBranchConfigFromAccess(chosen);
-      } else if (!branch) {
-        // Online and branch doc confirmed absent/denied on server
+      } else if (!branch && branchRes.confirmedAbsent) {
+        // Authoritatively confirmed absent/denied on server while online
         setCachedUserBranchAccess(emailLower, null);
         if (!disposed && seq === emitSeq) {
           onUpdate(null, null);

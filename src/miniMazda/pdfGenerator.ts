@@ -740,7 +740,14 @@ export async function generateBiltyPdfBlob(
   const rightMetaW = 590;
   const leftMetaW = innerW - rightMetaW - 20;
 
-  drawFieldLine(rightEdge, 280, y, 'بلٹی نمبر', bilty.biltyNumber, true, false, 29);
+  // Center biltyNumber across the full right-hand metadata column while keeping label anchored on right
+  ctx.fillStyle = '#dc2626';
+  ctx.font = getNastaliqFont(700, 22);
+  ctx.textAlign = 'right';
+  ctx.fillText('بلٹی نمبر', rightEdge, y);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = getMonoFont(700, 29);
+  drawCenteredFit(bilty.biltyNumber || '', rightEdge - rightMetaW / 2, y, rightMetaW - 180, true);
   drawFieldLine(innerX + leftMetaW, 290, y, 'تاریخ:', bilty.date, true, true, 23);
   drawFieldLine(innerX + 296, 296, y, 'گاڑی نمبر:', formattedGari, true, true, 23);
 
@@ -1006,11 +1013,18 @@ export async function generateBiltyPdfBlob(
         }
       }
 
+      const blockH = goodsLines.length * chosenStep;
+      const startY =
+        y +
+        headerH +
+        38 +
+        Math.max(0, (availableGoodsH - blockH) / 2);
+
       ctx.font = getCleanDataFont(700, chosenSize);
       ctx.textAlign = 'center';
       goodsLines.forEach((ln, li) => {
         if (ln) {
-          ctx.fillText(ln, cx - col.w / 2, y + headerH + 54 + li * chosenStep);
+          ctx.fillText(ln, cx - col.w / 2, startY + li * chosenStep);
         }
       });
     } else {

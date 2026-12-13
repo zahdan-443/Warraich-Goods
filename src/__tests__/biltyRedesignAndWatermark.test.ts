@@ -37,17 +37,16 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(printableSrc).toContain('این ٹی این نمبر:');
     expect(printableSrc).toContain("unicodeBidi: 'isolate'");
     expect(printableSrc).toContain('company-masthead-title');
-    expect(printableSrc).toContain('company-name-hairline');
+    expect(printableSrc).not.toContain('company-name-hairline');
     expect(printableSrc).toContain('header-office-address');
     expect(printableSrc).toContain('proprietor-clean-line');
     expect(printableSrc).toContain('header-phone-stack');
     expect(printableSrc).toContain('header-phone-line-');
-    expect(printableSrc).toContain('truck-art-ribbon');
-    // NTN must appear before company masthead title inside the Identity column
+    expect(printableSrc).not.toContain('truck-art-ribbon');
+    // NTN must appear before company masthead title, and address directly follows masthead without hairline divider
     expect(printableSrc.indexOf('ntn-corner-stamp')).toBeLessThan(printableSrc.indexOf('company-masthead-title'));
-    expect(printableSrc.indexOf('company-masthead-title')).toBeLessThan(printableSrc.indexOf('company-name-hairline'));
-    expect(printableSrc.indexOf('company-name-hairline')).toBeLessThan(printableSrc.indexOf('header-office-address'));
-    // Header frame uses clean double border + gradient strip only (no corner step-brackets or top-center diamond crest)
+    expect(printableSrc.indexOf('company-masthead-title')).toBeLessThan(printableSrc.indexOf('header-office-address'));
+    // Header frame uses clean warm ivory letterhead frame (no corner step-brackets or top-center diamond crest)
     expect(printableSrc).not.toContain('78 13');
     expect(printableSrc).not.toContain('20 20');
 
@@ -197,6 +196,13 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
     expect(enHtml).toContain('data-testid="mazdoori-fee-row"');
     expect(enHtml).toContain('data-testid="final-payable-strip"');
     expect(enHtml).toContain('data-testid="qr-verification-card"');
+    expect(enHtml).toContain('data-testid="cargo-goods-description-text"');
+    expect(enHtml).toContain('justify-content:center;align-items:center;text-align:center');
+    expect(enHtml).not.toContain('data-testid="company-name-hairline"');
+    expect(enHtml).not.toContain('data-testid="truck-art-ribbon"');
+    const enQrSection = enHtml.slice(enHtml.indexOf('data-testid="qr-verification-card"'));
+    expect(enQrSection).toContain('Scan to verify Bilty');
+    expect(enQrSection).not.toContain('WG-4001');
     expect(enHtml).toContain('Rs 500');
     expect(enHtml).toContain('Rs 1,500');
     expect(enHtml).toContain('Rs 32,000');
@@ -223,6 +229,9 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
 
     expect(urNoExtraHtml).toContain('data-testid="six-col-cargo-freight-table"');
     expect(urNoExtraHtml).toContain('data-testid="qr-verification-card"');
+    const urQrSection = urNoExtraHtml.slice(urNoExtraHtml.indexOf('data-testid="qr-verification-card"'));
+    expect(urQrSection).toContain('تصدیقِ بلٹی کیلئے اسکین کریں');
+    expect(urQrSection).not.toContain('WG-4001');
     expect(urNoExtraHtml).not.toContain('data-testid="bilty-fee-row"');
     expect(urNoExtraHtml).not.toContain('data-testid="mazdoori-fee-row"');
     expect(urNoExtraHtml).toContain('یہ کمپیوٹر سے تیار کردہ بلٹی ہے، دستخط کی ضرورت نہیں');

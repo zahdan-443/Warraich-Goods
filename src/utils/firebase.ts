@@ -253,7 +253,32 @@ export const deleteFirebaseUserAccount = async (targetUser?: User | null): Promi
   }
 };
 
+/**
+ * Reads the persisted Capacitor native Firebase Authentication user (useful offline or on cold APK launch
+ * before the JS Web Auth SDK has refreshed tokens).
+ */
+export const getNativeCurrentUser = async (): Promise<{
+  uid: string | null;
+  email: string | null;
+  displayName: string | null;
+} | null> => {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await FirebaseAuthentication.getCurrentUser();
+    const u = res?.user;
+    if (!u || !u.email) return null;
+    return {
+      uid: u.uid || null,
+      email: u.email,
+      displayName: u.displayName || null
+    };
+  } catch {
+    return null;
+  }
+};
+
 export { onAuthStateChanged };
 export type { User };
+
 
 

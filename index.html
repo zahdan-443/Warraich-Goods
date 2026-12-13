@@ -130,7 +130,7 @@
     <link rel="manifest" href="manifest.json?v=4" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Gulzar&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700;800&family=Libre+Baskerville:wght@700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Gulzar&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700;800&family=Libre+Baskerville:wght@700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <script>
       (function() {
         if (!('serviceWorker' in navigator)) return;
@@ -167,8 +167,8 @@
           window.dispatchEvent(new CustomEvent('wg_pwa_app_installed'));
         });
 
-        // Web PWA Service Worker Registration
-        window.addEventListener('load', function() {
+        // Web PWA Service Worker Registration (register right away without waiting for all subresources)
+        function registerDriverDostSw() {
           var swUrl = './sw.js';
           navigator.serviceWorker.register(swUrl, { scope: './' })
             .then(function(reg) {
@@ -179,7 +179,12 @@
             .catch(function(err) {
               console.warn('SW registration notice:', err);
             });
-        });
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', registerDriverDostSw, { once: true });
+        } else {
+          registerDriverDostSw();
+        }
       })();
     </script>
   </head>
@@ -226,7 +231,8 @@
                 alreadyRecovered = sessionStorage.getItem('wg_boot_sw_recovered') === '1';
               } catch (_) {}
 
-              if (hasSwController && !alreadyRecovered && (typeof navigator === 'undefined' || navigator.onLine)) {
+              // Only recycle SW/caches when online AND an actual JS/CSS chunk failed to load (never wipe offline caches on slow timeout)
+              if (reason === 'asset_error' && hasSwController && !alreadyRecovered && (typeof navigator === 'undefined' || navigator.onLine)) {
                 try {
                   sessionStorage.setItem('wg_boot_sw_recovered', '1');
                 } catch (_) {}
@@ -263,7 +269,7 @@
                 var btn = document.getElementById('wg-boot-reload-btn');
                 if (btn) {
                   btn.addEventListener('click', function() {
-                    if ('serviceWorker' in navigator) {
+                    if (navigator.onLine && 'serviceWorker' in navigator) {
                       navigator.serviceWorker.getRegistrations().then(function(regs) {
                         regs.forEach(function(r) { r.unregister(); });
                       }).catch(function() {});
@@ -278,7 +284,7 @@
           window.addEventListener('error', function(event) {
             if (window.__wg_app_mounted) return;
             var target = event && event.target;
-            var isAssetTag = target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK');
+            var isAssetTag = target && target.tagName === 'SCRIPT';
             var msg = (event && event.message) || '';
             if (isAssetTag || /chunk|module|import|syntaxerror/i.test(msg)) {
               attemptBootRecovery('asset_error');
@@ -289,7 +295,7 @@
             if (!window.__wg_app_mounted) {
               attemptBootRecovery('timeout');
             }
-          }, 5500);
+          }, 15000);
         })();
       </script>
     </div>

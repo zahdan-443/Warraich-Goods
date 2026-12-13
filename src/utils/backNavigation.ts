@@ -121,3 +121,26 @@ export function dispatchViewBackEvent(): boolean {
   window.dispatchEvent(ev);
   return ev.defaultPrevented;
 }
+
+/**
+ * Pushes a user-activated browser history slot when stepping into nested views or sub-modules.
+ * Prevents Chromium/Android WebView's History Manipulation Intervention from skipping
+ * script-managed history guards when the user presses hardware Back inside inner panels.
+ */
+export function pushUserActivatedBackSlot(label?: string): void {
+  if (typeof window === 'undefined' || !window.history) return;
+  try {
+    const currentHash = window.location.hash || '#home';
+    const baseUrl = window.location.search
+      ? `${window.location.pathname}${window.location.search}${currentHash}`
+      : currentHash;
+    window.history.pushState(
+      { __wgGuard: true, sub: label || 'sub', ts: Date.now() },
+      '',
+      baseUrl
+    );
+  } catch {
+    // Ignore history errors in restricted embedded contexts
+  }
+}
+
