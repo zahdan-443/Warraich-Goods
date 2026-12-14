@@ -218,7 +218,7 @@ const EnglishCompactActionButton: React.FC<{
         <div className="font-serif font-bold text-[12px] sm:text-sm text-[#2b2c20] dark:text-slate-100 leading-tight line-clamp-2 text-balance">
           {title}
         </div>
-        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-tight truncate mt-0.5 font-sans">
+        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-tight break-words mt-0.5 font-sans">
           {subtitle}
         </div>
       </div>

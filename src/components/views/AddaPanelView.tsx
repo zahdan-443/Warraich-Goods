@@ -689,7 +689,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       setMfNotes('');
       setShowAddFreight(false);
       setNotice({
-        text: isUr ? 'بقایا کرایہ (Freight Pending) شامل کر دیا گیا۔' : 'Pending freight added.',
+        text: isUr ? 'بقایا کرایہ شامل کر دیا گیا۔' : 'Pending freight added.',
         ok: true
       });
     } catch (err) {
@@ -730,7 +730,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       setMcNotes('');
       setShowAddComm(false);
       setNotice({
-        text: isUr ? 'بقایا کمیشن (Commission Pending) شامل کر دیا گیا۔' : 'Pending commission added.',
+        text: isUr ? 'بقایا کمیشن شامل کر دیا گیا۔' : 'Pending commission added.',
         ok: true
       });
     } catch (err) {
@@ -1162,20 +1162,20 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
     if (status === 'paid') {
       return (
         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold">
-          {isUr ? 'ادا شدہ (Paid)' : 'Paid'}
+          {isUr ? 'ادا شدہ' : 'Paid'}
         </span>
       );
     }
     if (status === 'billed') {
       return (
         <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 text-[10px] font-bold">
-          {isUr ? 'بل شدہ (Billed)' : 'Billed'}
+          {isUr ? 'بل شدہ' : 'Billed'}
         </span>
       );
     }
     return (
       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-        {isUr ? 'بقایا (Pending)' : 'Pending'}
+        {isUr ? 'بقایا' : 'Pending'}
       </span>
     );
   };
@@ -1394,12 +1394,12 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   <Coins className="w-5 h-5" />
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
-                  {pendingCommCount} • Rs {fmtNum(pendingCommTotal)}
+                  {pendingCommCount} • {isUr ? 'روپے' : 'Rs'} {fmtNum(pendingCommTotal)}
                 </span>
               </div>
               <div>
                 <h2 className="text-sm font-black text-amber-950 dark:text-amber-300">
-                  {isUr ? '2. کمیشن پینڈنگ (بقایا کمیشن)' : '2. Commission Pending'}
+                  {isUr ? '2. بقایا کمیشن' : '2. Commission Pending'}
                 </h2>
                 <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr ? 'وصول ہونے والا کمیشن اور موبائل نمبرز' : 'Track pending commissions to collect'}
@@ -1418,12 +1418,12 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   <Truck className="w-5 h-5" />
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-mono font-bold">
-                  {pendingFreightCount} • Rs {fmtNum(pendingFreightTotal)}
+                  {pendingFreightCount} • {isUr ? 'روپے' : 'Rs'} {fmtNum(pendingFreightTotal)}
                 </span>
               </div>
               <div>
                 <h2 className="text-sm font-black text-sky-950 dark:text-sky-300">
-                  {isUr ? '3. کرایہ پینڈنگ (بقایا کرایہ)' : '3. Freight Pending'}
+                  {isUr ? '3. بقایا کرایہ' : '3. Freight Pending'}
                 </h2>
                 <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr ? 'پارٹی / کمپنی سے وصول طلب کرایہ' : 'Track pending freight receivable by party'}
@@ -1447,7 +1447,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </div>
               <div>
                 <h2 className="text-sm font-black text-emerald-950 dark:text-emerald-200">
-                  {isUr ? '4. نیا بل بنائیں (Create New Bill)' : '4. Create New Bill'}
+                  {isUr ? '4. نیا بل بنائیں' : '4. Create New Bill'}
                 </h2>
                 <p className="text-[11px] text-emerald-900/80 dark:text-emerald-300/80 mt-0.5">
                   {isUr
@@ -1550,7 +1550,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   <BarChart3 className="w-5 h-5" />
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">
-                  CSV
+                  {isUr ? 'سی ایس وی' : 'CSV'}
                 </span>
               </div>
               <div>
@@ -1577,7 +1577,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             <div>
               <h2 className="text-base sm:text-lg font-bold text-[#0f2942] dark:text-slate-100 flex items-center gap-2">
                 <Coins className="w-5 h-5 text-amber-600" />
-                <span>{isUr ? 'کمیشن پینڈنگ (بقایا کمیشن ریکارڈ)' : 'Commission Pending Ledger'}</span>
+                <span>{isUr ? 'بقایا کمیشن ریکارڈ' : 'Commission Pending Ledger'}</span>
               </h2>
               <p className="text-xs text-[#6b6b55] dark:text-slate-400">
                 {isUr
@@ -1720,15 +1720,15 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 >
                   {st === 'pending'
                     ? isUr
-                      ? 'بقایا (Pending)'
+                      ? 'بقایا'
                       : 'Pending'
                     : st === 'billed'
                     ? isUr
-                      ? 'بل شدہ (Billed)'
+                      ? 'بل شدہ'
                       : 'Billed'
                     : st === 'paid'
                     ? isUr
-                      ? 'وصول شدہ (Paid)'
+                      ? 'وصول شدہ'
                       : 'Paid'
                     : isUr
                     ? 'تمام'
@@ -1799,7 +1799,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <span className="font-mono font-black text-base text-amber-800 dark:text-amber-300 px-2">
-                      Rs {fmtNum(item.amount)}
+                      {isUr ? 'روپے' : 'Rs'} {fmtNum(item.amount)}
                     </span>
 
                     {item.status === 'pending' && (
@@ -1878,7 +1878,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             <div>
               <h2 className="text-base sm:text-lg font-bold text-[#0f2942] dark:text-slate-100 flex items-center gap-2">
                 <Truck className="w-5 h-5 text-sky-600" />
-                <span>{isUr ? 'کرایہ پینڈنگ (بقایا کرایہ ریکارڈ)' : 'Freight Pending Ledger'}</span>
+                <span>{isUr ? 'بقایا کرایہ ریکارڈ' : 'Freight Pending Ledger'}</span>
               </h2>
               <p className="text-xs text-[#6b6b55] dark:text-slate-400">
                 {isUr
@@ -2021,15 +2021,15 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 >
                   {st === 'pending'
                     ? isUr
-                      ? 'بقایا (Pending)'
+                      ? 'بقایا'
                       : 'Pending'
                     : st === 'billed'
                     ? isUr
-                      ? 'بل شدہ (Billed)'
+                      ? 'بل شدہ'
                       : 'Billed'
                     : st === 'paid'
                     ? isUr
-                      ? 'وصول شدہ (Paid)'
+                      ? 'وصول شدہ'
                       : 'Paid'
                     : isUr
                     ? 'تمام'
@@ -2100,7 +2100,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <span className="font-mono font-black text-base text-sky-800 dark:text-sky-300 px-2">
-                      Rs {fmtNum(item.amount)}
+                      {isUr ? 'روپے' : 'Rs'} {fmtNum(item.amount)}
                     </span>
 
                     {item.status === 'pending' && (
@@ -2260,16 +2260,16 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                             </div>
                           </div>
                           <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-mono text-xs font-black">
-                            Rs {fmtNum(grp.totalPendingAmount)}
+                            {isUr ? 'روپے' : 'Rs'} {fmtNum(grp.totalPendingAmount)}
                           </span>
                         </div>
 
                         <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
                           <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900">
-                            {isUr ? 'کرایہ:' : 'Freight:'} {grp.freightItems.length} (Rs {fmtNum(grp.pendingFreightTotal)})
+                            {isUr ? 'کرایہ:' : 'Freight:'} {grp.freightItems.length} ({isUr ? 'روپے' : 'Rs'} {fmtNum(grp.pendingFreightTotal)})
                           </span>
                           <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-                            {isUr ? 'کمیشن:' : 'Comm:'} {grp.commissionItems.length} (Rs {fmtNum(grp.pendingCommissionTotal)})
+                            {isUr ? 'کمیشن:' : 'Comm:'} {grp.commissionItems.length} ({isUr ? 'روپے' : 'Rs'} {fmtNum(grp.pendingCommissionTotal)})
                           </span>
                         </div>
                       </button>
@@ -2285,7 +2285,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                         {activePartyGroup.partyMobile ? `(${activePartyGroup.partyMobile})` : ''}
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-300">
-                        {isUr ? 'کل بقایا:' : 'Total Pending:'} Rs {fmtNum(activePartyGroup.totalPendingAmount)}
+                        {isUr ? 'کل بقایا:' : 'Total Pending:'} {isUr ? 'روپے' : 'Rs'} {fmtNum(activePartyGroup.totalPendingAmount)}
                       </div>
                     </div>
                     <button
@@ -2302,9 +2302,9 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                     <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                       {(
                         [
-                          { key: 'all', ur: 'تمام (All)', en: 'All' },
-                          { key: 'freight', ur: 'صرف کرایہ (Freight)', en: 'Freight' },
-                          { key: 'commission', ur: 'صرف کمیشن (Commission)', en: 'Commission' }
+                          { key: 'all', ur: 'تمام', en: 'All' },
+                          { key: 'freight', ur: 'صرف کرایہ', en: 'Freight' },
+                          { key: 'commission', ur: 'صرف کمیشن', en: 'Commission' }
                         ] as const
                       ).map(tab => (
                         <button
@@ -2390,7 +2390,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                               </div>
                             </div>
                             <span className="font-mono font-black text-sm text-sky-900 dark:text-sky-300">
-                              Rs {fmtNum(f.amount)}
+                              {isUr ? 'روپے' : 'Rs'} {fmtNum(f.amount)}
                             </span>
                           </label>
                         );
@@ -2434,7 +2434,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                               </div>
                             </div>
                             <span className="font-mono font-black text-sm text-amber-900 dark:text-amber-300">
-                              Rs {fmtNum(c.amount)}
+                              {isUr ? 'روپے' : 'Rs'} {fmtNum(c.amount)}
                             </span>
                           </label>
                         );
@@ -2488,7 +2488,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                       <div className="text-sm font-black text-[#0f2942] dark:text-slate-100">
                         {isUr ? 'کل بل رقم:' : 'Grand Total:'}{' '}
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          Rs {fmtNum(selectedBillGrandTotal)}
+                          {isUr ? 'روپے' : 'Rs'} {fmtNum(selectedBillGrandTotal)}
                         </span>{' '}
                         <span className="text-[11px] font-normal text-slate-500">
                           ({selectedFreightIds.length + selectedCommissionIds.length}{' '}
@@ -2611,14 +2611,14 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                             : 'All'
                           : st === 'unpaid'
                           ? isUr
-                            ? 'بل جاری / بقایا (Unpaid)'
+                            ? 'بل جاری / بقایا'
                             : 'Billed (Unpaid)'
                           : st === 'partial'
                           ? isUr
-                            ? 'جزوی ادا (Partial)'
+                            ? 'جزوی ادا'
                             : 'Partial'
                           : isUr
-                          ? 'وصول شدہ (Paid)'
+                          ? 'وصول شدہ'
                           : 'Paid'}
                       </button>
                     ))}
@@ -2658,14 +2658,14 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                                 >
                                   {b.status === 'paid'
                                     ? isUr
-                                      ? 'ادا شدہ (Paid)'
+                                      ? 'ادا شدہ'
                                       : 'Paid'
                                     : b.status === 'partial'
                                     ? isUr
-                                      ? 'جزوی ادا (Partial)'
+                                      ? 'جزوی ادا'
                                       : 'Partial'
                                     : isUr
-                                    ? 'بل جاری (Billed)'
+                                    ? 'بل جاری'
                                     : 'Billed'}
                                 </span>
                               </div>
@@ -2681,7 +2681,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                                   <>
                                     <span>•</span>
                                     <span className="text-sky-800 dark:text-sky-300 font-bold">
-                                      {isUr ? `وصول: Rs ${fmtNum(paidRs)} • باقی: Rs ${fmtNum(remainingRs)}` : `Paid: Rs ${fmtNum(paidRs)} • Bal: Rs ${fmtNum(remainingRs)}`}
+                                      {isUr ? `وصول: روپے ${fmtNum(paidRs)} • باقی: روپے ${fmtNum(remainingRs)}` : `Paid: Rs ${fmtNum(paidRs)} • Bal: Rs ${fmtNum(remainingRs)}`}
                                     </span>
                                   </>
                                 )}
@@ -2698,7 +2698,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
                             <div className="flex items-center gap-2 flex-wrap shrink-0">
                               <span className="font-mono font-black text-base text-emerald-800 dark:text-emerald-300 px-2">
-                                Rs {fmtNum(b.totalAmount)}
+                                {isUr ? 'روپے' : 'Rs'} {fmtNum(b.totalAmount)}
                               </span>
                               <button
                                 type="button"
@@ -2783,7 +2783,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </h2>
               <p className="text-xs text-[#6b6b55] dark:text-slate-400">
                 {isUr
-                  ? 'صارف پہلے Gmail سے سائن ان کرے؛ یہاں اس کا نام (خوش آمدید نوٹ کیلئے)، رول اور ماڈیول اختیارات سیٹ کریں۔'
+                  ? 'صارف پہلے جی میل سے سائن ان کرے؛ یہاں اس کا نام (خوش آمدید نوٹ کیلئے)، رول اور ماڈیول اختیارات سیٹ کریں۔'
                   : 'Assign each Gmail user their Person Name (displayed on Welcome Note), Preset Role & custom permissions.'}
               </p>
             </div>
@@ -2869,15 +2869,15 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
-                      {isUr ? 'لقب (Mr/Ms)' : 'Salutation'}
+                      {isUr ? 'لقب' : 'Salutation'}
                     </label>
                     <select
                       value={staffSalutationInput}
                       onChange={e => setStaffSalutationInput(normalizeSalutation(e.target.value))}
                       className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold"
                     >
-                      <option value="Mr">{isUr ? 'جناب (Mr)' : 'Mr'}</option>
-                      <option value="Ms">{isUr ? 'محترمہ (Ms)' : 'Ms'}</option>
+                      <option value="Mr">{isUr ? 'جناب' : 'Mr'}</option>
+                      <option value="Ms">{isUr ? 'محترمہ' : 'Ms'}</option>
                       <option value="none">{isUr ? 'بغیر لقب' : 'None'}</option>
                     </select>
                   </div>
@@ -2909,7 +2909,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 <div>
                   <div className="text-[10px] font-bold text-[#5a5a40] mb-1.5 flex items-center gap-1">
                     <KeyRound className="w-3 h-3" />
-                    <span>{isUr ? 'ماڈیول اختیارات (آن/آف)' : 'Module Permissions (Custom Toggles)'}</span>
+                    <span>{isUr ? 'ماڈیول اختیارات' : 'Module Permissions (Custom Toggles)'}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                     {PERMISSION_KEYS.map(perm => (
@@ -3339,7 +3339,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   onChange={e => setReportAllTime(e.target.checked)}
                   className="accent-[#0f2942]"
                 />
-                <span>{isUr ? 'مکمل تاریخ (All Time)' : 'All Time'}</span>
+                <span>{isUr ? 'مکمل تاریخ' : 'All Time'}</span>
               </label>
 
               {!reportAllTime && (
@@ -3358,7 +3358,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{isUr ? 'CSV ڈاؤن لوڈ' : 'Export CSV'}</span>
+                <span>{isUr ? 'سی ایس وی ڈاؤن لوڈ' : 'Export CSV'}</span>
               </button>
             </div>
           </div>
@@ -3369,31 +3369,31 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 {isUr ? 'جاری بلٹیاں (کل کرایہ)' : 'Issued Bilties (Total Value)'}
               </div>
               <div className="text-lg font-black text-[#0f2942] font-mono">
-                {reportSummary.biltyCount} • Rs {fmtNum(reportSummary.totalBiltyFreight)}
+                {reportSummary.biltyCount} • {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.totalBiltyFreight)}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-1">
               <div className="text-[11px] font-bold text-sky-900">
-                {isUr ? 'بقایا کرایہ (Pending / Billed)' : 'Pending / Billed Freight'}
+                {isUr ? 'بقایا کرایہ' : 'Pending / Billed Freight'}
               </div>
               <div className="text-lg font-black text-sky-900 font-mono">
-                Rs {fmtNum(reportSummary.freightPendingAmt + reportSummary.freightBilledAmt)}
+                {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.freightPendingAmt + reportSummary.freightBilledAmt)}
               </div>
               <div className="text-[10px] text-sky-700">
-                {isUr ? 'وصول شدہ:' : 'Collected:'} Rs {fmtNum(reportSummary.freightPaidAmt)}
+                {isUr ? 'وصول شدہ:' : 'Collected:'} {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.freightPaidAmt)}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
               <div className="text-[11px] font-bold text-amber-900">
-                {isUr ? 'بقایا کمیشن (Pending / Billed)' : 'Pending / Billed Commission'}
+                {isUr ? 'بقایا کمیشن' : 'Pending / Billed Commission'}
               </div>
               <div className="text-lg font-black text-amber-900 font-mono">
-                Rs {fmtNum(reportSummary.commPendingAmt + reportSummary.commBilledAmt)}
+                {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.commPendingAmt + reportSummary.commBilledAmt)}
               </div>
               <div className="text-[10px] text-amber-700">
-                {isUr ? 'وصول شدہ:' : 'Collected:'} Rs {fmtNum(reportSummary.commPaidAmt)}
+                {isUr ? 'وصول شدہ:' : 'Collected:'} {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.commPaidAmt)}
               </div>
             </div>
 
@@ -3402,10 +3402,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 {isUr ? `تیار شدہ بلز (${reportSummary.billsCount})` : `Adda Bills (${reportSummary.billsCount})`}
               </div>
               <div className="text-lg font-black text-emerald-900 font-mono">
-                Rs {fmtNum(reportSummary.billsPaidTotal)} {isUr ? 'وصول' : 'Paid'}
+                {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.billsPaidTotal)} {isUr ? 'وصول' : 'Paid'}
               </div>
               <div className="text-[10px] text-emerald-700">
-                {isUr ? 'بقایا بلز:' : 'Unpaid Bills:'} Rs {fmtNum(reportSummary.billsBilledTotal)}
+                {isUr ? 'بقایا بلز:' : 'Unpaid Bills:'} {isUr ? 'روپے' : 'Rs'} {fmtNum(reportSummary.billsBilledTotal)}
               </div>
             </div>
           </div>
@@ -3428,10 +3428,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                     {paymentModalBill.billNumber} — {paymentModalBill.partyName}
                   </span>
                 </h3>
-                <p className="text-[11px] text-sky-200 mt-0.5 font-mono" dir="ltr">
-                  Total: Rs {fmtNum(paymentModalBill.totalAmount)} | Paid: Rs{' '}
-                  {fmtNum(fromPaisa(getBillPaidPaisa(paymentModalBill)))} | Bal: Rs{' '}
-                  {fmtNum(fromPaisa(getBillRemainingPaisa(paymentModalBill)))}
+                <p className="text-[11px] text-sky-200 mt-0.5 font-mono" dir={isUr ? 'rtl' : 'ltr'}>
+                  {isUr
+                    ? `کل: روپے ${fmtNum(paymentModalBill.totalAmount)} | وصول: روپے ${fmtNum(fromPaisa(getBillPaidPaisa(paymentModalBill)))} | باقی: روپے ${fmtNum(fromPaisa(getBillRemainingPaisa(paymentModalBill)))}`
+                    : `Total: Rs ${fmtNum(paymentModalBill.totalAmount)} | Paid: Rs ${fmtNum(fromPaisa(getBillPaidPaisa(paymentModalBill)))} | Bal: Rs ${fmtNum(fromPaisa(getBillRemainingPaisa(paymentModalBill)))}`}
                 </p>
               </div>
               <button
@@ -3457,11 +3457,15 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                         : 'Entered amount exceeds remaining balance!'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-amber-900 space-y-1 font-mono" dir="ltr">
-                    <div>Remaining Balance: Rs {fmtNum(fromPaisa(pendingOverpaymentConfirm.remainingPaisa))}</div>
-                    <div>Entered Payment: Rs {fmtNum(pendingOverpaymentConfirm.amountRupees)}</div>
+                  <div className="text-[11px] text-amber-900 space-y-1 font-mono" dir={isUr ? 'rtl' : 'ltr'}>
+                    <div>
+                      {isUr ? 'باقی رقم: روپے' : 'Remaining Balance: Rs'} {fmtNum(fromPaisa(pendingOverpaymentConfirm.remainingPaisa))}
+                    </div>
+                    <div>
+                      {isUr ? 'درج شدہ ادائیگی: روپے' : 'Entered Payment: Rs'} {fmtNum(pendingOverpaymentConfirm.amountRupees)}
+                    </div>
                     <div className="font-bold">
-                      Overpayment Excess: Rs {fmtNum(fromPaisa(pendingOverpaymentConfirm.overpaymentPaisa))}
+                      {isUr ? 'اضافی رقم: روپے' : 'Overpayment Excess: Rs'} {fmtNum(fromPaisa(pendingOverpaymentConfirm.overpaymentPaisa))}
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 pt-1">
@@ -3556,7 +3560,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                           <div className="space-y-0.5 min-w-0">
                             <div className="font-bold flex items-center gap-1.5 flex-wrap">
                               <span className="font-mono" dir="ltr">
-                                {pm.kind === 'reversal' ? '-' : '+'}Rs {fmtNum(fromPaisa(pm.amountPaisa))}
+                                {pm.kind === 'reversal' ? '-' : '+'}{isUr ? 'روپے' : 'Rs'} {fmtNum(fromPaisa(pm.amountPaisa))}
                               </span>
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200">
                                 {pm.kind === 'reversal'
@@ -3572,7 +3576,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                                   : 'Payment'}
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-500 truncate">
+                            <div className="text-[10px] text-slate-500 break-words leading-snug">
                               {pm.recordedAt.slice(0, 16).replace('T', ' ')}
                               {pm.note ? ` • ${pm.note}` : ''}
                             </div>

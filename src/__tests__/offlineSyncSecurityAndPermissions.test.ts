@@ -653,7 +653,7 @@ describe('Offline Resilience, Silent Revocation, LWW Auto-Sync & Strict Per-Staf
         onNotify: () => {},
       })
     );
-    expect(accountantCashHtml).toContain('New Rooznamcha Entry');
+    expect(accountantCashHtml).toContain('New Cashbook Entry');
     expect(accountantCashHtml).not.toContain('title="Delete"');
 
     // 5. Munshi on BiltyMaker: can create New Bilty, CANNOT edit/delete existing bilties

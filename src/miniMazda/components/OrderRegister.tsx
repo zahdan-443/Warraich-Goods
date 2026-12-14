@@ -467,7 +467,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                   <div key={order.id} className="space-y-2.5 p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-slate-900">
+                        <div className="break-words text-sm font-bold text-slate-900">
                           {order.customerName || '—'}
                         </div>
                         <div className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -509,8 +509,8 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                           onClick={() => openExternalUrl(`tel:${order.customerMobile}`)}
                           className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
-                          <Phone className="h-3.5 w-3.5" />
-                          <span dir="ltr" className="truncate font-mono tabular-nums">
+                          <Phone className="h-3.5 w-3.5 shrink-0" />
+                          <span dir="ltr" className="break-all font-mono tabular-nums">
                             {order.customerMobile}
                           </span>
                         </button>
@@ -601,7 +601,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                         <td className="px-3 py-3 text-end font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
                           {hasNumericFare ? formatCurrencyPKR(numericFare) : '—'}
                         </td>
-                        <td className="max-w-[200px] truncate px-3 py-3 text-xs text-slate-600">
+                        <td className="max-w-[220px] break-words whitespace-normal px-3 py-3 text-xs text-slate-600">
                           {order.notes || '—'}
                         </td>
                         <td className="px-3 py-3 text-end whitespace-nowrap">

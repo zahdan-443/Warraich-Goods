@@ -109,7 +109,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
       <div className="border-b border-slate-100 pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{title}</h2>
+            <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">{title}</h2>
             <p className="mt-0.5 font-mono text-xs font-medium text-slate-500">
               {inReview
                 ? t.wizardReviewTitle

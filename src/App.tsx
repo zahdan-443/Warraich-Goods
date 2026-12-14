@@ -804,12 +804,30 @@ export default function App() {
   }, [executeBackNavigation, syncHistoryGuard]);
 
   useEffect(() => {
-    // 1. Android Notification Channel & Permission setup on app initialization
+    // 1. Android Notification Channel setup on app initialization
     if (Capacitor.isNativePlatform()) {
-      ensureNotificationChannel().then(() => {
-        requestNotificationPermission().catch(() => {});
-      }).catch(() => {});
+      ensureNotificationChannel().catch(() => {});
     }
+
+    // Request notification permission once after initial splash & language picker settle
+    if (!showSplash && !showLangPicker) {
+      try {
+        const promptedKey = 'wg_notif_perm_prompted_v1';
+        if (localStorage.getItem(promptedKey) !== 'true') {
+          localStorage.setItem(promptedKey, 'true');
+          requestNotificationPermission()
+            .then((perm) => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('wg_notif_perm_updated', { detail: perm }));
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {}
+    }
+  }, [showSplash, showLangPicker]);
+
+  useEffect(() => {
 
     // 2. Android Hardware / Gesture Back Button handling (Single permanent listener, StrictMode-safe)
     let disposed = false;

@@ -386,8 +386,8 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
     const headers = [
       'Date',
       'Time',
-      'Gari Number',
-      'Gari Feet',
+      'Vehicle Number',
+      'Vehicle Size (Feet)',
       'City',
       'Driver Name',
       'Mobile Number',
@@ -421,7 +421,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       `Adda_Drivers_Contacts_${filterDate || getTodayDate()}.csv`,
       'text/csv;charset=utf-8;'
     );
-    onNotify(lang === 'ur' ? 'CSV فائل ڈاؤنلوڈ ہو گئی۔' : 'Driver contacts CSV downloaded.', 'success');
+    onNotify(lang === 'ur' ? 'سی ایس وی فائل ڈاؤنلوڈ ہو گئی۔' : 'Driver contacts CSV downloaded.', 'success');
   };
 
   const handleExportPdf = async (saveToDrive: boolean) => {
@@ -468,20 +468,20 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="grid w-full grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white sm:w-auto">
-            <div className="min-w-0 px-2.5 py-2 sm:px-3.5">
-              <div className="truncate text-[11px] font-medium text-slate-500">{t.totalVehicles}</div>
+            <div className="min-w-0 px-2 py-2 sm:px-3.5">
+              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.totalVehicles}</div>
               <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
                 {filteredDrivers.length}
               </div>
             </div>
-            <div className="min-w-0 px-2.5 py-2 sm:px-3.5">
-              <div className="truncate text-[11px] font-medium text-slate-500">{t.availableVehicles}</div>
+            <div className="min-w-0 px-2 py-2 sm:px-3.5">
+              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.availableVehicles}</div>
               <div className="font-mono text-base font-bold text-emerald-700 tabular-nums">
                 {availableCount}
               </div>
             </div>
-            <div className="min-w-0 px-2.5 py-2 sm:px-3.5">
-              <div className="truncate text-[11px] font-medium text-slate-500">{t.totalCapacityLogged}</div>
+            <div className="min-w-0 px-2 py-2 sm:px-3.5">
+              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.totalCapacityLogged}</div>
               <div className="font-mono text-base font-bold text-blue-900 tabular-nums">
                 {uniqueCities.length}
               </div>
@@ -822,7 +822,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                             className="h-4 w-4 shrink-0 rounded border-slate-300 text-blue-900 focus:ring-blue-800"
                           />
                           <div className="min-w-0">
-                            <div className="truncate font-mono text-sm font-bold text-slate-900 tabular-nums">
+                            <div className="break-words font-mono text-sm font-bold text-slate-900 tabular-nums">
                               {d.gariNumber || '—'}
                             </div>
                             <div className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -860,23 +860,23 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                       <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
                         <div className="min-w-0">
                           <div className="text-[10px] font-medium text-slate-500">{t.driverName}</div>
-                          <div className="truncate font-semibold text-slate-900">
+                          <div className="break-words font-semibold text-slate-900">
                             {d.driverName || '—'}
                           </div>
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] font-medium text-slate-500">{t.city}</div>
-                          <div className="truncate font-semibold text-slate-900">
+                          <div className="break-words font-semibold text-slate-900">
                             {d.city || '—'}
                           </div>
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] font-medium text-slate-500">{t.gariFeet}</div>
-                          <div className="truncate text-slate-700">{d.gariFeet || '—'}</div>
+                          <div className="break-words text-slate-700">{d.gariFeet || '—'}</div>
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] font-medium text-slate-500">{t.weightCapacity}</div>
-                          <div className="truncate font-mono font-semibold text-slate-800 tabular-nums">
+                          <div className="break-words font-mono font-semibold text-slate-800 tabular-nums">
                             {d.weightCapacity
                               ? `${d.weightCapacity} ${translateUnit(d.weightUnit, lang)}`
                               : '—'}
@@ -896,8 +896,8 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                               onClick={() => openExternalUrl(`tel:${d.mobileNumber}`)}
                               className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
-                              <Phone className="h-3.5 w-3.5" />
-                              <span dir="ltr" className="truncate font-mono tabular-nums">
+                              <Phone className="h-3.5 w-3.5 shrink-0" />
+                              <span dir="ltr" className="break-all font-mono tabular-nums">
                                 {d.mobileNumber}
                               </span>
                             </button>
@@ -1004,7 +1004,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                           <td className="px-3 py-2.5 text-slate-800 whitespace-nowrap">
                             <div>{d.driverName || '—'}</div>
                             {d.notes && (
-                              <div className="max-w-[180px] truncate text-xs text-slate-400">
+                              <div className="max-w-[200px] break-words whitespace-normal text-xs text-slate-400">
                                 {d.notes}
                               </div>
                             )}

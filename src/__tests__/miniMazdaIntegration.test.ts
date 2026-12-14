@@ -289,7 +289,10 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       expect(src).not.toMatch(/publicBiltyVerifications/);
       expect(src).not.toMatch(/QRCode|qrcode/);
     }
-    expect(workspaceSrc).toContain('data-testid="wmm-header-sync"');
+    expect(workspaceSrc).not.toContain('data-testid="wmm-header-sync"');
+    expect(workspaceSrc).not.toContain('onClick={onToggleLang}');
+    expect(workspaceSrc).toContain('!showBackHomeLabel');
+    expect(workspaceSrc).toContain('handleUnifiedSync');
     expect(workspaceSrc).not.toContain('t.signInShort');
     expect(workspaceSrc).toContain('markFirestoreChangeSynced');
     expect(workspaceSrc).toContain('throwOnError: true');
@@ -576,6 +579,32 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     );
     expect(makerHtml).toContain('title="Edit"');
     expect(makerHtml).toContain('title="Delete"');
-    expect(makerHtml).toContain('مزدوری: Rs. 700');
+    expect(makerHtml).toContain('Labor Charges: Rs. 700');
+  });
+
+  it('uses pure EN/UR labels in Mini Mazda & Adda Panel while preserving BiltyView language selector and Urdu Mini Mazda stationery', async () => {
+    const { TRANSLATIONS } = await import('../miniMazda/i18n');
+    const enValues = Object.values(TRANSLATIONS.en)
+      .join('\n')
+      .replace(/\{[^}]+\}/g, '');
+    expect(enValues).not.toMatch(/Rooznamcha|Kiraya|Gari|Mazdoori|Peshgi|Wazan|Tafseel/i);
+    expect(TRANSLATIONS.en.navRooznamcha).toBe('3. Daily Cashbook');
+    expect(TRANSLATIONS.en.mazdooriFeeLabel).toBe('Labor Charges');
+    expect(TRANSLATIONS.ur.wizardSkip).not.toContain('Skip');
+
+    const biltyViewSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/views/BiltyView.tsx'),
+      'utf8'
+    );
+    expect(biltyViewSrc).toContain('selectedLanguage');
+    expect(biltyViewSrc).toContain('handleLanguageChange');
+    expect(biltyViewSrc).toContain('ah-bilty-lang');
+
+    const sheetSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/OfficialBiltySheet.tsx'),
+      'utf8'
+    );
+    expect(sheetSrc).toContain('dir="rtl"');
+    expect(sheetSrc).toContain('بلٹی نمبر');
   });
 });

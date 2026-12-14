@@ -13,7 +13,6 @@ import {
   FolderSync,
   Home,
   Info,
-  Languages,
   LayoutDashboard,
   Menu,
   RefreshCw,
@@ -126,7 +125,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   canManageStaff,
   initialAction = null,
   onClearInitialAction,
-  onToggleLang,
+  onToggleLang: _onToggleLang,
   onBackToHome,
   onSelectBranch,
   onOpenStaff,
@@ -1369,7 +1368,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     {
       id: 'drive',
       label: t.navDrive,
-      shortLabel: 'Drive',
+      shortLabel: lang === 'ur' ? 'ڈرائیو' : 'Drive',
       icon: <FolderSync className="h-4 w-4" />,
       visible: canManageSettings,
     },
@@ -1401,7 +1400,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       <div className="flex min-h-0 flex-1">
         {/* Persistent Desktop Left Sidebar */}
         <aside className="no-print hidden w-64 shrink-0 flex-col border-e border-slate-200 bg-white lg:flex">
-          <div className="flex h-16 items-center justify-between gap-2 border-b border-slate-200 px-4">
+          <div className="flex min-h-16 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
             <button
               type="button"
               onClick={() => handleDashboardNavigate('dashboard', false)}
@@ -1409,10 +1408,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             >
               <Truck className="h-5 w-5 shrink-0 text-blue-900" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-black tracking-tight text-slate-900">
+                <div className="break-words text-sm font-black leading-tight tracking-tight text-slate-900">
                   {branchDisplayName}
                 </div>
-                <div className="truncate text-[11px] text-slate-500">
+                <div className="mt-0.5 break-words text-[11px] leading-tight text-slate-500">
                   {lang === 'ur' ? ledger.settings.addaNameUrdu : ledger.settings.addaName}
                 </div>
               </div>
@@ -1427,14 +1426,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleDashboardNavigate(item.id, false)}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3.5 py-2 text-start text-sm font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'bg-blue-900 text-white'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="min-w-0 break-words leading-snug">{item.label}</span>
                 </button>
               );
             })}
@@ -1466,10 +1465,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenStaff}
-                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-start text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
                   >
                     <Users className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
+                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
                   </button>
                 )}
 
@@ -1477,10 +1476,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenBranches}
-                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
                   >
                     <Building2 className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
+                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
                   </button>
                 )}
               </div>
@@ -1514,7 +1513,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 ) : (
                   <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 )}
-                <span className="truncate">
+                <span className="min-w-0 break-all leading-tight">
                   {driveUser?.email
                     ? driveUser.email
                     : lang === 'ur'
@@ -1545,18 +1544,18 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               onClick={() => setMobileMenuOpen(false)}
             />
             <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl pb-safe">
-              <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
+              <div className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-black text-slate-900">
+                  <div className="break-words text-sm font-black leading-tight text-slate-900">
                     {branchDisplayName}
                   </div>
-                  <div className="truncate text-[11px] text-slate-500">{t.appTitle}</div>
+                  <div className="mt-0.5 break-words text-[11px] leading-tight text-slate-500">{t.appTitle}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  aria-label={t.cancel}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1568,14 +1567,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleDashboardNavigate(item.id, false)}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-start text-sm font-semibold transition-colors cursor-pointer ${
                       activeTab === item.id
                         ? 'bg-blue-900 text-white'
                         : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    {item.icon}
-                    <span className="truncate">{item.label}</span>
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className="min-w-0 break-words leading-snug">{item.label}</span>
                   </button>
                 ))}
 
@@ -1661,7 +1660,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   ) : (
                     <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   )}
-                  <span className="truncate">
+                  <span className="min-w-0 break-all leading-tight">
                     {driveUser?.email
                       ? driveUser.email
                       : lang === 'ur'
@@ -1673,14 +1672,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={cloudRefreshing || !isOnline}
+                    disabled={cloudRefreshing || isSyncing || !isOnline}
                     onClick={() => {
-                      void handleCloudResync();
+                      void handleUnifiedSync();
                       setMobileMenuOpen(false);
                     }}
                     className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                   >
-                    <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`h-3.5 w-3.5 ${cloudRefreshing || isSyncing ? 'animate-spin' : ''}`} />
                     <span>{lang === 'ur' ? 'کلاؤڈ سنک' : 'Resync'}</span>
                   </button>
                   {onBackToHome && (
@@ -1704,9 +1703,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
         {/* Main Viewport */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Single Unified Slim Top Bar (48px mobile portrait, 56px sm, 64px lg) */}
-          <header className="wmm-header-landscape no-print sticky top-0 z-30 flex h-12 items-center justify-between gap-1.5 border-b border-slate-200 bg-white/95 px-2.5 backdrop-blur-md sm:h-14 sm:px-6 lg:h-16 lg:gap-4">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+          {/* Clean Slim Top Bar — Menu + Sub-View Back + Unclipped Title */}
+          <header className="wmm-header-landscape no-print sticky top-0 z-30 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur-md sm:min-h-14 sm:px-6 lg:min-h-16 lg:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -1716,90 +1715,32 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
 
-              <button
-                type="button"
-                onClick={handleHeaderBack}
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                aria-label={showBackHomeLabel ? (lang === 'ur' ? 'ہوم پر واپس' : 'Back to Home') : (lang === 'ur' ? 'واپس' : 'Back')}
-              >
-                {showBackHomeLabel ? (
-                  <Home className="h-3.5 w-3.5 text-blue-900" />
-                ) : (
+              {!showBackHomeLabel && (
+                <button
+                  type="button"
+                  onClick={handleHeaderBack}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  aria-label={lang === 'ur' ? 'واپس' : 'Back'}
+                >
                   <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-                )}
-                <span>
-                  {showBackHomeLabel
-                    ? lang === 'ur'
-                      ? 'ہوم'
-                      : 'Home'
-                    : lang === 'ur'
-                      ? 'واپس'
-                      : 'Back'}
-                </span>
-              </button>
-
-              <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-800">
-                <button
-                  type="button"
-                  onClick={() => handleDashboardNavigate('dashboard', false)}
-                  className="hidden shrink-0 text-slate-500 hover:text-slate-900 sm:inline cursor-pointer"
-                >
-                  {branchDisplayName}
-                </button>
-                <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
-                  /
-                </span>
-                <span className="truncate text-xs font-bold text-slate-900 sm:hidden">
-                  {activeTab === 'dashboard'
-                    ? lang === 'ur'
-                      ? 'وڑائچ اڈہ'
-                      : 'Adda Hub'
-                    : activeNavItem.shortLabel}
-                </span>
-                <span className="hidden truncate text-sm font-semibold text-slate-800 sm:inline">
-                  {activeNavItem.label}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {onToggleLang && (
-                <button
-                  type="button"
-                  onClick={onToggleLang}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer sm:h-9 sm:px-3"
-                >
-                  <Languages className="h-3.5 w-3.5 text-blue-900" />
-                  <span>{lang === 'en' ? 'اردو' : 'EN'}</span>
+                  <span>{lang === 'ur' ? 'واپس' : 'Back'}</span>
                 </button>
               )}
 
-              <button
-                type="button"
-                data-testid="wmm-header-sync"
-                disabled={!isOnline || cloudRefreshing || isSyncing}
-                onClick={() => void handleUnifiedSync()}
-                title={lang === 'ur' ? 'کلاؤڈ ڈیٹا سنک کریں' : 'Sync branch ledger with Cloud'}
-                className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-900 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer sm:h-9 sm:gap-1.5 sm:px-3.5"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${cloudRefreshing || isSyncing ? 'animate-spin' : ''}`}
-                />
-                <span className="sm:hidden">
-                  {cloudRefreshing || isSyncing
-                    ? '...'
-                    : hasDriveToken && totalPendingCount > 0
-                      ? `${t.syncShort} (${totalPendingCount})`
-                      : t.syncShort}
-                </span>
-                <span className="hidden sm:inline">
-                  {cloudRefreshing || isSyncing
-                    ? t.syncing
-                    : lang === 'ur'
-                      ? 'کلاؤڈ سنک'
-                      : 'Cloud Sync'}
-                </span>
-              </button>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm sm:text-base font-black text-slate-900 leading-tight break-words">
+                  {activeTab === 'dashboard' ? branchDisplayName : activeNavItem.label}
+                </div>
+                {activeTab !== 'dashboard' && (
+                  <button
+                    type="button"
+                    onClick={() => handleDashboardNavigate('dashboard', false)}
+                    className="mt-0.5 block text-start text-[11px] font-medium text-slate-500 hover:text-slate-900 leading-tight break-words cursor-pointer"
+                  >
+                    {branchDisplayName}
+                  </button>
+                )}
+              </div>
             </div>
           </header>
 
@@ -1966,7 +1907,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         aria-label="Mobile Navigation"
         className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
       >
-        <div className={`wmm-bottom-nav-landscape grid h-14 ${bottomNavColsClass} items-stretch`}>
+        <div className={`wmm-bottom-nav-landscape grid min-h-14 ${bottomNavColsClass} items-stretch`}>
           {bottomNavItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -1974,7 +1915,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleDashboardNavigate(item.id, false)}
-                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer ${
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 transition-colors cursor-pointer ${
                   active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -1985,7 +1926,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   />
                 )}
                 {item.icon}
-                <span className="max-w-full truncate text-[10px] font-semibold tracking-tight">
+                <span className="max-w-full break-words text-center text-[10px] font-semibold leading-tight tracking-tight">
                   {item.shortLabel}
                 </span>
               </button>
@@ -2020,7 +1961,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               type="button"
               onClick={() => setToast(null)}
               className="shrink-0 rounded p-0.5 hover:bg-black/5 cursor-pointer"
-              aria-label="Close"
+              aria-label={t.cancel}
             >
               <X className="h-3.5 w-3.5" />
             </button>

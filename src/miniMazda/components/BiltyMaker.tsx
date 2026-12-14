@@ -174,38 +174,38 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             <span>{t.kirayaCalculatorLabel}</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-3">
+          <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3 sm:gap-3">
             <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2 sm:p-2.5">
-              <div className="truncate text-[10px] text-slate-500 sm:text-[11px]">
+              <div className="text-[11px] leading-tight text-slate-600">
                 {t.kirayaLabel}
               </div>
-              <div className="mt-0.5 truncate font-mono text-xs font-bold text-slate-900 tabular-nums sm:text-sm">
+              <div className="mt-1 break-words font-mono text-xs font-bold text-slate-900 tabular-nums sm:text-sm">
                 {formatCurrencyPKR(total)}
               </div>
             </div>
             <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2 sm:p-2.5">
-              <div className="truncate text-[10px] text-slate-500 sm:text-[11px]">
+              <div className="text-[11px] leading-tight text-slate-600">
                 {t.advanceLabel}
               </div>
-              <div className="mt-0.5 truncate font-mono text-xs font-bold text-amber-700 tabular-nums sm:text-sm">
+              <div className="mt-1 break-words font-mono text-xs font-bold text-amber-700 tabular-nums sm:text-sm">
                 - {formatCurrencyPKR(adv)}
               </div>
             </div>
             <div
-              className={`min-w-0 rounded-lg p-2 sm:p-2.5 ${
+              className={`col-span-2 min-w-0 rounded-lg p-2 sm:col-span-1 sm:p-2.5 ${
                 hasExtras
                   ? 'border border-slate-200 bg-white text-slate-900'
                   : 'bg-blue-900 text-white'
               }`}
             >
               <div
-                className={`truncate text-[10px] sm:text-[11px] ${
-                  hasExtras ? 'text-slate-500' : 'text-blue-100'
+                className={`text-[11px] leading-tight ${
+                  hasExtras ? 'text-slate-600' : 'text-blue-100'
                 }`}
               >
                 {t.balanceDue}
               </div>
-              <div className="mt-0.5 truncate font-mono text-xs font-bold tabular-nums sm:text-sm">
+              <div className="mt-1 break-words font-mono text-xs font-bold tabular-nums sm:text-sm">
                 {formatCurrencyPKR(basePayable)}
               </div>
             </div>
@@ -396,12 +396,18 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         label: t.tadadLabel,
         type: 'text',
         placeholder: t.tadadPlaceholder,
-        presets: [
-          { value: 'خود مزدا', label: 'خود مزدا' },
-          { value: '2 گاریاں', label: '2 گاریاں' },
-          { value: '10 نگ', label: '10 نگ' },
-          { value: 'Khud Mazda', label: 'Khud Mazda' },
-        ],
+        presets:
+          lang === 'ur'
+            ? [
+                { value: 'خود مزدا', label: 'خود مزدا' },
+                { value: '2 گاڑیاں', label: '2 گاڑیاں' },
+                { value: '10 نگ', label: '10 نگ' },
+              ]
+            : [
+                { value: 'Full Truck', label: 'Full Truck' },
+                { value: '2 Vehicles', label: '2 Vehicles' },
+                { value: '10 Packages', label: '10 Packages' },
+              ],
       },
       {
         key: 'goodsDescription',
@@ -662,14 +668,14 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                   setSubTab('wizard');
                   onSubViewChange?.('wizard');
                 }}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3.5 ${
+                className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
                   subTab === 'wizard'
                     ? 'bg-blue-900 text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 <Plus className="hidden h-3.5 w-3.5 sm:inline" />
-                <span className="truncate sm:hidden">{t.newBiltyShort}</span>
+                <span className="sm:hidden">{t.newBiltyShort}</span>
                 <span className="hidden sm:inline">{t.newBiltyBtn}</span>
               </button>
             )}
@@ -679,13 +685,13 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 setSubTab('list');
                 onSubViewChange?.('list');
               }}
-              className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3.5 ${
+              className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
                 subTab === 'list'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              <span className="truncate sm:hidden">
+              <span className="sm:hidden">
                 {t.savedBiltiesShort} ({bilties.length})
               </span>
               <span className="hidden sm:inline">
@@ -699,13 +705,13 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                   setSubTab('preview');
                   onSubViewChange?.('preview');
                 }}
-                className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3.5 ${
+                className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
                   subTab === 'preview'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <span className="truncate sm:hidden">
+                <span className="sm:hidden">
                   {t.previewBiltyShort} #{previewRecord.biltyNumber}
                 </span>
                 <span className="hidden sm:inline">
@@ -809,17 +815,17 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                         </div>
                         {b.advancePaid > 0 && (
                           <div className="font-mono text-[11px] text-amber-700 tabular-nums">
-                            {t.advanceLabel}: {formatCurrencyPKR(b.advancePaid)}
+                            {lang === 'ur' ? 'پیشگی' : 'Advance'}: {formatCurrencyPKR(b.advancePaid)}
                           </div>
                         )}
                         {((b.biltyFee ?? 0) > 0 || (b.mazdooriFee ?? 0) > 0) && (
                           <div className="font-mono text-[10px] text-slate-500 tabular-nums">
                             {[
                               (b.biltyFee ?? 0) > 0
-                                ? `بلٹی: ${formatCurrencyPKR(b.biltyFee!)}`
+                                ? `${t.biltyFeeLabel}: ${formatCurrencyPKR(b.biltyFee!)}`
                                 : '',
                               (b.mazdooriFee ?? 0) > 0
-                                ? `مزدوری: ${formatCurrencyPKR(b.mazdooriFee!)}`
+                                ? `${t.mazdooriFeeLabel}: ${formatCurrencyPKR(b.mazdooriFee!)}`
                                 : '',
                             ]
                               .filter(Boolean)
@@ -887,7 +893,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
-                          <span>WhatsApp</span>
+                          <span>{lang === 'ur' ? 'واٹس ایپ' : 'WhatsApp'}</span>
                         </button>
                       </div>
                       {canEditDeleteBilty && (
@@ -964,7 +970,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                             {b.packagesCount} {b.weight ? `· ${b.weight}` : ''}
                           </div>
                           {b.notes && (
-                            <div className="max-w-[200px] truncate text-[11px] text-slate-400">
+                            <div className="max-w-[220px] break-words whitespace-normal text-[11px] text-slate-400">
                               {b.notes}
                             </div>
                           )}
@@ -973,17 +979,17 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                           <div>{formatCurrencyPKR(b.balanceDue)}</div>
                           {b.advancePaid > 0 && (
                             <div className="text-xs font-normal text-amber-700">
-                              Adv: {formatCurrencyPKR(b.advancePaid)}
+                              {lang === 'ur' ? 'پیشگی' : 'Advance'}: {formatCurrencyPKR(b.advancePaid)}
                             </div>
                           )}
                           {((b.biltyFee ?? 0) > 0 || (b.mazdooriFee ?? 0) > 0) && (
                             <div className="text-[11px] font-normal text-slate-500">
                               {[
                                 (b.biltyFee ?? 0) > 0
-                                  ? `بلٹی: ${formatCurrencyPKR(b.biltyFee!)}`
+                                  ? `${t.biltyFeeLabel}: ${formatCurrencyPKR(b.biltyFee!)}`
                                   : '',
                                 (b.mazdooriFee ?? 0) > 0
-                                  ? `مزدوری: ${formatCurrencyPKR(b.mazdooriFee!)}`
+                                  ? `${t.mazdooriFeeLabel}: ${formatCurrencyPKR(b.mazdooriFee!)}`
                                   : '',
                               ]
                                 .filter(Boolean)
@@ -1056,7 +1062,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         <div className="space-y-3 sm:space-y-4">
           {/* Mobile Compact Preview Toolbar */}
           <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 md:hidden">
-            <span className="min-w-0 truncate font-mono text-xs font-bold text-slate-800">
+            <span className="min-w-0 break-words font-mono text-xs font-bold text-slate-800">
               {t.biltyNumber} #{previewRecord.biltyNumber}
             </span>
             <div className="flex shrink-0 items-center gap-2">

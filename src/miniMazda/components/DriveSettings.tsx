@@ -310,10 +310,10 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 font-mono font-semibold text-slate-900">
                           <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span className="truncate">{file.name}</span>
+                          <span className="break-all">{file.name}</span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-slate-500">
-                          {file.folderName || 'Drive'}
+                          {file.folderName || (lang === 'ur' ? 'گوگل ڈرائیو' : 'Drive')}
                           {file.modifiedTime
                             ? ` · ${new Date(file.modifiedTime).toLocaleDateString()}`
                             : ''}
@@ -348,9 +348,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                 <table className="w-full border-collapse text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                      <th className="px-3 py-2 text-start">File</th>
-                      <th className="px-3 py-2 text-start">Folder</th>
-                      <th className="px-3 py-2 text-start">Modified</th>
+                      <th className="px-3 py-2 text-start">{lang === 'ur' ? 'فائل' : 'File'}</th>
+                      <th className="px-3 py-2 text-start">{lang === 'ur' ? 'فولڈر' : 'Folder'}</th>
+                      <th className="px-3 py-2 text-start">{lang === 'ur' ? 'آخری تبدیلی' : 'Modified'}</th>
                       <th className="px-3 py-2 text-end">{t.actions}</th>
                     </tr>
                   </thead>
@@ -363,7 +363,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                             {file.name}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-slate-600">{file.folderName || 'Drive'}</td>
+                        <td className="px-3 py-2 text-slate-600">{file.folderName || (lang === 'ur' ? 'گوگل ڈرائیو' : 'Drive')}</td>
                         <td className="px-3 py-2 font-mono text-slate-500 tabular-nums">
                           {file.modifiedTime
                             ? new Date(file.modifiedTime).toLocaleString()
@@ -499,7 +499,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
           <h4 className="mb-3 text-sm font-semibold text-slate-900">{t.biltyStationeryTitle}</h4>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Bilty Main Title (Urdu)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'بلٹی کا مرکزی نام (اردو)' : 'Bilty Main Title (Urdu)'}
+              </label>
               <input
                 type="text"
                 dir="rtl"
@@ -510,7 +512,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Bilty Subtitle / Address (Urdu)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'بلٹی ذیلی عنوان / پتہ (اردو)' : 'Bilty Subtitle / Address (Urdu)'}
+              </label>
               <input
                 type="text"
                 dir="rtl"
@@ -521,7 +525,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Primary Contact Box Name</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'بنیادی رابطہ باکس کا نام' : 'Primary Contact Box Name'}
+              </label>
               <input
                 type="text"
                 dir="rtl"
@@ -530,7 +536,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
               />
               <label className="mb-1 mt-2 block text-xs font-medium text-slate-500">
-                Primary Contact Phones (comma-separated)
+                {lang === 'ur' ? 'بنیادی رابطہ فون نمبرز (کوما سے الگ)' : 'Primary Contact Phones (comma-separated)'}
               </label>
               <input
                 type="text"
@@ -546,7 +552,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Secondary Contact Box Name</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'دوسرا رابطہ باکس کا نام' : 'Secondary Contact Box Name'}
+              </label>
               <input
                 type="text"
                 dir="rtl"
@@ -555,7 +563,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
               />
               <label className="mb-1 mt-2 block text-xs font-medium text-slate-500">
-                Secondary Contact Phones (comma-separated)
+                {lang === 'ur' ? 'دوسرا رابطہ فون نمبرز (کوما سے الگ)' : 'Secondary Contact Phones (comma-separated)'}
               </label>
               <input
                 type="text"
@@ -571,7 +579,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Patron Name (مرکزی صدر)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'مرکزی صدر کا نام' : 'Patron Name'}
+              </label>
               <input
                 type="text"
                 dir="rtl"
@@ -582,7 +592,9 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Patron Phone</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                {lang === 'ur' ? 'مرکزی صدر کا فون نمبر' : 'Patron Phone'}
+              </label>
               <input
                 type="text"
                 value={formSettings.biltyStationery.patronPhone}
@@ -612,7 +624,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
               >
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {tpl.nameEn} (English)
+                    {lang === 'ur' ? `${tpl.nameUr} (انگریزی پیغام)` : `${tpl.nameEn} (English)`}
                   </label>
                   <textarea
                     rows={2}
@@ -623,7 +635,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {tpl.nameUr} (اردو)
+                    {lang === 'ur' ? `${tpl.nameUr} (اردو پیغام)` : `${tpl.nameEn} (Urdu)`}
                   </label>
                   <textarea
                     rows={2}

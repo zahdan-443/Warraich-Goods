@@ -261,10 +261,10 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
         id: editingEntry.id,
         updatedAt: Date.now(),
       });
-      onNotify(lang === 'ur' ? 'روزنامچہ اندراج اپڈیٹ ہو گیا۔' : 'Rooznamcha entry updated.', 'success');
+      onNotify(lang === 'ur' ? 'روزنامچہ اندراج اپڈیٹ ہو گیا۔' : 'Cashbook entry updated.', 'success');
     } else {
       onAddEntry(payload);
-      onNotify(lang === 'ur' ? 'روزنامچہ میں اندراج محفوظ ہو گیا۔' : 'Entry added to Rooznamcha.', 'success');
+      onNotify(lang === 'ur' ? 'روزنامچہ میں اندراج محفوظ ہو گیا۔' : 'Entry added to Daily Cashbook.', 'success');
     }
     closeWizard();
   };
@@ -286,18 +286,18 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       );
       const filename =
         viewMode === 'single'
-          ? `Rooznamcha_${selectedDate}.pdf`
-          : `Rooznamcha_${fromDate}_to_${toDate}.pdf`;
+          ? `Cashbook_${selectedDate}.pdf`
+          : `Cashbook_${fromDate}_to_${toDate}.pdf`;
 
       if (saveToDrive) {
         await onSavePdfToDrive('Rooznamcha_Reports', filename, blob);
       } else {
         await shareOrDownloadBlob(blob, filename, { title: t.roozPageTitle });
-        onNotify(lang === 'ur' ? 'روزنامچہ پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Rooznamcha PDF downloaded.', 'success');
+        onNotify(lang === 'ur' ? 'روزنامچہ پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Daily Cashbook PDF downloaded.', 'success');
       }
     } catch (err) {
       console.error(err);
-      onNotify(lang === 'ur' ? 'پی ڈی ایف بنانے میں خرابی۔' : 'Failed to generate Rooznamcha PDF.', 'error');
+      onNotify(lang === 'ur' ? 'پی ڈی ایف بنانے میں خرابی۔' : 'Failed to generate Daily Cashbook PDF.', 'error');
     } finally {
       setIsExportingPdf(false);
     }
@@ -389,36 +389,36 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       {/* 4-Column Financial Summary Strip (2x2 on Mobile, 4x1 on Desktop) */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+          <div className="text-[11px] font-medium leading-tight text-slate-500 sm:text-xs">
             {t.openingBalance}
           </div>
-          <div className="mt-1 truncate font-mono text-base font-bold text-slate-900 tabular-nums sm:text-xl">
+          <div className="mt-1 break-words font-mono text-sm font-bold text-slate-900 tabular-nums sm:text-xl">
             {formatCurrencyPKR(openingBalance)}
           </div>
         </div>
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="flex items-center gap-1 truncate text-[11px] font-medium text-emerald-700 sm:gap-1.5 sm:text-xs">
+          <div className="flex items-center gap-1 text-[11px] font-medium leading-tight text-emerald-700 sm:gap-1.5 sm:text-xs">
             <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{t.totalIncome}</span>
+            <span>{t.totalIncome}</span>
           </div>
-          <div className="mt-1 truncate font-mono text-base font-bold text-emerald-700 tabular-nums sm:text-xl">
+          <div className="mt-1 break-words font-mono text-sm font-bold text-emerald-700 tabular-nums sm:text-xl">
             {formatCurrencyPKR(totalIncome)}
           </div>
         </div>
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="flex items-center gap-1 truncate text-[11px] font-medium text-red-600 sm:gap-1.5 sm:text-xs">
+          <div className="flex items-center gap-1 text-[11px] font-medium leading-tight text-red-600 sm:gap-1.5 sm:text-xs">
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{t.totalExpense}</span>
+            <span>{t.totalExpense}</span>
           </div>
-          <div className="mt-1 truncate font-mono text-base font-bold text-red-600 tabular-nums sm:text-xl">
+          <div className="mt-1 break-words font-mono text-sm font-bold text-red-600 tabular-nums sm:text-xl">
             {formatCurrencyPKR(totalExpense)}
           </div>
         </div>
         <div className="min-w-0 bg-slate-50 p-3 sm:p-4">
-          <div className="truncate text-[11px] font-semibold text-blue-900 sm:text-xs">
+          <div className="text-[11px] font-semibold leading-tight text-blue-900 sm:text-xs">
             {t.closingBalance}
           </div>
-          <div className="mt-1 truncate font-mono text-base font-bold text-slate-900 tabular-nums sm:text-xl">
+          <div className="mt-1 break-words font-mono text-sm font-bold text-slate-900 tabular-nums sm:text-xl">
             {formatCurrencyPKR(closingBalance)}
           </div>
         </div>
@@ -554,7 +554,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                       key={typeOpt}
                       type="button"
                       onClick={() => setFilterType(typeOpt)}
-                      className={`h-8 truncate rounded-md px-2 text-xs font-semibold transition-colors ${
+                      className={`min-h-[34px] rounded-md px-1.5 py-1 text-[11px] font-semibold leading-tight transition-colors ${
                         filterType === typeOpt
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600'
@@ -694,7 +694,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                             ) : (
                               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                             )}
-                            <span className="truncate">
+                            <span className="leading-snug">
                               {translateCategory(entry.category, lang)}
                             </span>
                           </span>

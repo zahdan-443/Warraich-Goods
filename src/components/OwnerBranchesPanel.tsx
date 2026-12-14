@@ -752,7 +752,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                   {isUr ? 'اسٹینڈرڈ وڑائچ گڈز (QR بلٹی و کھاتہ)' : 'Standard Warraich Goods (QR Bilty & Khata)'}
                 </option>
                 <option value="mini_mazda">
-                  {isUr ? 'منی مزدا گڈز (روزنامچہ، ڈرائیو و اردو بلٹی)' : 'Mini Mazda Goods (Rooznamcha, Drive & Urdu Bilty)'}
+                  {isUr ? 'منی مزدا گڈز (روزنامچہ، ڈرائیو و اردو بلٹی)' : 'Mini Mazda Goods (Cashbook, Drive & Urdu Bilty)'}
                 </option>
               </select>
             </div>
@@ -871,7 +871,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                   ? `اسٹاف رول ترمیم: ${editingStaffEmail}`
                   : `Editing Role: ${editingStaffEmail}`
                 : isUr
-                ? `"${selectedBranchObj?.nameUr || ''}" میں اسٹاف شامل کریں (Gmail درج کریں)`
+                ? `"${selectedBranchObj?.nameUr || ''}" میں اسٹاف شامل کریں (جی میل درج کریں)`
                 : `Add Staff to "${selectedBranchObj?.nameEn || ''}" by Gmail`}
             </span>
             {editingStaffEmail && (
@@ -918,15 +918,15 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
 
             <div>
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
-                {isUr ? 'لقب (Mr/Ms)' : 'Salutation'}
+                {isUr ? 'لقب' : 'Salutation'}
               </label>
               <select
                 value={staffSalutation}
                 onChange={e => setStaffSalutation(normalizeSalutation(e.target.value))}
                 className="w-full px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
               >
-                <option value="Mr">{isUr ? 'جناب (Mr)' : 'Mr'}</option>
-                <option value="Ms">{isUr ? 'محترمہ (Ms)' : 'Ms'}</option>
+                <option value="Mr">{isUr ? 'جناب' : 'Mr'}</option>
+                <option value="Ms">{isUr ? 'محترمہ' : 'Ms'}</option>
                 <option value="none">{isUr ? 'بغیر لقب' : 'None'}</option>
               </select>
             </div>

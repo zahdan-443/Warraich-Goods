@@ -119,9 +119,22 @@ export const Header: React.FC<HeaderProps> = ({
         setNotifPerm(perm);
       }).catch(() => {});
     }
+    const handlePermUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<NotificationPermission>)?.detail;
+      if (detail) {
+        setNotifPerm(detail);
+      } else if (isNotificationSupported()) {
+        getNotificationPermission().then((perm) => setNotifPerm(perm)).catch(() => {});
+      }
+    };
+    window.addEventListener('wg_notif_perm_updated', handlePermUpdated);
+    return () => window.removeEventListener('wg_notif_perm_updated', handlePermUpdated);
   }, [showNotifSettingsModal, showNotifs]);
 
   const handleRequestPushPermission = async () => {
+    try {
+      localStorage.setItem('wg_notif_perm_prompted_v1', 'true');
+    } catch {}
     const res = await requestNotificationPermission();
     setNotifPerm(res);
     if (res === 'granted') {
@@ -875,8 +888,8 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="font-serif font-bold text-sm truncate">
                     {lang === 'ur' ? 'نوٹیفیکیشن سیٹنگز و اجازتیں' : 'Notification Settings & Permissions'}
                   </div>
-                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono truncate">
-                    {lang === 'ur' ? 'اسٹیٹس بار، GPS، روزانہ فیول الرٹ' : 'STATUS BAR, GPS & DAILY ALERTS'}
+                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono leading-snug">
+                    {lang === 'ur' ? 'اسٹیٹس بار، لوکیشن، روزانہ فیول الرٹ' : 'STATUS BAR, GPS & DAILY ALERTS'}
                   </p>
                 </div>
               </div>
@@ -931,17 +944,17 @@ export const Header: React.FC<HeaderProps> = ({
               {/* 2. Active Location for Weather & Motorway Alerts */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <div className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs flex items-center gap-1.5 truncate">
-                    <Navigation className={`w-3.5 h-3.5 shrink-0 ${alertLocation.source === 'gps' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
-                    <span className="truncate">
+                  <div className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs flex items-start gap-1.5 leading-snug">
+                    <Navigation className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${alertLocation.source === 'gps' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
+                    <span className="break-words">
                       {lang === 'ur'
-                        ? `لوکیشن: ${alertLocation.cityUr} (${alertLocation.source === 'gps' ? 'موبائل GPS' : 'ڈیفالٹ'})`
+                        ? `لوکیشن: ${alertLocation.cityUr} (${alertLocation.source === 'gps' ? 'موبائل لوکیشن' : 'ڈیفالٹ'})`
                         : `Alert City: ${alertLocation.cityEn} (${alertLocation.source === 'gps' ? 'Mobile GPS' : 'Default'})`}
                     </span>
                   </div>
-                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block truncate mt-0.5">
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block break-words leading-snug mt-0.5">
                     {lang === 'ur'
-                      ? `موٹروے کوریڈور: ${alertLocation.highways[0] || 'M-4'} • GPS نہ ہونے پر سمندری ڈیفالٹ`
+                      ? `موٹروے کوریڈور: ${alertLocation.highways[0] || 'M-4'} • لوکیشن نہ ہونے پر سمندری ڈیفالٹ`
                       : `Corridor: ${alertLocation.highways[0] || 'M-4'} • Defaults to Samundri if GPS off`}
                   </span>
                 </div>
@@ -950,14 +963,14 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={handleRefreshLocationAlerts}
                   disabled={refreshingLocation}
                   className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#f9f9f2] dark:bg-[#22252c] hover:bg-[#f0f0e4] dark:hover:bg-[#2d313b] text-[#4a4a35] dark:text-amber-200 border border-[#e2e2d5] dark:border-[#373c48] text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                  title={lang === 'ur' ? 'موبائل GPS لوکیشن چیک کریں' : 'Detect mobile GPS location'}
+                  title={lang === 'ur' ? 'موبائل لوکیشن چیک کریں' : 'Detect mobile GPS location'}
                 >
                   {refreshingLocation ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   )}
-                  <span>{refreshingLocation ? (lang === 'ur' ? 'تلاش...' : 'Wait...') : (lang === 'ur' ? 'GPS اپڈیٹ' : 'Use GPS')}</span>
+                  <span>{refreshingLocation ? (lang === 'ur' ? 'تلاش...' : 'Wait...') : (lang === 'ur' ? 'لوکیشن اپڈیٹ' : 'Use GPS')}</span>
                 </button>
               </div>
 

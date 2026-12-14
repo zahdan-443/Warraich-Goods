@@ -174,11 +174,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   >
                     {card.icon}
                   </div>
-                  <span className="min-w-0 truncate font-mono text-[11px] font-semibold text-slate-500 tabular-nums sm:text-xs">
+                  <span className="min-w-0 break-words text-end font-mono text-[11px] font-semibold text-slate-500 tabular-nums sm:text-xs">
                     {card.shortMetric}
                   </span>
                 </div>
-                <h3 className="truncate text-[13px] font-bold tracking-tight text-slate-900 sm:text-xl sm:tracking-normal">
+                <h3 className="break-words text-[13px] font-bold leading-snug tracking-tight text-slate-900 sm:text-xl sm:tracking-normal">
                   {card.title}
                 </h3>
                 <div className="mt-1 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
@@ -201,17 +201,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       {card.icon}
                     </div>
                     <div className="flex items-center gap-1 min-w-0">
-                      <span className="min-w-0 truncate font-mono text-[10px] font-semibold text-slate-600 tabular-nums sm:hidden">
+                      <span className="min-w-0 break-words text-end font-mono text-[10px] font-semibold leading-tight text-slate-600 tabular-nums sm:hidden">
                         {card.shortMetric}
                       </span>
-                      <span className="hidden min-w-0 truncate font-mono text-xs font-semibold text-slate-600 tabular-nums sm:inline">
+                      <span className="hidden min-w-0 font-mono text-xs font-semibold text-slate-600 tabular-nums sm:inline">
                         {card.metricLabel}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-blue-900 rtl:rotate-180" />
                     </div>
                   </div>
 
-                  <h3 className="mt-2 w-full truncate text-[13px] font-bold leading-snug tracking-tight text-slate-900 sm:mt-4 sm:text-xl sm:tracking-normal">
+                  <h3 className="mt-2 w-full break-words text-[13px] font-bold leading-snug tracking-tight text-slate-900 sm:mt-4 sm:text-xl sm:tracking-normal">
                     {card.title}
                   </h3>
 
@@ -229,10 +229,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         e.stopPropagation();
                         onNavigate(card.id, true);
                       }}
-                      className="wmm-card-new-btn flex min-h-[40px] sm:min-h-[44px] w-full items-center justify-center gap-1 rounded-lg bg-blue-900 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap cursor-pointer sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+                      className="wmm-card-new-btn flex min-h-[40px] sm:min-h-[44px] w-full items-center justify-center gap-1 rounded-lg bg-blue-900 px-2 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 cursor-pointer sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                      <span className="truncate sm:hidden">{t.dashStartShort}</span>
+                      <span className="leading-tight sm:hidden">{t.dashStartShort}</span>
                       <span className="hidden sm:inline">{t.dashStartEntry}</span>
                     </button>
                   </div>

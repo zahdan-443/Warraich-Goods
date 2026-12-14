@@ -176,8 +176,8 @@ export async function reportAppCrash(
       // ignore
     }
 
-    // Never upload crash reports unauthenticated or without explicit user consent (#25)
-    const hasConsent = typeof window !== 'undefined' && localStorage.getItem('wg_crash_reports_consent') === 'true';
+    // Never upload crash reports unauthenticated or when user disabled diagnostics
+    const hasConsent = getCrashReportingConsent();
 
     if (db && hasConsent && currentUid) {
       const docRef = doc(db, 'crashReports', reportId);
@@ -193,18 +193,23 @@ export async function reportAppCrash(
 
 /**
  * Consent helpers for user control over anonymous diagnostics.
+ * Defaults to ON on first launch; users may turn it OFF at any time in Notification Settings.
  */
 export function getCrashReportingConsent(): boolean {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem('wg_crash_reports_consent') === 'true';
+  if (typeof localStorage === 'undefined') return true;
+  try {
+    return localStorage.getItem('wg_crash_reports_consent') !== 'false';
+  } catch {
+    return true;
+  }
 }
 
 export function setCrashReportingConsent(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
-  if (enabled) {
-    localStorage.setItem('wg_crash_reports_consent', 'true');
-  } else {
-    localStorage.removeItem('wg_crash_reports_consent');
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem('wg_crash_reports_consent', enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage restrictions
   }
 }
 

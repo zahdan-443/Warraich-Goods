@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { getDeviceDiagnostics, reportAppCrash } from '../utils/crashReportingService';
+import {
+  getCrashReportingConsent,
+  getDeviceDiagnostics,
+  reportAppCrash,
+  setCrashReportingConsent
+} from '../utils/crashReportingService';
 import { generateFullFleetBackup } from '../utils/backupService';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -45,10 +50,42 @@ describe('Play Store Compliance, Crash Telemetry & Backup Test Suite', () => {
       expect(typeof diag.deviceModel).toBe('string');
     });
 
-    it('should throttle identical crashes within 5 minutes', async () => {
+    it('should throttle identical crashes within 5 minutes and default crash consent to ON', async () => {
+      const prevStorage = globalThis.localStorage;
+      if (typeof globalThis.localStorage === 'undefined') {
+        const mem: Record<string, string> = {};
+        globalThis.localStorage = {
+          getItem: (k: string) => (k in mem ? mem[k] : null),
+          setItem: (k: string, v: string) => {
+            mem[k] = String(v);
+          },
+          removeItem: (k: string) => {
+            delete mem[k];
+          },
+          clear: () => {
+            Object.keys(mem).forEach((k) => delete mem[k]);
+          },
+          key: (i: number) => Object.keys(mem)[i] || null,
+          get length() {
+            return Object.keys(mem).length;
+          }
+        } as unknown as Storage;
+      }
+      try {
+        expect(getCrashReportingConsent()).toBe(true);
+        setCrashReportingConsent(false);
+        expect(getCrashReportingConsent()).toBe(false);
+        setCrashReportingConsent(true);
+        expect(getCrashReportingConsent()).toBe(true);
+      } finally {
+        if (typeof prevStorage === 'undefined') {
+          delete (globalThis as Record<string, unknown>).localStorage;
+        }
+      }
+
       const testErr = new Error('Test Crash Failure');
       // First report should attempt processing without crashing
-      const r1 = await reportAppCrash(testErr);
+      await reportAppCrash(testErr);
       // Second identical report should be throttled
       const r2 = await reportAppCrash(testErr);
       expect(r2).toBe(false);
