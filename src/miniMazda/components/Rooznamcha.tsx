@@ -270,6 +270,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
   };
 
   const handleExportPdf = async (saveToDrive: boolean) => {
+    if (isExportingPdf) return;
     setIsExportingPdf(true);
     try {
       const { generateRooznamchaPdfBlob } = await import('../pdfGenerator');
@@ -292,8 +293,15 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       if (saveToDrive) {
         await onSavePdfToDrive('Rooznamcha_Reports', filename, blob);
       } else {
-        await shareOrDownloadBlob(blob, filename, { title: t.roozPageTitle });
-        onNotify(lang === 'ur' ? 'روزنامچہ پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Daily Cashbook PDF downloaded.', 'success');
+        const outcome = await shareOrDownloadBlob(blob, filename, {
+          title: t.roozPageTitle,
+          preferDownloadOnDesktop: true,
+        });
+        if (outcome === 'downloaded') {
+          onNotify(lang === 'ur' ? 'روزنامچہ پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Daily Cashbook PDF downloaded.', 'success');
+        } else if (outcome === 'shared') {
+          onNotify(lang === 'ur' ? 'روزنامچہ پی ڈی ایف تیار ہے۔' : 'Daily Cashbook PDF ready.', 'success');
+        }
       }
     } catch (err) {
       console.error(err);
@@ -389,7 +397,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       {/* 4-Column Financial Summary Strip (2x2 on Mobile, 4x1 on Desktop) */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="text-[11px] font-medium leading-tight text-slate-500 sm:text-xs">
+          <div className="text-[11px] font-medium leading-normal break-words text-slate-500 sm:text-xs">
             {t.openingBalance}
           </div>
           <div className="mt-1 break-words font-mono text-sm font-bold text-slate-900 tabular-nums sm:text-xl">
@@ -397,25 +405,25 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
           </div>
         </div>
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="flex items-center gap-1 text-[11px] font-medium leading-tight text-emerald-700 sm:gap-1.5 sm:text-xs">
+          <div className="flex items-center gap-1 text-[11px] font-medium leading-normal text-emerald-700 sm:gap-1.5 sm:text-xs">
             <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" />
-            <span>{t.totalIncome}</span>
+            <span className="break-words">{t.totalIncome}</span>
           </div>
           <div className="mt-1 break-words font-mono text-sm font-bold text-emerald-700 tabular-nums sm:text-xl">
             {formatCurrencyPKR(totalIncome)}
           </div>
         </div>
         <div className="min-w-0 bg-white p-3 sm:p-4">
-          <div className="flex items-center gap-1 text-[11px] font-medium leading-tight text-red-600 sm:gap-1.5 sm:text-xs">
+          <div className="flex items-center gap-1 text-[11px] font-medium leading-normal text-red-600 sm:gap-1.5 sm:text-xs">
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            <span>{t.totalExpense}</span>
+            <span className="break-words">{t.totalExpense}</span>
           </div>
           <div className="mt-1 break-words font-mono text-sm font-bold text-red-600 tabular-nums sm:text-xl">
             {formatCurrencyPKR(totalExpense)}
           </div>
         </div>
         <div className="min-w-0 bg-slate-50 p-3 sm:p-4">
-          <div className="text-[11px] font-semibold leading-tight text-blue-900 sm:text-xs">
+          <div className="text-[11px] font-semibold leading-normal break-words text-blue-900 sm:text-xs">
             {t.closingBalance}
           </div>
           <div className="mt-1 break-words font-mono text-sm font-bold text-slate-900 tabular-nums sm:text-xl">
@@ -439,8 +447,8 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           {/* Mobile Compact Search + Filter Toggle + Export Bottom Sheet Trigger */}
           <div className="border-b border-slate-200 p-3 md:hidden">
-            <div className="flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[140px] flex-1">
                 <Search className="pointer-events-none absolute top-3 start-3 h-4 w-4 text-slate-400" />
                 <input
                   type="text"

@@ -290,8 +290,8 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
       <div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
         {/* Mobile Compact Search + Collapsible Date Filter */}
         <div className="md:hidden">
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[140px] flex-1">
               <Search className="pointer-events-none absolute top-3 start-3 h-4 w-4 text-slate-400" />
               <input
                 type="text"

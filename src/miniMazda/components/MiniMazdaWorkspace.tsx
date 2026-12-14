@@ -1728,14 +1728,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="text-sm sm:text-base font-black text-slate-900 leading-tight break-words">
+                <div className="text-sm sm:text-base font-black text-slate-900 leading-normal break-words">
                   {activeTab === 'dashboard' ? branchDisplayName : activeNavItem.label}
                 </div>
                 {activeTab !== 'dashboard' && (
                   <button
                     type="button"
                     onClick={() => handleDashboardNavigate('dashboard', false)}
-                    className="mt-0.5 block text-start text-[11px] font-medium text-slate-500 hover:text-slate-900 leading-tight break-words cursor-pointer"
+                    className="mt-0.5 block text-start text-[11px] font-medium text-slate-500 hover:text-slate-900 leading-normal break-words cursor-pointer"
                   >
                     {branchDisplayName}
                   </button>
@@ -1770,7 +1770,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             </div>
           )}
 
-          <main className="wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 pb-20 sm:p-6 lg:pb-6">
+          <main className="wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
             {activeTab === 'dashboard' && (
               <Dashboard
                 lang={lang}
@@ -1907,7 +1907,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         aria-label="Mobile Navigation"
         className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
       >
-        <div className={`wmm-bottom-nav-landscape grid min-h-14 ${bottomNavColsClass} items-stretch`}>
+        <div className={`wmm-bottom-nav-landscape grid min-h-[60px] ${bottomNavColsClass} items-stretch`}>
           {bottomNavItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -1915,7 +1915,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleDashboardNavigate(item.id, false)}
-                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 transition-colors cursor-pointer ${
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer ${
                   active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -1925,8 +1925,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                     aria-hidden="true"
                   />
                 )}
-                {item.icon}
-                <span className="max-w-full break-words text-center text-[10px] font-semibold leading-tight tracking-tight">
+                <span className="shrink-0">{item.icon}</span>
+                <span className="max-w-full break-words text-center text-[10px] font-semibold leading-normal tracking-tight">
                   {item.shortLabel}
                 </span>
               </button>

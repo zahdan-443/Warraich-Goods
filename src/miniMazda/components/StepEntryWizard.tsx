@@ -303,7 +303,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   }}
                   className="flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-slate-50 cursor-pointer"
                 >
-                  <span className="shrink-0 text-xs font-semibold text-slate-600">
+                  <span className="max-w-[44%] text-xs font-semibold leading-normal break-words text-slate-600">
                     {idx + 1}. {step.label}
                   </span>
                   <span className="inline-flex min-w-0 flex-1 items-center justify-end gap-2 text-end">

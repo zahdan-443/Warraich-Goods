@@ -254,8 +254,8 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
         </div>
 
         <div className="mt-6 border-t border-slate-100 pt-5">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-semibold leading-normal text-slate-900">
               {t.pendingPdfQueueTitle} ({pendingPdfs.length})
             </h4>
             {pendingPdfs.length > 0 && (
@@ -278,12 +278,12 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
               {pendingPdfs.map((job) => (
                 <li
                   key={job.id}
-                  className="flex items-center justify-between px-4 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs sm:px-4"
                 >
-                  <span className="font-mono font-medium text-slate-800">
+                  <span className="min-w-0 break-all font-mono font-medium text-slate-800">
                     {job.category}/{job.filename}
                   </span>
-                  <span className="font-mono text-amber-800">
+                  <span className="shrink-0 font-mono text-amber-800">
                     {new Date(job.createdAt).toLocaleTimeString()}
                   </span>
                 </li>

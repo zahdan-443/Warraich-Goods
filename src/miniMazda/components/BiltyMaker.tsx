@@ -34,7 +34,7 @@ import {
   formatMobileWithDash,
 } from '../formatting';
 import { computeMiniMazdaKiraya } from '../storage';
-import { shareOrDownloadBlob } from '../../utils/nativeExport';
+import { shareOrDownloadBlob, triggerNativePrint } from '../../utils/nativeExport';
 import { openWhatsAppMessage } from '../../utils/externalLinks';
 import { ConfirmModal } from './ConfirmModal';
 import { ContactPickerFieldPanel } from './ContactPickerFieldPanel';
@@ -597,7 +597,19 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
     onWizardClosed?.();
   };
 
+  const handlePrintBilty = (closeMobileSheetFirst = false) => {
+    if (closeMobileSheetFirst) {
+      setMobileActionsOpen(false);
+      setTimeout(() => {
+        triggerNativePrint();
+      }, 280);
+      return;
+    }
+    triggerNativePrint();
+  };
+
   const handleExportPdf = async (record: BiltyRecord, saveToDrive: boolean) => {
+    if (isExportingPdf) return;
     setIsExportingPdf(true);
     try {
       const { generateBiltyPdfBlob } = await import('../pdfGenerator');
@@ -607,8 +619,16 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       if (saveToDrive) {
         await onSavePdfToDrive('Bilty_Receipts', filename, blob);
       } else {
-        await shareOrDownloadBlob(blob, filename, { title: `Bilty #${record.biltyNumber}` });
-        onNotify(lang === 'ur' ? 'آفیشل بلٹی پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Official Bilty PDF downloaded.', 'success');
+        const outcome = await shareOrDownloadBlob(blob, filename, {
+          title: `Bilty #${record.biltyNumber}`,
+          dialogTitle: lang === 'ur' ? `بلٹی #${record.biltyNumber} محفوظ یا شیئر کریں` : `Save or Share Bilty #${record.biltyNumber}`,
+          preferDownloadOnDesktop: true,
+        });
+        if (outcome === 'downloaded') {
+          onNotify(lang === 'ur' ? 'آفیشل بلٹی پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Official Bilty PDF downloaded.', 'success');
+        } else if (outcome === 'shared') {
+          onNotify(lang === 'ur' ? 'آفیشل بلٹی پی ڈی ایف تیار ہے۔' : 'Official Bilty PDF shared.', 'success');
+        }
       }
     } catch (err) {
       console.error(err);
@@ -618,11 +638,11 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
     }
   };
 
-  const handleShareWhatsApp = (record: BiltyRecord) => {
+  const buildWhatsAppSummary = (record: BiltyRecord): string => {
     const hasAdv = Number(record.advancePaid) > 0;
     const biltyFee = Number(record.biltyFee) || 0;
     const mazdooriFee = Number(record.mazdooriFee) || 0;
-    const msg =
+    return (
       `*${settings.biltyStationery.brandTitleUrdu}*\n` +
       `بلٹی نمبر: #${record.biltyNumber}\n` +
       (record.date ? `تاریخ: ${record.date}\n` : '') +
@@ -639,13 +659,45 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       (hasAdv ? `پیشگی: ${formatCurrencyPKR(record.advancePaid)}\n` : '') +
       (biltyFee > 0 ? `بلٹی: ${formatCurrencyPKR(biltyFee)}\n` : '') +
       (mazdooriFee > 0 ? `مزدوری: ${formatCurrencyPKR(mazdooriFee)}\n` : '') +
-      `کرایہ قابل ادا: ${formatCurrencyPKR(record.balanceDue)}`;
+      `کرایہ قابل ادا: ${formatCurrencyPKR(record.balanceDue)}`
+    );
+  };
 
+  const handleShareWhatsApp = async (record: BiltyRecord) => {
+    if (isExportingPdf) return;
+    const msg = buildWhatsAppSummary(record);
     const targetPhone =
       normalizePhoneForWhatsApp(record.receiverPhone) ||
       normalizePhoneForWhatsApp(record.senderPhone) ||
       normalizePhoneForWhatsApp(record.driverPhone);
-    openWhatsAppMessage(msg, targetPhone || undefined);
+
+    setIsExportingPdf(true);
+    try {
+      const { generateBiltyPdfBlob } = await import('../pdfGenerator');
+      const blob = await generateBiltyPdfBlob(record, settings);
+      const safeVehicle = (record.gariNumber || 'Truck').replace(/[^a-zA-Z0-9-_]/g, '');
+      const filename = `Bilty_${record.biltyNumber}_${safeVehicle}.pdf`;
+      // Omit `text` on native/mobile file shares so WhatsApp attaches the actual PDF file instead of dropping it for text-only
+      const outcome = await shareOrDownloadBlob(blob, filename, {
+        title: filename,
+        dialogTitle: lang === 'ur' ? 'واٹس ایپ پر بلٹی PDF شیئر کریں' : 'Share Bilty PDF on WhatsApp',
+        omitTextOnFileShare: true,
+      });
+      if (outcome === 'downloaded') {
+        openWhatsAppMessage(msg, targetPhone || undefined);
+      }
+    } catch (err) {
+      console.error('Failed to share Bilty PDF via WhatsApp:', err);
+      openWhatsAppMessage(msg, targetPhone || undefined);
+      onNotify(
+        lang === 'ur'
+          ? 'پی ڈی ایف شیئر دستیاب نہیں، واٹس ایپ تفصیل کھول دی گئی ہے۔'
+          : 'PDF share unavailable, opened WhatsApp text summary.',
+        'info'
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   return (
@@ -659,7 +711,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         </div>
 
         <div className="w-full sm:w-auto">
-          <div className="grid w-full grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto">
+          <div className="flex w-full items-stretch gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto">
             {canCreateBilty && (
               <button
                 type="button"
@@ -668,14 +720,14 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                   setSubTab('wizard');
                   onSubViewChange?.('wizard');
                 }}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
+                className={`inline-flex min-h-[40px] flex-1 min-w-0 items-center justify-center gap-1 rounded-md px-2 py-2 text-center text-xs font-semibold leading-normal transition-colors sm:flex-initial sm:px-3.5 sm:whitespace-nowrap ${
                   subTab === 'wizard'
                     ? 'bg-blue-900 text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <Plus className="hidden h-3.5 w-3.5 sm:inline" />
-                <span className="sm:hidden">{t.newBiltyShort}</span>
+                <Plus className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
+                <span className="break-words sm:hidden">{t.newBiltyShort}</span>
                 <span className="hidden sm:inline">{t.newBiltyBtn}</span>
               </button>
             )}
@@ -685,13 +737,13 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 setSubTab('list');
                 onSubViewChange?.('list');
               }}
-              className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
+              className={`inline-flex min-h-[40px] flex-1 min-w-0 items-center justify-center rounded-md px-2 py-2 text-center text-xs font-semibold leading-normal transition-colors sm:flex-initial sm:px-3.5 sm:whitespace-nowrap ${
                 subTab === 'list'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              <span className="sm:hidden">
+              <span className="break-words sm:hidden">
                 {t.savedBiltiesShort} ({bilties.length})
               </span>
               <span className="hidden sm:inline">
@@ -705,13 +757,13 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                   setSubTab('preview');
                   onSubViewChange?.('preview');
                 }}
-                className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-1.5 py-1.5 text-center text-xs font-semibold leading-tight transition-colors sm:px-3.5 sm:whitespace-nowrap ${
+                className={`inline-flex min-h-[40px] flex-1 min-w-0 items-center justify-center rounded-md px-2 py-2 text-center text-xs font-semibold leading-normal transition-colors sm:flex-initial sm:px-3.5 sm:whitespace-nowrap ${
                   subTab === 'preview'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <span className="sm:hidden">
+                <span className="break-words sm:hidden">
                   {t.previewBiltyShort} #{previewRecord.biltyNumber}
                 </span>
                 <span className="hidden sm:inline">
@@ -889,8 +941,9 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleShareWhatsApp(b)}
-                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                          disabled={isExportingPdf}
+                          onClick={() => void handleShareWhatsApp(b)}
+                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
                           <span>{lang === 'ur' ? 'واٹس ایپ' : 'WhatsApp'}</span>
@@ -1013,9 +1066,10 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleShareWhatsApp(b)}
+                              disabled={isExportingPdf}
+                              onClick={() => void handleShareWhatsApp(b)}
                               title={t.shareWhatsappBilty}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                             >
                               <MessageSquare className="h-3.5 w-3.5" />
                             </button>
@@ -1061,15 +1115,15 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       {subTab === 'preview' && previewRecord && (
         <div className="space-y-3 sm:space-y-4">
           {/* Mobile Compact Preview Toolbar */}
-          <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 md:hidden">
-            <span className="min-w-0 break-words font-mono text-xs font-bold text-slate-800">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 md:hidden">
+            <span className="min-w-0 break-words font-mono text-xs font-bold leading-normal text-slate-800">
               {t.biltyNumber} #{previewRecord.biltyNumber}
             </span>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPreviewZoomed((prev) => !prev)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap ${
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold leading-normal whitespace-nowrap ${
                   previewZoomed
                     ? 'border-blue-900 bg-blue-50 text-blue-900'
                     : 'border-slate-300 bg-white text-slate-800'
@@ -1090,7 +1144,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileActionsOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-900 px-3 text-xs font-semibold text-white hover:bg-blue-800 whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold leading-normal text-white hover:bg-blue-800 whitespace-nowrap"
               >
                 <MoreHorizontal className="h-4 w-4" />
                 <span>{t.actionsBtn}</span>
@@ -1106,16 +1160,17 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                onClick={() => handlePrintBilty(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 {t.printBilty}
               </button>
               <button
                 type="button"
-                onClick={() => handleShareWhatsApp(previewRecord)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                disabled={isExportingPdf}
+                onClick={() => void handleShareWhatsApp(previewRecord)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-40 whitespace-nowrap cursor-pointer"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 {t.shareWhatsappBilty}
@@ -1124,7 +1179,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 type="button"
                 disabled={isExportingPdf}
                 onClick={() => void handleExportPdf(previewRecord, false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 {t.exportPdf}
@@ -1133,7 +1188,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                 type="button"
                 disabled={isExportingPdf}
                 onClick={() => void handleExportPdf(previewRecord, true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 whitespace-nowrap cursor-pointer"
               >
                 <UploadCloud className="h-3.5 w-3.5" />
                 {t.savePdfDrive}
@@ -1181,10 +1236,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
             <div className="grid grid-cols-1 gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setMobileActionsOpen(false);
-                  window.print();
-                }}
+                onClick={() => handlePrintBilty(true)}
                 className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
               >
                 <Printer className="h-4 w-4" />
@@ -1192,11 +1244,12 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
               </button>
               <button
                 type="button"
+                disabled={isExportingPdf}
                 onClick={() => {
                   setMobileActionsOpen(false);
-                  handleShareWhatsApp(previewRecord);
+                  void handleShareWhatsApp(previewRecord);
                 }}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
               >
                 <MessageSquare className="h-4 w-4" />
                 <span>{t.shareWhatsappBilty}</span>

@@ -164,10 +164,14 @@ function canvasesToPdfBlob(
   });
   const pdfW = pdf.internal.pageSize.getWidth();
   const pdfH = pdf.internal.pageSize.getHeight();
+  const safeCompression = compression === 'NONE' ? 'FAST' : compression;
   canvases.forEach((canvas, idx) => {
     if (idx > 0) pdf.addPage();
-    const imgData = canvas.toDataURL('image/png', 1.0);
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfW, pdfH, undefined, compression);
+    const imgData = canvas.toDataURL('image/jpeg', 0.93);
+    pdf.addImage(imgData, 'JPEG', 0, 0, pdfW, pdfH, undefined, safeCompression);
+    // Reclaim high-DPI canvas memory immediately on mobile WebView
+    canvas.width = 0;
+    canvas.height = 0;
   });
   return pdf.output('blob');
 }
@@ -329,8 +333,8 @@ export async function generateBiltyPdfBlob(
   const W = 1240;
   const H = 1754;
   const M = 16;
-  // 450 DPI high-resolution canvas (3720 x 5262 px) for ultra-sharp A4 print & mobile zoom
-  const { canvas, ctx } = createPageCanvas('ur', W, H, 3);
+  // 300 DPI high-resolution canvas (2480 x 3508 px) for crisp A4 print without Android WebView OOM
+  const { canvas, ctx } = createPageCanvas('ur', W, H, 2);
   const st = settings.biltyStationery;
   const innerX = M;
   const innerW = W - M * 2;
@@ -1354,7 +1358,7 @@ export async function generateBiltyPdfBlob(
     ctx.fillText(nl, pCenter, footerY + 210 + ni * 22);
   });
 
-  return canvasesToPdfBlob([canvas], 'portrait', 'NONE');
+  return canvasesToPdfBlob([canvas], 'portrait', 'FAST');
 }
 
 export async function generateRooznamchaPdfBlob(

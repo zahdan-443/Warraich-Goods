@@ -94,7 +94,7 @@ import {
   triggerFullResync
 } from '../../utils/storage';
 import { generatePdfFromElement, sharePdfFileOrWhatsApp } from '../../utils/pdfHelper';
-import { shareOrDownloadBlob, shareOrDownloadText } from '../../utils/nativeExport';
+import { shareOrDownloadBlob, shareOrDownloadText, triggerNativePrint } from '../../utils/nativeExport';
 import { openWhatsAppMessage } from '../../utils/externalLinks';
 import { PrintableAddaBill, formatAddaBillWhatsAppText } from '../PrintableAddaBill';
 import { OwnerBranchesPanel } from '../OwnerBranchesPanel';
@@ -835,10 +835,8 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   const handlePrintBill = (bill: AddaBillRecord) => {
     setPreviewBill(bill);
     setTimeout(() => {
-      if (typeof window !== 'undefined' && typeof window.print === 'function') {
-        window.print();
-      }
-    }, 200);
+      triggerNativePrint();
+    }, 220);
   };
 
   const handleSaveStaffSubmit = async (e: React.FormEvent) => {

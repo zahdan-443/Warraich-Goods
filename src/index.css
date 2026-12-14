@@ -146,9 +146,12 @@ body.urdu, [dir="rtl"] {
 
 /* Headings & Text in Urdu with comfortable Nastaleeq line height to avoid glyph clipping & collision */
 body.urdu h1, body.urdu h2, body.urdu h3, body.urdu h4,
-[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4,
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4 {
+  line-height: 1.68;
+}
+
 .font-nastaliq, .font-jameel, .font-lahori, .font-akbar {
-  line-height: 1.75 !important;
+  line-height: 1.65;
 }
 
 /* BiDi Isolation: prevent numbers, phone numbers, and dates from scrambling or colliding with adjacent Urdu text */
@@ -209,7 +212,8 @@ body {
   padding-top: max(env(safe-area-inset-top, 0px), 0px);
 }
 
-.safe-bottom-inset {
+.safe-bottom-inset,
+.pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
 }
 
@@ -625,7 +629,7 @@ html.dark #wmm-printable-bilty .text-slate-800 {
     width: 794px !important;
     height: 1123px !important;
     max-width: none !important;
-    transform: translateX(-50%) scale(0.97) !important;
+    transform: translateX(-50%) scale(0.93) !important;
     transform-origin: top center !important;
     border: none !important;
     box-shadow: none !important;
@@ -638,16 +642,18 @@ html.dark #wmm-printable-bilty .text-slate-800 {
    ========================================================================== */
 @media (orientation: landscape) and (max-height: 500px) {
   .wmm-header-landscape {
-    height: 2.5rem !important;
+    min-height: 2.75rem !important;
+    height: auto !important;
   }
 
   .wmm-bottom-nav-landscape {
-    height: 2.75rem !important;
+    min-height: 3.1rem !important;
+    height: auto !important;
   }
 
   .wmm-main-landscape {
-    padding-top: 0.45rem !important;
-    padding-bottom: 3.25rem !important;
+    padding-top: 0.5rem !important;
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .wmm-dashboard-wrap {
@@ -659,7 +665,7 @@ html.dark #wmm-printable-bilty .text-slate-800 {
   }
 
   .wmm-dashboard-card {
-    padding: 0.5rem 0.65rem !important;
+    padding: 0.55rem 0.65rem !important;
   }
 
   .wmm-card-icon {
@@ -668,9 +674,9 @@ html.dark #wmm-printable-bilty .text-slate-800 {
   }
 
   .wmm-card-new-btn {
-    min-height: 34px !important;
-    padding: 0.3rem 0.5rem !important;
-    font-size: 0.7rem !important;
+    min-height: 36px !important;
+    padding: 0.35rem 0.5rem !important;
+    font-size: 0.72rem !important;
   }
 }
 

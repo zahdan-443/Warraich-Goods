@@ -444,8 +444,15 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       if (saveToDrive) {
         await onSavePdfToDrive('Driver_Lists', filename, blob);
       } else {
-        await shareOrDownloadBlob(blob, filename, { title: t.driverPageTitle });
-        onNotify(lang === 'ur' ? 'پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Driver Register PDF downloaded.', 'success');
+        const outcome = await shareOrDownloadBlob(blob, filename, {
+          title: t.driverPageTitle,
+          preferDownloadOnDesktop: true,
+        });
+        if (outcome === 'downloaded') {
+          onNotify(lang === 'ur' ? 'پی ڈی ایف ڈاؤنلوڈ ہو گئی۔' : 'Driver Register PDF downloaded.', 'success');
+        } else if (outcome === 'shared') {
+          onNotify(lang === 'ur' ? 'پی ڈی ایف تیار ہے۔' : 'Driver Register PDF ready.', 'success');
+        }
       }
     } catch (err) {
       console.error(err);
@@ -469,19 +476,19 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="grid w-full grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white sm:w-auto">
             <div className="min-w-0 px-2 py-2 sm:px-3.5">
-              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.totalVehicles}</div>
+              <div className="text-[11px] font-medium leading-normal break-words text-slate-500">{t.totalVehicles}</div>
               <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
                 {filteredDrivers.length}
               </div>
             </div>
             <div className="min-w-0 px-2 py-2 sm:px-3.5">
-              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.availableVehicles}</div>
+              <div className="text-[11px] font-medium leading-normal break-words text-slate-500">{t.availableVehicles}</div>
               <div className="font-mono text-base font-bold text-emerald-700 tabular-nums">
                 {availableCount}
               </div>
             </div>
             <div className="min-w-0 px-2 py-2 sm:px-3.5">
-              <div className="text-[11px] font-medium leading-tight text-slate-500">{t.totalCapacityLogged}</div>
+              <div className="text-[11px] font-medium leading-normal break-words text-slate-500">{t.totalCapacityLogged}</div>
               <div className="font-mono text-base font-bold text-blue-900 tabular-nums">
                 {uniqueCities.length}
               </div>
@@ -520,8 +527,8 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           {/* Mobile Compact Toolbar (< md): Search + Filters Toggle + Actions Sheet */}
           <div className="border-b border-slate-200 p-3 md:hidden">
-            <div className="flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[140px] flex-1">
                 <Search className="pointer-events-none absolute top-3 start-3 h-4 w-4 text-slate-400" />
                 <input
                   type="text"

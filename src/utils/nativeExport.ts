@@ -16,11 +16,31 @@ async function blobToBase64(blob: Blob): Promise<string> {
   }
   const buffer = await blob.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
   }
-  return btoa(binary);
+  return btoa(parts.join(''));
+}
+
+export function triggerNativePrint(): void {
+  if (typeof window === 'undefined') return;
+  const win = window as Window & {
+    AndroidPrinter?: { print?: () => void };
+    AndroidBridge?: { print?: () => void };
+  };
+  if (typeof win.AndroidPrinter?.print === 'function') {
+    win.AndroidPrinter.print();
+    return;
+  }
+  if (typeof win.AndroidBridge?.print === 'function') {
+    win.AndroidBridge.print();
+    return;
+  }
+  if (typeof win.print === 'function') {
+    win.print();
+  }
 }
 
 function triggerBrowserBlobDownload(blob: Blob, fileName: string): void {
@@ -47,7 +67,7 @@ function triggerBrowserBlobDownload(blob: Blob, fileName: string): void {
 /**
  * Exports or shares a binary/document Blob cleanly across Capacitor Android APK, Mobile Web, and Desktop Web.
  * On Android Capacitor APK, writes to app Cache directory via Filesystem and opens the native Android Share sheet
- * (zero extra AndroidManifest permissions required), avoiding silent WebView `<a download>` failures.
+ * (zero extra AndroidManifest permissions required), avoiding WebView `<a download>` crashes.
  */
 export async function shareOrDownloadBlob(
   blob: Blob,
@@ -57,9 +77,14 @@ export async function shareOrDownloadBlob(
     text?: string;
     dialogTitle?: string;
     preferDownloadOnDesktop?: boolean;
+    omitTextOnFileShare?: boolean;
   }
 ): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  if (!blob || blob.size === 0) {
+    throw new Error('Generated file is empty');
+  }
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const shareText = options?.omitTextOnFileShare ? undefined : options?.text;
 
   // 1. Native Android / iOS Capacitor platform
   if (Capacitor.isNativePlatform()) {
@@ -87,19 +112,30 @@ export async function shareOrDownloadBlob(
         recursive: true
       });
 
-      await Share.share({
+      const sharePayload: {
+        title: string;
+        text?: string;
+        url: string;
+        dialogTitle: string;
+      } = {
         title: options?.title || fileName,
-        text: options?.text,
         url: writeResult.uri,
         dialogTitle: options?.dialogTitle || options?.title || fileName
-      });
+      };
+      if (shareText) {
+        sharePayload.text = shareText;
+      }
+
+      await Share.share(sharePayload);
       return 'shared';
-    } catch (capErr: any) {
-      const msg = String(capErr?.message || '').toLowerCase();
-      if (capErr?.name === 'AbortError' || msg.includes('cancel')) {
+    } catch (capErr: unknown) {
+      const errObj = capErr as { name?: string; message?: string };
+      const msg = String(errObj?.message || '').toLowerCase();
+      if (errObj?.name === 'AbortError' || msg.includes('cancel')) {
         return 'cancelled';
       }
-      console.warn('[NativeExport] Capacitor Share/Filesystem failed, falling back:', capErr);
+      console.error('[NativeExport] Capacitor Share/Filesystem failed:', capErr);
+      throw capErr instanceof Error ? capErr : new Error(String(capErr || 'Native export failed'));
     }
   }
 
@@ -108,15 +144,19 @@ export async function shareOrDownloadBlob(
     try {
       const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
+        const webShareData: ShareData = {
           files: [file],
-          title: options?.title || fileName,
-          text: options?.text
-        });
+          title: options?.title || fileName
+        };
+        if (shareText) {
+          webShareData.text = shareText;
+        }
+        await navigator.share(webShareData);
         return 'shared';
       }
-    } catch (shareErr: any) {
-      if (shareErr?.name === 'AbortError') {
+    } catch (shareErr: unknown) {
+      const errObj = shareErr as { name?: string };
+      if (errObj?.name === 'AbortError') {
         return 'cancelled';
       }
       // Fallback to browser download below

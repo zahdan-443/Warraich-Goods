@@ -460,8 +460,10 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(pdfGenSrc).toContain('const dividerX = termsX + termsW - labelColW;');
     expect(pdfGenSrc).toContain('ctx.moveTo(dividerX, footerY);');
 
-    // Ultra-sharp 450 DPI (3x scale) PDF rendering + preserved Enter multiline goods
-    expect(pdfGenSrc).toContain("createPageCanvas('ur', W, H, 3)");
+    // Crisp 300 DPI (2x scale) JPEG+FAST PDF rendering + preserved Enter multiline goods (prevents Android WebView OOM)
+    expect(pdfGenSrc).toContain("createPageCanvas('ur', W, H, 2)");
+    expect(pdfGenSrc).toContain("toDataURL('image/jpeg'");
+    expect(pdfGenSrc).toContain("canvasesToPdfBlob([canvas], 'portrait', 'FAST')");
     expect(pdfGenSrc).toContain('wrapMultilineParagraphs');
 
     // Centered Bilty number and horizontally centered, top-row aligned تفصیل مال in both sheet and PDF
@@ -606,5 +608,37 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     );
     expect(sheetSrc).toContain('dir="rtl"');
     expect(sheetSrc).toContain('بلٹی نمبر');
+    expect(sheetSrc).not.toContain('flex h-[190px] flex-col justify-between overflow-hidden');
+  });
+
+  it('wires native Android printing, lightweight PDF download, WhatsApp PDF sharing, and pb-safe mobile layout', () => {
+    const biltyMakerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/BiltyMaker.tsx'),
+      'utf8'
+    );
+    const nativeExportSrc = fs.readFileSync(
+      path.resolve(__dirname, '../utils/nativeExport.ts'),
+      'utf8'
+    );
+    const indexCssSrc = fs.readFileSync(
+      path.resolve(__dirname, '../index.css'),
+      'utf8'
+    );
+
+    // Print uses AndroidPrinter/AndroidBridge via triggerNativePrint and never raw window.print()
+    expect(biltyMakerSrc).toContain('triggerNativePrint');
+    expect(biltyMakerSrc).not.toContain('window.print()');
+
+    // WhatsApp share generates PDF and attaches file cleanly without text override on native
+    expect(biltyMakerSrc).toContain('omitTextOnFileShare: true');
+    expect(biltyMakerSrc).toContain('generateBiltyPdfBlob(record, settings)');
+
+    // Capacitor native failure must throw cleanly instead of falling through to <a download> WebView fallback
+    expect(nativeExportSrc).toContain('throw capErr instanceof Error ? capErr');
+    expect(nativeExportSrc).toContain('AndroidPrinter?.print');
+
+    // Safe bottom inset & non-clipping Nastaliq/landscape CSS
+    expect(indexCssSrc).toContain('.pb-safe');
+    expect(indexCssSrc).not.toContain('line-height: 1.75 !important;');
   });
 });
