@@ -1378,7 +1378,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       )}
 
       {/* Floating Action Button */}
-      <div className="fixed bottom-6 end-4 sm:hidden z-30">
+      <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] end-4 sm:hidden z-30">
         <button
           type="button"
           onClick={() => {
@@ -1613,7 +1613,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
     if (!undoItem) return null;
 
     return (
-      <div className="fixed bottom-20 left-3 right-3 max-w-md mx-auto z-50">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto z-50">
         <div className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 p-3.5 rounded-2xl shadow-2xl flex items-center justify-between border border-slate-700 dark:border-slate-300">
           <div className="flex items-center gap-2 text-xs">
             <RotateCcw className="w-4 h-4 text-emerald-400" />

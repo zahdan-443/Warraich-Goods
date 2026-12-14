@@ -178,7 +178,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       onClick={dismiss}
       role="banner"
       aria-label="Driver Dost Welcome Screen"
-      className="fixed inset-0 w-screen h-screen z-[99999] bg-white flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none"
+      className="fixed inset-0 w-full h-[100dvh] z-[99999] bg-white flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none"
       style={{
         opacity: fadeOut ? 0 : 1,
         pointerEvents: fadeOut ? 'none' : 'auto',
@@ -188,7 +188,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     >
       {/* Top Quick Skip Button */}
       <div
-        className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20"
+        className="absolute top-[max(env(safe-area-inset-top,0px),1rem)] start-4 sm:top-6 sm:start-6 z-20"
         onClick={(e) => {
           e.stopPropagation();
           dismiss();
@@ -212,10 +212,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           onError={() => setImgLoaded(true)}
           decoding="async"
           loading="eager"
-          className="w-full h-full object-cover sm:object-contain max-h-screen"
+          className="w-full h-full object-contain max-h-[100dvh]"
           style={{
             maxWidth: '100vw',
-            maxHeight: '100vh',
+            maxHeight: '100dvh',
             display: 'block',
             opacity: imgLoaded ? 1 : 0.98,
             transition: 'opacity 0.2s ease-in',
@@ -224,7 +224,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
         {/* Subtle Brand Loading Status Bar at Bottom */}
         <div
-          className="absolute bottom-5 sm:bottom-8 inset-x-0 flex flex-col items-center justify-center gap-2 pointer-events-none px-4"
+          className="absolute bottom-[max(env(safe-area-inset-bottom,0px),1.25rem)] sm:bottom-8 inset-x-0 flex flex-col items-center justify-center gap-2 pointer-events-none px-4"
           dir={activeLang === 'en' ? 'ltr' : 'rtl'}
         >
           <div className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/95 shadow-md border border-slate-200 backdrop-blur-sm">
@@ -233,7 +233,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               {loadingLabel}
             </span>
           </div>
-          <span className="text-[11px] text-white/95 bg-[#0b1b36]/75 px-3 py-0.5 rounded-full backdrop-blur-sm font-medium tracking-wide shadow-sm">
+          <span className="text-[11px] text-white/95 bg-[#0b1b36]/75 px-3 py-0.5 rounded-full backdrop-blur-sm font-medium tracking-wide shadow-sm text-center">
             {tapLabel}
           </span>
         </div>

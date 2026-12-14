@@ -2203,7 +2203,7 @@ export default function App() {
   };
 
   return (
-    <div data-wg-mounted="1" className="min-h-screen min-h-[100dvh] bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative">
+    <div data-wg-mounted="1" className="min-h-[100dvh] bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative">
       {showSplash ? (
         <SplashScreen
           lang={lang}
@@ -2609,12 +2609,12 @@ export default function App() {
         />
       </React.Suspense>
 
-      {/* FLOATING UPPER-LEFT STEP-BACK BUTTON (Appears when scrolled down on any inner screen except Mini Mazda unified workspace) */}
+      {/* FLOATING UPPER-START STEP-BACK BUTTON (Appears when scrolled down on any inner screen except Mini Mazda unified workspace) */}
       {activeTab !== 'home' && !isMiniMazdaScreenActive && (
         <button
           type="button"
           onClick={handleUiStepBack}
-          className={`fixed top-[58px] left-3 sm:left-5 z-40 flex items-center gap-1.5 py-1.5 px-3 bg-white/95 hover:bg-[#eaeae0] text-[#4a4a35] rounded-xl shadow-md border border-[#ecece0] active:scale-95 cursor-pointer font-bold text-xs select-none backdrop-blur-md transition-all duration-200 ease-out ${
+          className={`fixed top-[68px] start-3 sm:start-5 z-40 flex items-center gap-1.5 py-1.5 px-3 bg-white/95 dark:bg-[#1a1c22]/95 hover:bg-[#eaeae0] dark:hover:bg-[#22252c] text-[#4a4a35] dark:text-slate-100 rounded-xl shadow-md border border-[#ecece0] dark:border-[#2d313b] active:scale-95 cursor-pointer font-bold text-xs select-none backdrop-blur-md transition-all duration-200 ease-out ${
             showFloatingBack
               ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
               : 'opacity-0 -translate-y-2 scale-90 pointer-events-none'
@@ -2622,13 +2622,13 @@ export default function App() {
           title={lang === 'ur' ? 'پچھلے صفحے پر واپس جائیں' : 'Go Back'}
           aria-label={lang === 'ur' ? 'پچھلے صفحے پر واپس جائیں' : 'Go Back'}
         >
-          <ArrowLeft className={`w-3.5 h-3.5 text-[#8b9d77] shrink-0 ${lang === 'ur' ? 'rotate-180' : ''}`} />
+          <ArrowLeft className={`w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400 shrink-0 ${lang === 'ur' ? 'rotate-180' : ''}`} />
           <span>{lang === 'ur' ? 'واپس' : 'Back'}</span>
         </button>
       )}
 
       {exitToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 bg-[#4a4a35] text-white rounded-full text-xs font-bold shadow-xl border border-[#8b9d77] animate-bounce">
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] text-center px-5 py-3 bg-[#4a4a35] text-white rounded-full text-xs font-bold shadow-xl border border-[#8b9d77] animate-bounce">
           {lang === 'ur' ? 'ایپ بند کرنے کے لئے دوبارہ بیک دبائیں' : 'Press back again within 2 seconds to exit app'}
         </div>
       )}

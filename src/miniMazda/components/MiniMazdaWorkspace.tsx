@@ -238,6 +238,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const historyRef = useRef<WorkspaceRoute[]>(workspaceHistory);
   historyRef.current = workspaceHistory;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const activeBranchRef = useRef(activeBranch);
   activeBranchRef.current = activeBranch;
@@ -285,6 +286,51 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     const id = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  useEffect(() => {
+    const isTextControl = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (tag === 'INPUT') {
+        const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden'].includes(type);
+      }
+      return false;
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      if (isTextControl(e.target)) {
+        setIsKeyboardOpen(true);
+      }
+    };
+    const handleFocusOut = () => {
+      window.setTimeout(() => {
+        if (!isTextControl(document.activeElement)) {
+          setIsKeyboardOpen(false);
+        }
+      }, 120);
+    };
+
+    const baselineHeight = window.innerHeight;
+    const vv = window.visualViewport;
+    const handleViewportResize = () => {
+      if (vv && baselineHeight - vv.height > 150) {
+        setIsKeyboardOpen(true);
+      } else if (!isTextControl(document.activeElement)) {
+        setIsKeyboardOpen(false);
+      }
+    };
+
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    vv?.addEventListener('resize', handleViewportResize);
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+      vv?.removeEventListener('resize', handleViewportResize);
+    };
+  }, []);
 
   const applyWorkspaceHistory = useCallback(
     (nextStack: WorkspaceRoute[], nextWizardTab: WorkspaceTab | null = null) => {
@@ -1391,6 +1437,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const totalPendingCount = ledger.syncMeta.pendingChanges + pendingPdfs.length;
   const showBackHomeLabel =
     workspaceHistory.length <= 1 && activeTab === 'dashboard' && subView === 'main';
+  const hideMobileBottomNav = subView === 'wizard' || isKeyboardOpen;
 
   return (
     <div
@@ -1543,7 +1590,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl pb-safe">
+            <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-e border-slate-200 bg-white shadow-xl pb-safe animate-in ltr:slide-in-from-left rtl:slide-in-from-right duration-200">
               <div className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
                 <div className="min-w-0">
                   <div className="break-words text-sm font-black leading-tight text-slate-900">
@@ -1770,7 +1817,13 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             </div>
           )}
 
-          <main className="wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
+          <main
+            className={`wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 sm:p-6 lg:pb-6 ${
+              hideMobileBottomNav
+                ? 'pb-6 sm:pb-6'
+                : 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]'
+            }`}
+          >
             {activeTab === 'dashboard' && (
               <Dashboard
                 lang={lang}
@@ -1902,42 +1955,50 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
-      >
-        <div className={`wmm-bottom-nav-landscape grid min-h-[60px] ${bottomNavColsClass} items-stretch`}>
-          {bottomNavItems.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleDashboardNavigate(item.id, false)}
-                className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer ${
-                  active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {active && (
-                  <span
-                    className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-blue-900"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="shrink-0">{item.icon}</span>
-                <span className="max-w-full break-words text-center text-[10px] font-semibold leading-normal tracking-tight">
-                  {item.shortLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Fixed Mobile Bottom Navigation Bar (Auto-hides in wizard or when soft keyboard is open) */}
+      {!hideMobileBottomNav && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
+        >
+          <div className={`wmm-bottom-nav-landscape grid min-h-[60px] ${bottomNavColsClass} items-stretch`}>
+            {bottomNavItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleDashboardNavigate(item.id, false)}
+                  className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer ${
+                    active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-blue-900"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="max-w-full break-words text-center text-[10px] font-semibold leading-normal tracking-tight">
+                    {item.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* Non-overlapping Bounded Toast Notification */}
       {toast && (
-        <div className="no-print fixed bottom-16 inset-x-3 z-50 sm:inset-x-auto sm:bottom-16 sm:end-4 sm:max-w-md lg:bottom-4">
+        <div
+          className={`no-print fixed inset-x-3 z-50 sm:inset-x-auto sm:end-4 sm:max-w-md lg:bottom-4 ${
+            hideMobileBottomNav
+              ? 'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:bottom-4'
+              : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
+          }`}
+        >
           <div
             className={`flex max-h-32 items-start justify-between gap-2 overflow-y-auto rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-lg ${
               toast.type === 'success'

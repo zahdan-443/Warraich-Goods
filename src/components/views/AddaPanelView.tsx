@@ -3413,11 +3413,18 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       {/* Bill Payment & Reversal Modal */}
       {paymentModalBill && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3"
+          onClick={() => {
+            setPaymentModalBillId(null);
+            setPendingOverpaymentConfirm(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3 modal-safe-area"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-[#ecece0] dark:border-slate-700 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-[#ecece0] dark:border-slate-700 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+          >
             <div className="p-4 bg-[#0f2942] text-white flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-black flex items-center gap-2">
@@ -3444,7 +3451,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </button>
             </div>
 
-            <div className="p-4 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+            <div className="p-4 space-y-4 max-h-[78dvh] overflow-y-auto text-xs">
               {pendingOverpaymentConfirm ? (
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-3">
                   <div className="font-bold text-amber-950 flex items-center gap-2">

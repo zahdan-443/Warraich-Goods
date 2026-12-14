@@ -189,15 +189,15 @@ const EnglishCompactActionButton: React.FC<{
   href,
   highlight = false,
 }) => {
-  const cardClasses = `w-full min-h-[118px] sm:min-h-[134px] bg-white dark:bg-[#1a1c22] border ${
+  const cardClasses = `w-full min-h-[116px] sm:min-h-[134px] bg-white dark:bg-[#1a1c22] border ${
     highlight
       ? 'border-[#8b9d77]/55 dark:border-emerald-700/60 shadow-2xs'
       : 'border-[#e4e1cf] dark:border-[#2d313b] shadow-2xs'
-  } hover:border-[#8b9d77] dark:hover:border-emerald-500 hover:shadow-sm active:scale-[0.96] transition-all duration-150 cursor-pointer rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-between gap-2 text-center group no-underline select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b9d77]`;
+  } hover:border-[#8b9d77] dark:hover:border-emerald-500 hover:shadow-sm active:scale-[0.96] transition-all duration-150 cursor-pointer rounded-2xl px-2 py-2.5 sm:p-3 flex flex-col items-center justify-between gap-2 text-center group no-underline select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b9d77]`;
 
   const innerContent = (
     <>
-      <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-[14px] overflow-hidden shrink-0 shadow-2xs ring-1 ring-[#e4e1cf]/80 dark:ring-[#2d313b] transition-transform duration-150 group-hover:scale-[1.04] ${fallbackBgClass}`}>
+      <div className={`w-13 h-13 sm:w-16 sm:h-16 rounded-[14px] overflow-hidden shrink-0 shadow-2xs ring-1 ring-[#e4e1cf]/80 dark:ring-[#2d313b] transition-transform duration-150 group-hover:scale-[1.04] ${fallbackBgClass}`}>
         <PublicImage
           fileName={imgSrc}
           alt={title}
@@ -215,10 +215,10 @@ const EnglishCompactActionButton: React.FC<{
         />
       </div>
       <div className="w-full min-w-0">
-        <div className="font-serif font-bold text-[12px] sm:text-sm text-[#2b2c20] dark:text-slate-100 leading-tight line-clamp-2 text-balance">
+        <div className="font-serif font-bold text-[12px] sm:text-sm text-[#2b2c20] dark:text-slate-100 leading-snug line-clamp-2 text-balance break-words">
           {title}
         </div>
-        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-tight break-words mt-0.5 font-sans">
+        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-snug break-words mt-0.5 font-sans line-clamp-2">
           {subtitle}
         </div>
       </div>
@@ -332,7 +332,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
   useEffect(() => {
     const handleBack = (e: Event) => {
       if (e.defaultPrevented) return;
-      if (showTollCalculatorModal) {
+      if (showHomePrivacyModal) {
+        setShowHomePrivacyModal(false);
+        e.preventDefault();
+      } else if (showTermsModal) {
+        setShowTermsModal(false);
+        e.preventDefault();
+      } else if (showTollCalculatorModal) {
         setShowTollCalculatorModal(false);
         e.preventDefault();
       } else if (showSafarDiaryModal) {
@@ -345,7 +351,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
     window.addEventListener('app-back-button', handleBack);
     return () => window.removeEventListener('app-back-button', handleBack);
-  }, [showTollCalculatorModal, showSafarDiaryModal, showRecentLogs]);
+  }, [showTollCalculatorModal, showSafarDiaryModal, showRecentLogs, showTermsModal, showHomePrivacyModal]);
 
   const openModalWithHistory = (setter: React.Dispatch<React.SetStateAction<boolean>>) => {
     pushUserActivatedBackSlot('home:modal');
@@ -418,7 +424,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 <p
                   data-testid="home-welcome-note"
-                  className="w-full whitespace-nowrap truncate text-[13px] sm:text-sm font-bold text-white/95 leading-snug"
+                  className="w-full text-[12px] sm:text-sm font-bold text-white/95 whitespace-nowrap truncate leading-relaxed"
                 >
                   {formatSalutationGreeting(
                     lang,
@@ -783,16 +789,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
 
         {/* Merged Date, Live Weather & Pakistan POL Rates Monitor (Minimalist & Beautiful) */}
-        <HomeWeatherFuelCard lang={lang} onApplyRates={onLogFuelPrice ? (diesel, petrol, cng) => { onLogFuelPrice(typeof diesel === 'number' ? diesel : (diesel ? Number(diesel) : undefined), typeof petrol === 'number' ? petrol : (petrol ? Number(petrol) : undefined), typeof cng === 'number' ? cng : (cng ? Number(cng) : undefined)); } : undefined} onOpenTerms={() => setShowTermsModal(true)} onOpenPrivacy={() => setShowHomePrivacyModal(true)} />
+        <HomeWeatherFuelCard lang={lang} onApplyRates={onLogFuelPrice ? (diesel, petrol, cng) => { onLogFuelPrice(typeof diesel === 'number' ? diesel : (diesel ? Number(diesel) : undefined), typeof petrol === 'number' ? petrol : (petrol ? Number(petrol) : undefined), typeof cng === 'number' ? cng : (cng ? Number(cng) : undefined)); } : undefined} onOpenTerms={() => openModalWithHistory(setShowTermsModal)} onOpenPrivacy={() => openModalWithHistory(setShowHomePrivacyModal)} />
 
       </div>
 
       {/* Safar Diary Modal */}
       {showSafarDiaryModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
+        <div
+          onClick={() => setShowSafarDiaryModal(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 modal-safe-area overflow-y-auto animate-in fade-in duration-200"
+        >
           <div 
             dir={lang === 'ur' ? 'rtl' : 'ltr'}
-            className={`bg-white rounded-[40px] max-w-4xl w-full p-6 md:p-10 shadow-2xl border border-[#ecece0] max-h-[90vh] overflow-y-auto space-y-8 ${lang === 'ur' ? 'text-right' : 'text-left'}`}
+            onClick={(e) => e.stopPropagation()}
+            className={`bg-white dark:bg-[#1a1c22] rounded-[28px] sm:rounded-[36px] max-w-4xl w-full p-5 sm:p-6 md:p-8 shadow-2xl border border-[#ecece0] dark:border-[#2d313b] max-h-[88dvh] overflow-y-auto space-y-6 ${lang === 'ur' ? 'text-right' : 'text-left'}`}
           >
             
             {/* Modal Header */}
@@ -884,8 +894,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       }}
                       className={`flex items-start justify-between gap-4 p-4 rounded-3xl transition-all cursor-pointer ${
                         idx === 0
-                          ? 'bg-[#fdfbf7] border-l-4 border-[#8b9d77] border-y border-r border-[#ecece0] shadow-2xs'
-                          : 'bg-white border border-[#ecece0] hover:border-[#8b9d77]'
+                          ? 'bg-[#fdfbf7] dark:bg-[#16181e] border-s-4 border-[#8b9d77] border-y border-e border-[#ecece0] dark:border-[#2d313b] shadow-2xs'
+                          : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] hover:border-[#8b9d77]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -895,17 +905,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <div className={`w-1.5 h-1.5 rounded-full ${idx === 0 ? 'bg-[#8b9d77]' : 'bg-[#d8d8c0]'}`}></div>
                         </div>
                         <div>
-                          <h4 className="font-serif font-bold text-sm text-[#4a4a35]">{trip.name}</h4>
-                          <p className="text-xs text-[#8e8e75] mt-0.5 font-sans">
+                          <h4 className="font-serif font-bold text-sm text-[#4a4a35] dark:text-slate-100">{trip.name}</h4>
+                          <p className="text-xs text-[#8e8e75] dark:text-slate-400 mt-0.5 font-sans">
                             {trip.fuelType} · {trip.dist} km · {trip.consumed} L
                           </p>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-serif font-bold text-base text-[#5a5a40]">
+                      <div className="text-end shrink-0">
+                        <span className="font-serif font-bold text-base text-[#5a5a40] dark:text-emerald-400">
                             PKR {(trip.total || 0).toLocaleString()}
                         </span>
-                        <div className="text-[9px] text-[#8e8e75]">{trip.date}</div>
+                        <div className="text-[9px] text-[#8e8e75] dark:text-slate-400">{trip.date}</div>
                       </div>
                     </div>
                   ))

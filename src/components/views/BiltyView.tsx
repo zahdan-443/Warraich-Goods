@@ -2899,8 +2899,14 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
 
       {/* 4. Full Bilty Modal Inspection */}
       {selectedModalBilty && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border-2 border-[#0f2942] my-auto space-y-4 max-h-[95vh] overflow-y-auto">
+        <div
+          onClick={() => setSelectedModalBilty(null)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 modal-safe-area overflow-y-auto animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#1a1c22] rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border-2 border-[#0f2942] my-auto space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono text-sm font-black bg-slate-900 text-white px-3 py-1 rounded shrink-0">

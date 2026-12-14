@@ -397,7 +397,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bell className="w-5 h-5 text-[#8b9d77] dark:text-emerald-400" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                <span className="absolute -top-1 -end-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
                   {unreadCount}
                 </span>
               )}
@@ -406,10 +406,10 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {/* Top Left Menu Side Drawer (Triggered by clicking top-left menu icon) */}
+      {/* Top Side Menu Drawer (Opens from start edge: left in LTR, right in RTL) */}
       {isMenuOpen && (
         <div onClick={handleCloseMenu} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-start animate-in fade-in duration-200">
-          <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-[#121316] w-full max-w-sm h-full shadow-2xl border-r border-[#ecece0] dark:border-[#2d313b] flex flex-col justify-between animate-in slide-in-from-left duration-300">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-[#121316] w-full max-w-sm h-full shadow-2xl border-e border-[#ecece0] dark:border-[#2d313b] flex flex-col justify-between pb-safe animate-in ltr:slide-in-from-left rtl:slide-in-from-right duration-300">
             {/* Scrollable Container for Desktop & Mobile */}
             <div className="flex-1 overflow-y-auto min-h-0">
               {/* Drawer Header */}
@@ -621,29 +621,29 @@ export const Header: React.FC<HeaderProps> = ({
                     <button
                       type="button"
                       onClick={() => setThemePref('system')}
-                      className={`py-2 px-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'system' ? 'bg-[#8b9d77] dark:bg-emerald-700 text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
+                      className={`min-h-[58px] py-2 px-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'system' ? 'bg-[#8b9d77] dark:bg-emerald-700 text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
                       title={lang === 'ur' ? 'فون ڈیفالٹ (آٹو لائٹ/ڈارک)' : 'Phone Default (Auto)'}
                     >
-                      <Monitor className="w-4 h-4" />
-                      <span className="text-[11px] whitespace-nowrap">{lang === 'ur' ? 'فون ڈیفالٹ' : 'Phone Default'}</span>
+                      <Monitor className="w-4 h-4 shrink-0" />
+                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'فون ڈیفالٹ' : 'Phone Default'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setThemePref('light')}
-                      className={`py-2 px-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'light' ? 'bg-[#8b9d77] dark:bg-emerald-700 text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
+                      className={`min-h-[58px] py-2 px-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'light' ? 'bg-[#8b9d77] dark:bg-emerald-700 text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
                       title={lang === 'ur' ? 'لائٹ تھیم (روشن)' : 'Light Theme'}
                     >
-                      <Sun className="w-4 h-4" />
-                      <span className="text-[11px] whitespace-nowrap">{lang === 'ur' ? 'لائٹ تھیم' : 'Light Theme'}</span>
+                      <Sun className="w-4 h-4 shrink-0" />
+                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'لائٹ تھیم' : 'Light Theme'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setThemePref('dark')}
-                      className={`py-2 px-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'dark' ? 'bg-[#1e3a68] text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
+                      className={`min-h-[58px] py-2 px-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${themePref === 'dark' ? 'bg-[#1e3a68] text-white shadow-xs' : 'bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] text-[#5a5a40] dark:text-slate-300 hover:bg-[#f0f0e4] dark:hover:bg-[#22252c]'}`}
                       title={lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}
                     >
-                      <Moon className="w-4 h-4" />
-                      <span className="text-[11px] whitespace-nowrap">{lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}</span>
+                      <Moon className="w-4 h-4 shrink-0" />
+                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}</span>
                     </button>
                   </div>
                 </div>

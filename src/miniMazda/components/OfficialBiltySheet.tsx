@@ -277,11 +277,11 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
             ? 'w-[794px]'
             : 'w-full max-w-[794px] rounded-lg border border-slate-200 bg-slate-100/60 shadow-xs'
         }`}
-        style={{ height: `${Math.round(SHEET_HEIGHT * activeScale)}px` }}
+        style={{ height: `${Math.ceil(SHEET_HEIGHT * activeScale) + (zoomed ? 0 : 2)}px` }}
       >
         <div
           dir="rtl"
-          className="wmm-print-surface absolute top-0 left-1/2 flex flex-col bg-white px-3 pt-2 pb-2 text-slate-900"
+          className="wmm-print-surface absolute top-0 left-1/2 flex flex-col bg-white px-3 pt-1.5 pb-1.5 text-slate-900"
           style={{
             width: `${SHEET_WIDTH}px`,
             height: `${SHEET_HEIGHT}px`,
@@ -310,10 +310,10 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
 
               {/* Masthead Block: جیوے above start of وڑائچ, رجسٹرڈ above end of گڈز, Larger Full-Width Business Name */}
               <div className="relative w-full pt-4">
-                <span className="font-nastaliq pointer-events-none absolute top-0.5 right-0.5 z-20 text-[14px] font-bold leading-none text-slate-900">
+                <span className="font-nastaliq pointer-events-none absolute top-0 right-0.5 z-20 text-[14px] font-bold leading-[1.45] text-slate-900">
                   جیوے
                 </span>
-                <span className="font-nastaliq pointer-events-none absolute top-0.5 left-0.5 z-20 text-[14px] font-bold leading-none text-slate-900">
+                <span className="font-nastaliq pointer-events-none absolute top-0 left-0.5 z-20 text-[14px] font-bold leading-[1.45] text-slate-900">
                   رجسٹرڈ
                 </span>
                 <div
@@ -645,7 +645,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                   <td
                     className={`relative h-full border-e border-slate-800 px-2 pt-3.5 pb-1.5 text-center font-sans font-bold text-slate-900 ${goodsTextClass}`}
                   >
-                    <div className="flex h-full min-h-[280px] flex-col justify-between gap-2">
+                    <div className="flex h-full min-h-[260px] flex-col justify-between gap-2">
                       <div
                         data-testid="wmm-goods-description-cell"
                         className="flex flex-1 items-start justify-center pt-0 pb-2 text-center"
@@ -701,7 +701,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     {(totalFreight > 0 || advanceVal > 0 || hasExtraCharges) && (
                       <div
                         data-testid="wmm-col6-breakdown"
-                        className="flex h-full min-h-[280px] flex-col justify-between"
+                        className="flex h-full min-h-[260px] flex-col justify-between"
                       >
                         <div className="flex items-center justify-between gap-1.5 border-b border-slate-300/80 px-2 pt-3.5 pb-2">
                           <span className="font-nastaliq shrink-0 text-[12px] font-bold leading-[1.4] text-[#dc2626]">
@@ -797,7 +797,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
           </div>
 
           {/* Footer: Terms (Side "شرائط" + Vertical Divider + Spaced Clauses) + Patron Box */}
-          <div className="mt-1.5 grid min-h-[164px] grid-cols-[1fr_218px] items-stretch gap-2">
+          <div className="mt-1.5 grid min-h-[156px] grid-cols-[1fr_218px] items-stretch gap-2">
             <div className="flex items-stretch border-[1.5px] border-[#d97706] bg-[#fef9c3] text-[#7f1d1d]">
               <div className="flex w-[44px] shrink-0 items-center justify-center border-e-[1.5px] border-[#d97706] px-1">
                 <span className="font-nastaliq text-[14px] font-bold leading-[1.6] text-[#dc2626]">

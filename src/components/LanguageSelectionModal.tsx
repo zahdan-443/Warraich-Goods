@@ -19,9 +19,9 @@ export const LanguageSelectionModal: React.FC<LanguageSelectionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="lang-picker-title"
-      className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-md flex items-center justify-center p-4 modal-safe-area animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-md flex items-center justify-center p-4 modal-safe-area animate-in fade-in duration-200 overflow-y-auto"
     >
-      <div className="w-full max-w-md bg-[#fdfbf7] dark:bg-[#16181e] rounded-[32px] border border-[#e2e2d5] dark:border-[#2d313b] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-[#fdfbf7] dark:bg-[#16181e] rounded-[32px] border border-[#e2e2d5] dark:border-[#2d313b] shadow-2xl animate-in zoom-in-95 duration-200">
         {/* Top Brand Header */}
         <div className="bg-gradient-to-br from-[#162a4d] via-[#1e3a68] to-[#162a4d] px-6 py-6 text-white text-center relative">
           <div className="flex items-center justify-center gap-3 mb-3">
@@ -98,9 +98,9 @@ export const LanguageSelectionModal: React.FC<LanguageSelectionModalProps> = ({
             </div>
           </button>
 
-          <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-[#555644] dark:text-slate-400">
+          <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-[#555644] dark:text-slate-400 text-center">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400 shrink-0" />
-            <span>You can switch language anytime in the menu</span>
+            <span>You can switch language anytime in the menu • مینیو سے زبان تبدیل کر سکتے ہیں</span>
           </div>
         </div>
       </div>
