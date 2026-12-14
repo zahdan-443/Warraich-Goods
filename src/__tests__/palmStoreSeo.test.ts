@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PUBLIC_APP_SHARE_URL } from '../utils/externalLinks';
 
 const ROOT = process.cwd();
 const REMOVED_PALM_HOST = 'palmplaystore.com';
 
-describe('Splash Boot Reliability, Sitemap & Removal of Palm Store / App Share Links', () => {
+describe('Splash Boot Reliability, Sitemap & Removal of App Share Links', () => {
   it('publishes identical updated sitemaps at repository root and public/ with all 5 public pages', () => {
     const rootSitemapPath = path.join(ROOT, 'sitemap.xml');
     const publicSitemapPath = path.join(ROOT, 'public/sitemap.xml');
@@ -31,7 +30,7 @@ describe('Splash Boot Reliability, Sitemap & Removal of Palm Store / App Share L
     expect(publicXml).toContain('<lastmod>2026-11-26</lastmod>');
   });
 
-  it('removes all Palm Store URLs and app share links from index.html, externalLinks, Header, and HomeView', () => {
+  it('removes all app share links and Palm Store URLs from index.html, externalLinks, MapView, Header, and HomeView', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     expect(html).not.toContain(REMOVED_PALM_HOST);
     expect(html).not.toContain('Download Driver Dost on Palm Store');
@@ -40,8 +39,15 @@ describe('Splash Boot Reliability, Sitemap & Removal of Palm Store / App Share L
 
     const externalLinksSrc = fs.readFileSync(path.join(ROOT, 'src/utils/externalLinks.ts'), 'utf8');
     expect(externalLinksSrc).not.toContain('PALM_STORE_URL');
+    expect(externalLinksSrc).not.toContain('PUBLIC_APP_SHARE_URL');
+    expect(externalLinksSrc).not.toContain('resolvePublicAppShareUrl');
     expect(externalLinksSrc).not.toContain(REMOVED_PALM_HOST);
-    expect(PUBLIC_APP_SHARE_URL).toBe('https://zahdan-443.github.io/Warraich-Goods/');
+    expect(externalLinksSrc).not.toContain('https://zahdan-443.github.io/Warraich-Goods/');
+
+    const mapViewSrc = fs.readFileSync(path.join(ROOT, 'src/components/views/MapView.tsx'), 'utf8');
+    expect(mapViewSrc).not.toContain('Driver Dost Live App:');
+    expect(mapViewSrc).not.toContain('ڈرائیور دوست لائیو ایپ:');
+    expect(mapViewSrc).not.toContain('https://zahdan-443.github.io/Warraich-Goods/');
 
     const headerSrc = fs.readFileSync(path.join(ROOT, 'src/components/Header.tsx'), 'utf8');
     expect(headerSrc).not.toContain('PALM_STORE_URL');

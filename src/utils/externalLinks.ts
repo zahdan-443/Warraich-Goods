@@ -1,45 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 
-export const PUBLIC_APP_SHARE_URL = 'https://zahdan-443.github.io/Warraich-Goods/';
-
-/**
- * Resolves the canonical public HTTPS URL for sharing the app.
- * Prevents Android Capacitor APK or local environments from sharing `https://localhost/`.
- */
-export function resolvePublicAppShareUrl(): string {
-  if (typeof window === 'undefined') {
-    return PUBLIC_APP_SHARE_URL;
-  }
-
-  try {
-    if (Capacitor.isNativePlatform()) {
-      return PUBLIC_APP_SHARE_URL;
-    }
-  } catch {
-    // ignore Capacitor platform check errors in headless test environments
-  }
-
-  const { protocol, hostname, origin, pathname } = window.location;
-  const lowerHost = (hostname || '').toLowerCase();
-
-  if (
-    !origin ||
-    origin === 'null' ||
-    protocol === 'file:' ||
-    protocol === 'capacitor:' ||
-    lowerHost === 'localhost' ||
-    lowerHost === '127.0.0.1' ||
-    lowerHost.startsWith('192.168.') ||
-    lowerHost.startsWith('10.') ||
-    lowerHost.endsWith('.local')
-  ) {
-    return PUBLIC_APP_SHARE_URL;
-  }
-
-  return `${origin}${pathname || '/'}`;
-}
-
 /**
  * Launches an external HTTP(S), WhatsApp, tel, or blob URL cleanly without relying on raw window.open().
  */

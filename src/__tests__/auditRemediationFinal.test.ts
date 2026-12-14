@@ -133,7 +133,7 @@ import {
   resetEmblemResolverCacheForTests,
   resolvePublicEmblemUrl
 } from '../utils/assetResolver';
-import { PUBLIC_APP_SHARE_URL, resolvePublicAppShareUrl } from '../utils/externalLinks';
+import * as externalLinks from '../utils/externalLinks';
 import { OFFICIAL_APP_BASE_URL, getBiltyVerificationUrl } from '../utils/biltyHelpers';
 import { generateFullFleetBackup } from '../utils/backupService';
 import {
@@ -331,22 +331,12 @@ describe('Final A-to-Z Audit Remediation Regressions', () => {
     expect(getLedgerAccounts().find(a => a.id === acc.id)).toBeUndefined();
   });
 
-  it('resolves canonical HTTPS Share URL on Capacitor APK and localhost while preserving production HTTPS URL', () => {
-    testMockState.isNative = true;
-    setupBrowserEnv({ origin: 'https://localhost', hostname: 'localhost', protocol: 'https:', pathname: '/' });
-    expect(resolvePublicAppShareUrl()).toBe(PUBLIC_APP_SHARE_URL);
-
-    testMockState.isNative = false;
-    setupBrowserEnv({ origin: 'http://127.0.0.1:3000', hostname: '127.0.0.1', protocol: 'http:', pathname: '/' });
-    expect(resolvePublicAppShareUrl()).toBe(PUBLIC_APP_SHARE_URL);
-
-    setupBrowserEnv({
-      origin: 'https://zahdan-443.github.io',
-      hostname: 'zahdan-443.github.io',
-      protocol: 'https:',
-      pathname: '/Warraich-Goods/'
-    });
-    expect(resolvePublicAppShareUrl()).toBe('https://zahdan-443.github.io/Warraich-Goods/');
+  it('removes app share links while keeping operational WhatsApp and document sharing helpers intact', () => {
+    expect('PUBLIC_APP_SHARE_URL' in externalLinks).toBe(false);
+    expect('resolvePublicAppShareUrl' in externalLinks).toBe(false);
+    expect(typeof externalLinks.openWhatsAppMessage).toBe('function');
+    expect(typeof externalLinks.shareTextOrUrl).toBe('function');
+    expect(typeof externalLinks.openExternalUrl).toBe('function');
   });
 
   it('resolves existing public emblem assets cleanly without nonexistent doc-* 404 candidates', async () => {

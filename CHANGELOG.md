@@ -2,6 +2,13 @@
 
 All notable changes to the "Driver Dost" transport & logistics application will be documented in this file.
 
+## [1.3.4] - 2026-12-14
+### Changed & Audited
+- **Palm Store APK Audit & Store-Flavor Hardening**: Hardened local and CI Android build scripts (`cap:sync`, `build:apk`, `build:apk:release`, `verify:store`, `.github/workflows/build-apk.yml`, `.github/workflows/ci.yml`) so store builds always enforce `VITE_STORE_BUILD=true`, rerun `sync-android-assets.js` after Capacitor sync, and pass `verify-khata-release.mjs` with zero Dashcam/OCR/web-only asset leaks and untouched `AndroidManifest.xml`.
+- **App Share Links Removed**: Removed all remaining app share URLs (`PUBLIC_APP_SHARE_URL`, `resolvePublicAppShareUrl`, and the appended app URL footer in route weather WhatsApp messages) while keeping all operational PDF, backup, report, and WhatsApp sharing intact.
+- **Discontinued Mini Mazda GitHub Sync**: Removed `.github/workflows/sync-mini-mazda.yml` and `mini-mazda-upstream.json` after the upstream repository became private, while keeping the Warraich Mini Mazda feature inside Driver Dost fully active.
+- **Version Bump**: Bumped app version to `1.3.4` (`versionCode 10304`).
+
 ## [1.3.3] - 2026-12-10
 ### Added & Improved
 - **Warraich Mini Mazda Mobile-First Rebuild**: Rebuilt the Mini Mazda workspace with a unified slim mobile header + Back/Home button, mobile slide-out drawer, fixed 5-tab mobile bottom bar (`Dashboard`, `Drivers`, `Orders`, `Rooznamcha`, `Bilty`), and compact fit-to-screen 2×2 book tiles with separate tap-to-open and `+ New` wizard buttons across both portrait and short landscape screens.

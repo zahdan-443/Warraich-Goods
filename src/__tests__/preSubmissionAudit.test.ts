@@ -240,5 +240,25 @@ describe('Pre-Submission APK Audit & Security Hardening Suite', () => {
       expect(privacyHtml).toContain('6 months (180 days)');
       expect(privacyHtml).toContain('Legal Hold');
     });
+
+    it('removes Mini Mazda GitHub sync while keeping Mini Mazda active, syncs v1.3.4 version, and hardens store APK build scripts', () => {
+      expect(fs.existsSync(path.join(root, '.github/workflows/sync-mini-mazda.yml'))).toBe(false);
+      expect(fs.existsSync(path.join(root, 'mini-mazda-upstream.json'))).toBe(false);
+      expect(fs.existsSync(path.join(root, 'src/miniMazda/components/MiniMazdaWorkspace.tsx'))).toBe(true);
+
+      const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+      const versionTs = fs.readFileSync(path.join(root, 'src/constants/version.ts'), 'utf8');
+      expect(pkg.version).toBe('1.3.4');
+      expect(versionTs).toContain("APP_VERSION = '1.3.4'");
+      expect(versionTs).toContain('APP_VERSION_CODE = 10304');
+      expect(pkg.scripts['cap:sync']).toContain('VITE_STORE_BUILD=true');
+      expect(pkg.scripts['cap:sync']).toContain('sync-android-assets.js');
+      expect(pkg.scripts['build:apk']).toContain('assembleStoreDebug');
+
+      const buildApkWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+      expect(buildApkWorkflow).toContain('npx cap sync android');
+      expect(buildApkWorkflow).toContain('node scripts/sync-android-assets.js');
+      expect(buildApkWorkflow).toContain('node scripts/verify-khata-release.mjs');
+    });
   });
 });

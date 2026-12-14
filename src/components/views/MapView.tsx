@@ -1395,8 +1395,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       message += `• حدِ نگاہ: ${destWeather ? `${destWeather.visibilityKm} کلومیٹر` : '--'} | ہوا: ${destWeather ? `${destWeather.windSpeed} کلومیٹر/گھنٹہ` : '--'}\n`;
       message += `• سڑک کا حال: ${destWeather?.roadStatusUr || '--'}\n\n`;
 
-      message += `⚠️ *موٹروے پولیس ہیلپ لائن:* 130\n`;
-      message += `📱 *ڈرائیور دوست لائیو ایپ:* https://zahdan-443.github.io/Warraich-Goods/`;
+      message += `⚠️ *موٹروے پولیس ہیلپ لائن:* 130`;
     } else {
       message += `*🚚 Driver Dost — Route & Live Weather Report*\n`;
       message += `🛣️ *Route:* ${origin.nameEn} to ${dest.nameEn}\n`;
@@ -1412,8 +1411,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       message += `• Visibility: ${destWeather ? `${destWeather.visibilityKm} km` : '--'} | Wind: ${destWeather ? `${destWeather.windSpeed} km/h` : '--'}\n`;
       message += `• Road Status: ${destWeather?.roadStatusEn || '--'}\n\n`;
 
-      message += `⚠️ *NHMP Highway Police Helpline:* 130\n`;
-      message += `📱 *Driver Dost Live App:* https://zahdan-443.github.io/Warraich-Goods/`;
+      message += `⚠️ *NHMP Highway Police Helpline:* 130`;
     }
 
     const encoded = encodeURIComponent(message);

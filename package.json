@@ -1,7 +1,7 @@
 {
   "name": "driver-dost",
   "private": true,
-  "version": "1.3.3",
+  "version": "1.3.4",
   "versionNote": "Keep in sync with android/app/build.gradle (versionName / versionCode) on every release bump",
   "type": "module",
   "engines": {
@@ -18,8 +18,10 @@
     "test": "vitest run",
     "validate": "npm run lint && npm run test",
     "pipeline": "npm run lint && npm run test && npm run build",
-    "cap:sync": "vite build && cap sync android",
-    "build:apk": "vite build && cap sync android && gradle -p android assembleDebug"
+    "cap:sync": "VITE_STORE_BUILD=true npm run build && cap sync android && node scripts/sync-android-assets.js",
+    "build:apk": "npm run cap:sync && gradle -p android assembleStoreDebug",
+    "build:apk:release": "npm run cap:sync && gradle -p android assembleStoreRelease",
+    "verify:store": "VITE_STORE_BUILD=true npm run build && node scripts/verify-khata-release.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.2",

@@ -69,6 +69,7 @@ jobs:
         run: |
           npm run build
           npx cap sync android
+          node scripts/sync-android-assets.js
           # Safety cleanup: remove any obsolete or duplicate MainActivity files outside official package
           find android/app/src/main/java -name "MainActivity.java" ! -path "*/com/warraichgoods/driverdost/*" -delete || true
           # Safety cleanup: remove any corrupt/non-standard land-hdpi splash that can fail aapt2 compilation
@@ -79,6 +80,7 @@ jobs:
           rm -f android/app/src/main/assets/public/screenshot*.png android/app/src/main/assets/public/dashcam-icon.png android/app/src/main/assets/public/dashcam-icon.jpg || true
           rm -f android/app/src/main/assets/public/warraich-card.png android/app/src/main/assets/public/scan-me-qr.png android/app/src/main/assets/public/quick-ops-icon.png android/app/src/main/assets/public/safar-diary-icon.png android/app/src/main/assets/public/bilty-icon.png android/app/src/main/assets/public/bilty-official-icon.png || true
           rm -rf android/app/src/main/assets/public/tesseract android/app/src/main/assets/public/assets/aistudio || true
+          node scripts/verify-khata-release.mjs
           # Final post-sync sweep: Ensure zero forbidden domains exist in android/app/src/main/assets/public
           node -e "
             const fs = require('fs');
