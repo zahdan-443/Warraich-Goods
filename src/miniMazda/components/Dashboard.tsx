@@ -4,7 +4,6 @@ import {
   BookOpen,
   ClipboardList,
   FileSpreadsheet,
-  FolderSync,
   Lock,
   Plus,
   Truck,
@@ -47,7 +46,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   canCreateBilty = true,
   canAccessCashbook = true,
   canEditCashbook = true,
-  canManageSettings = true,
+  canManageSettings: _canManageSettings = true,
   onNavigate,
 }) => {
   const t = TRANSLATIONS[lang];
@@ -135,29 +134,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="wmm-dashboard-wrap flex flex-col gap-3 sm:gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] leading-normal font-bold tracking-tight text-slate-900 sm:text-3xl">
-            {t.dashboardHeading}
-          </h2>
-          <p className="mt-1 hidden text-sm text-slate-600 sm:block">
-            {t.dashboardSub}
-          </p>
-        </div>
-
-        {canManageSettings && (
-          <button
-            type="button"
-            onClick={() => onNavigate('drive')}
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold leading-normal text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer sm:min-h-[40px] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
-          >
-            <FolderSync className="h-3.5 w-3.5 shrink-0 text-blue-900 sm:h-4 sm:w-4" />
-            <span className="sm:hidden">{lang === 'ur' ? 'ڈرائیو و سیٹنگز' : 'Drive'}</span>
-            <span className="hidden sm:inline">{t.navDrive}</span>
-          </button>
-        )}
-      </div>
-
       {/* Fit-to-Screen 2x2 Interactive Counter Tiles (Open tap on card + dedicated + New button) */}
       <div className="wmm-dashboard-grid grid grid-cols-2 gap-2.5 sm:gap-5">
         {cards.map((card) => (

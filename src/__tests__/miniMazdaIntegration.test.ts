@@ -432,8 +432,8 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       path.resolve(__dirname, '../miniMazda/components/OrderRegister.tsx'),
       'utf8'
     );
-    const driveSettingsSrc = fs.readFileSync(
-      path.resolve(__dirname, '../miniMazda/components/DriveSettings.tsx'),
+    const ownerBranchesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/OwnerBranchesPanel.tsx'),
       'utf8'
     );
     const biltyMakerSrc = fs.readFileSync(
@@ -441,13 +441,13 @@ describe('Warraich Mini Mazda Adda Integration', () => {
       'utf8'
     );
 
-    // Formatting wired across all Mini Mazda forms
+    // Formatting wired across all Mini Mazda forms & Setting counter profile editor
     expect(wizardSrc).toContain('formatInput');
     expect(wizardSrc).toContain('startInReview');
     expect(driverRegSrc).toContain('formatGariWithDash');
     expect(driverRegSrc).toContain('formatMobileWithDash');
     expect(orderRegSrc).toContain('formatMobileWithDash');
-    expect(driveSettingsSrc).toContain('formatMobileWithDash');
+    expect(ownerBranchesSrc).toContain('formatMobileWithDash');
 
     // Remarks have NO yellow strip and NO border lines in sheet or PDF
     expect(sheetSrc).not.toContain('remarksText && (\n                          <div className="mb-2 border-y');
@@ -640,5 +640,144 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     // Safe bottom inset & non-clipping Nastaliq/landscape CSS
     expect(indexCssSrc).toContain('.pb-safe');
     expect(indexCssSrc).not.toContain('line-height: 1.75 !important;');
+  });
+
+  it('streamlines Mini Mazda Dashboard, removes headers/footer on inner pages, eliminates duplicate +, moves Counter Profile & Templates to Setting, and restricts Head Office/Add Branch to creator', async () => {
+    const React = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Dashboard } = await import('../miniMazda/components/Dashboard');
+    const { DriveSettings } = await import('../miniMazda/components/DriveSettings');
+    const { BiltyMaker } = await import('../miniMazda/components/BiltyMaker');
+    const { OwnerBranchesPanel } = await import('../components/OwnerBranchesPanel');
+    const { TRANSLATIONS } = await import('../miniMazda/i18n');
+
+    const workspaceSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/MiniMazdaWorkspace.tsx'),
+      'utf8'
+    );
+    const addaPanelSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/views/AddaPanelView.tsx'),
+      'utf8'
+    );
+    const ownerBranchesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/OwnerBranchesPanel.tsx'),
+      'utf8'
+    );
+    const driveSettingsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../miniMazda/components/DriveSettings.tsx'),
+      'utf8'
+    );
+
+    // 1 & 2. Dashboard omits 'Counter Dashboard' and Drive button; Google Drive lives in sidebar
+    const dashHtml = renderToStaticMarkup(
+      React.createElement(Dashboard, {
+        lang: 'en',
+        drivers: [],
+        orders: [],
+        rooznamcha: [],
+        bilties: [],
+        onNavigate: () => {},
+      })
+    );
+    expect(dashHtml).not.toContain('Counter Dashboard');
+    expect(dashHtml).not.toContain("onNavigate('drive')");
+    expect(dashHtml).not.toContain('Drive & Settings');
+    expect(workspaceSrc).toContain("id: 'drive'");
+    expect(workspaceSrc).toContain("label: t.navDrive");
+
+    // 4 & 6. Top header ONLY on dashboard; mobile bottom footer bar removed; AddaPanelView hides top header on Mini Mazda inner pages
+    expect(workspaceSrc).toContain("{activeTab === 'dashboard' && (");
+    expect(workspaceSrc).not.toContain('aria-label="Mobile Navigation"');
+    expect(addaPanelSrc).toContain("!(isMiniMazdaBranch(activeBranch) && subModule !== 'hub')");
+
+    // 5. No duplicated + signs in EN or UR labels or BiltyMaker "+ New" button
+    for (const key of ['newBiltyShort', 'newDriverBtn', 'newOrderBtn', 'newBiltyBtn', 'newRoozBtn'] as const) {
+      expect(TRANSLATIONS.en[key]).not.toMatch(/^\+/);
+      expect(TRANSLATIONS.ur[key]).not.toMatch(/^\+/);
+    }
+    const emptyMakerHtml = renderToStaticMarkup(
+      React.createElement(BiltyMaker, {
+        bilties: [],
+        drivers: [],
+        contacts: [],
+        settings: createEmptyDatabase(WARRAICH_MINI_MAZDA_BRANCH_ID, DEFAULT_WARRAICH_MINI_MAZDA_BRANCH).settings,
+        lang: 'en',
+        canCreateBilty: true,
+        canEditDeleteBilty: true,
+        onSaveBilty: (r) => ({ ...r, id: 'x', updatedAt: Date.now() }),
+        onUpdateBilty: () => {},
+        onDeleteBilty: () => {},
+        onSavePdfToDrive: async () => {},
+        onNotify: () => {},
+      })
+    );
+    expect(emptyMakerHtml).not.toContain('+ New');
+
+    // 8. DriveSettings has NO Counter Profile, Official Stationery, or WhatsApp Templates
+    const driveHtml = renderToStaticMarkup(
+      React.createElement(DriveSettings, {
+        lang: 'en',
+        isOnline: true,
+        user: null,
+        hasToken: false,
+        isSyncing: false,
+        authError: null,
+        driveActivationUrl: null,
+        syncMeta: {
+          pendingChanges: 0,
+          lastLocalEditAt: 0,
+          lastSyncedAt: null,
+          lastDriveModifiedTime: null,
+        },
+        pendingPdfs: [],
+        driveFiles: [],
+        driveFolderName: 'WarraichMiniMazdaAdda',
+        onGoogleLogin: async () => {},
+        onGoogleLogout: async () => {},
+        onSyncNow: async () => {},
+        onRestoreFromDrive: async () => {},
+        onRefreshDriveFiles: async () => {},
+        onFlushPendingPdfs: async () => {},
+        onDeleteDriveFile: async () => {},
+      })
+    );
+    expect(driveHtml).not.toContain('Counter Profile');
+    expect(driveHtml).not.toContain('Official Urdu Bilty Stationery');
+    expect(driveHtml).not.toContain('WhatsApp Marketing Templates');
+    expect(driveSettingsSrc).not.toContain('whatsappTemplatesTitle');
+
+    // Sidebar & Adda hub use "Setting" / "سیٹنگز" for Creator & Branch Owners
+    expect(workspaceSrc).toContain("(isCreator || isBranchOwnerUser) && onOpenBranches");
+    expect(workspaceSrc).toContain("lang === 'ur' ? 'سیٹنگز' : 'Setting'");
+    expect(addaPanelSrc).toContain("isUr ? '7. سیٹنگز' : '7. Setting'");
+    expect(addaPanelSrc).not.toContain('Manage Branches');
+
+    // 3, 7, 8. Setting panel: non-creator sees Mini Mazda Counter Profile/Stationery/Templates card WITHOUT Head Office or Add New Branch; zero overflow-clipping classes
+    expect(ownerBranchesSrc).toContain('overflow-x-hidden');
+    expect(ownerBranchesSrc).toContain('setting-counter-profile-editor');
+    const branchOwnerSettingHtml = renderToStaticMarkup(
+      React.createElement(OwnerBranchesPanel, {
+        lang: 'en',
+        isCreator: false,
+        activeBranchId: WARRAICH_MINI_MAZDA_BRANCH_ID,
+      })
+    );
+    expect(branchOwnerSettingHtml).toContain('Setting — Branch, Counter Profile');
+    expect(branchOwnerSettingHtml).toContain('Warraich Mini Mazda Goods');
+    expect(branchOwnerSettingHtml).toContain('Official Bilty Stationery &amp; Templates');
+    expect(branchOwnerSettingHtml).toContain('Edit Counter &amp; Stationery');
+    expect(branchOwnerSettingHtml).not.toContain('Samundri (Head Office)');
+    expect(branchOwnerSettingHtml).not.toContain('Add New Branch');
+
+    // Creator view DOES include Head Office and Add New Branch
+    const creatorSettingHtml = renderToStaticMarkup(
+      React.createElement(OwnerBranchesPanel, {
+        lang: 'en',
+        isCreator: true,
+        activeBranchId: DEFAULT_HEAD_OFFICE_BRANCH.id,
+      })
+    );
+    expect(creatorSettingHtml).toContain('Samundri (Head Office)');
+    expect(creatorSettingHtml).toContain('Add New Branch');
   });
 });

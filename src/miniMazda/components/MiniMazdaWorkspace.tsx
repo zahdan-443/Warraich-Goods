@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
-  Building2,
   CheckCircle2,
   ClipboardList,
   Cloud,
@@ -16,6 +15,7 @@ import {
   LayoutDashboard,
   Menu,
   RefreshCw,
+  Settings,
   Truck,
   Users,
   Wifi,
@@ -238,7 +238,6 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const historyRef = useRef<WorkspaceRoute[]>(workspaceHistory);
   historyRef.current = workspaceHistory;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const activeBranchRef = useRef(activeBranch);
   activeBranchRef.current = activeBranch;
@@ -288,49 +287,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   }, [toast]);
 
   useEffect(() => {
-    const isTextControl = (el: EventTarget | null): boolean => {
-      if (!(el instanceof HTMLElement)) return false;
-      const tag = el.tagName;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-      if (tag === 'INPUT') {
-        const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden'].includes(type);
-      }
-      return false;
+    const handleSettingsUpdated = (e: Event) => {
+      const custom = e as CustomEvent<{ branchId?: string }>;
+      if (custom.detail?.branchId && custom.detail.branchId !== branchId) return;
+      void loadLedgerFromIndexedDb(branchId, activeBranchRef.current).then((fresh) => {
+        setLedger((prev) => ({
+          ...prev,
+          settings: fresh.settings,
+        }));
+      });
     };
-
-    const handleFocusIn = (e: FocusEvent) => {
-      if (isTextControl(e.target)) {
-        setIsKeyboardOpen(true);
-      }
-    };
-    const handleFocusOut = () => {
-      window.setTimeout(() => {
-        if (!isTextControl(document.activeElement)) {
-          setIsKeyboardOpen(false);
-        }
-      }, 120);
-    };
-
-    const baselineHeight = window.innerHeight;
-    const vv = window.visualViewport;
-    const handleViewportResize = () => {
-      if (vv && baselineHeight - vv.height > 150) {
-        setIsKeyboardOpen(true);
-      } else if (!isTextControl(document.activeElement)) {
-        setIsKeyboardOpen(false);
-      }
-    };
-
-    document.addEventListener('focusin', handleFocusIn);
-    document.addEventListener('focusout', handleFocusOut);
-    vv?.addEventListener('resize', handleViewportResize);
-    return () => {
-      document.removeEventListener('focusin', handleFocusIn);
-      document.removeEventListener('focusout', handleFocusOut);
-      vv?.removeEventListener('resize', handleViewportResize);
-    };
-  }, []);
+    window.addEventListener('driverdost:mini_mazda_settings_updated', handleSettingsUpdated);
+    return () => window.removeEventListener('driverdost:mini_mazda_settings_updated', handleSettingsUpdated);
+  }, [branchId]);
 
   const applyWorkspaceHistory = useCallback(
     (nextStack: WorkspaceRoute[], nextWizardTab: WorkspaceTab | null = null) => {
@@ -1290,30 +1259,6 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     });
   };
 
-  const handleUpdateSettings = (nextSettings: AddaSettings) => {
-    if (!canManageSettings) return;
-    if (nextSettings.driveFolderName !== ledgerRef.current.settings.driveFolderName) {
-      folderTreeRef.current = null;
-    }
-    const now = Date.now();
-    const stamped: AddaSettings = {
-      ...nextSettings,
-      updatedAt: now,
-    };
-    updateLedger((prev) => ({
-      ...prev,
-      settings: stamped,
-      syncMeta: {
-        ...prev.syncMeta,
-        pendingChanges: prev.syncMeta.pendingChanges + 1,
-        lastLocalEditAt: now,
-      },
-    }));
-    void syncMiniMazdaSettingsToFirestore(branchId, stamped).then((ok) => {
-      if (ok) markFirestoreChangeSynced();
-    });
-  };
-
   const handleDashboardNavigate = useCallback(
     (tab: WorkspaceTab, startWizard = false) => {
       if (!isTabAllowed(tab)) return;
@@ -1372,72 +1317,52 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const allNavItems: Array<{
     id: WorkspaceTab;
     label: string;
-    shortLabel: string;
     icon: React.ReactNode;
     visible: boolean;
   }> = [
     {
       id: 'dashboard',
       label: t.navDashboard,
-      shortLabel: t.navShortDashboard,
       icon: <LayoutDashboard className="h-4 w-4" />,
       visible: true,
     },
     {
       id: 'drivers',
       label: t.navDrivers,
-      shortLabel: t.navShortDrivers,
       icon: <Truck className="h-4 w-4" />,
       visible: canViewDriversOrders,
     },
     {
       id: 'orders',
       label: t.navOrders,
-      shortLabel: t.navShortOrders,
       icon: <ClipboardList className="h-4 w-4" />,
       visible: canViewDriversOrders,
     },
     {
       id: 'rooznamcha',
       label: t.navRooznamcha,
-      shortLabel: t.navShortRooznamcha,
       icon: <BookOpen className="h-4 w-4" />,
       visible: canAccessCashbook,
     },
     {
       id: 'bilty',
       label: t.navBilty,
-      shortLabel: t.navShortBilty,
       icon: <FileSpreadsheet className="h-4 w-4" />,
       visible: canViewBilty,
     },
     {
       id: 'drive',
       label: t.navDrive,
-      shortLabel: lang === 'ur' ? 'ڈرائیو' : 'Drive',
       icon: <FolderSync className="h-4 w-4" />,
       visible: canManageSettings,
     },
   ];
 
   const navItems = allNavItems.filter((item) => item.visible);
-  const bottomNavItems = navItems.slice(0, 5);
-  const bottomNavColsClass =
-    bottomNavItems.length === 1
-      ? 'grid-cols-1'
-      : bottomNavItems.length === 2
-        ? 'grid-cols-2'
-        : bottomNavItems.length === 3
-          ? 'grid-cols-3'
-          : bottomNavItems.length === 4
-            ? 'grid-cols-4'
-            : 'grid-cols-5';
-  const activeNavItem = navItems.find((item) => item.id === activeTab) || navItems[0];
   const branchDisplayName = lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn;
   const totalPendingCount = ledger.syncMeta.pendingChanges + pendingPdfs.length;
   const showBackHomeLabel =
     workspaceHistory.length <= 1 && activeTab === 'dashboard' && subView === 'main';
-  const hideMobileBottomNav = subView === 'wizard' || isKeyboardOpen;
 
   return (
     <div
@@ -1485,7 +1410,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               );
             })}
 
-            {(isCreator || canManageStaff || (branches.length > 1 && onSelectBranch)) && (
+            {((isCreator && branches.length > 1 && onSelectBranch) ||
+              canManageStaff ||
+              ((isCreator || isBranchOwnerUser) && onOpenBranches)) && (
               <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
                 {isCreator && branches.length > 1 && onSelectBranch && (
                   <div>
@@ -1519,14 +1446,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   </button>
                 )}
 
-                {isCreator && onOpenBranches && (
+                {(isCreator || isBranchOwnerUser) && onOpenBranches && (
                   <button
                     type="button"
                     onClick={onOpenBranches}
                     className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
                   >
-                    <Building2 className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
+                    <Settings className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'سیٹنگز' : 'Setting'}</span>
                   </button>
                 )}
               </div>
@@ -1625,7 +1552,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   </button>
                 ))}
 
-                {(isCreator || canManageStaff || (branches.length > 1 && onSelectBranch)) && (
+                {((isCreator && branches.length > 1 && onSelectBranch) ||
+                  canManageStaff ||
+                  ((isCreator || isBranchOwnerUser) && onOpenBranches)) && (
                   <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
                     {isCreator && branches.length > 1 && onSelectBranch && (
                       <div>
@@ -1665,7 +1594,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                       </button>
                     )}
 
-                    {isCreator && onOpenBranches && (
+                    {(isCreator || isBranchOwnerUser) && onOpenBranches && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1674,8 +1603,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                         }}
                         className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
                       >
-                        <Building2 className="h-4 w-4 shrink-0" />
-                        <span>{lang === 'ur' ? 'تمام برانچز' : 'Manage Branches'}</span>
+                        <Settings className="h-4 w-4 shrink-0" />
+                        <span>{lang === 'ur' ? 'سیٹنگز' : 'Setting'}</span>
                       </button>
                     )}
                   </div>
@@ -1750,46 +1679,39 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
         {/* Main Viewport */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Clean Slim Top Bar — Menu + Sub-View Back + Unclipped Title */}
-          <header className="wmm-header-landscape no-print sticky top-0 z-30 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur-md sm:min-h-14 sm:px-6 lg:min-h-16 lg:gap-4">
-            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden cursor-pointer"
-                aria-label={t.moreMenuLabel}
-              >
-                <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
-              </button>
-
-              {!showBackHomeLabel && (
+          {/* Top Bar shown ONLY on Adda Dashboard (removed on post-dashboard pages) */}
+          {activeTab === 'dashboard' && (
+            <header className="wmm-header-landscape no-print sticky top-0 z-30 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur-md sm:min-h-14 sm:px-6 lg:min-h-16 lg:gap-4">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  onClick={handleHeaderBack}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                  aria-label={lang === 'ur' ? 'واپس' : 'Back'}
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden cursor-pointer"
+                  aria-label={t.moreMenuLabel}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-                  <span>{lang === 'ur' ? 'واپس' : 'Back'}</span>
+                  <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
                 </button>
-              )}
 
-              <div className="min-w-0 flex-1">
-                <div className="text-sm sm:text-base font-black text-slate-900 leading-normal break-words">
-                  {activeTab === 'dashboard' ? branchDisplayName : activeNavItem.label}
-                </div>
-                {activeTab !== 'dashboard' && (
+                {!showBackHomeLabel && (
                   <button
                     type="button"
-                    onClick={() => handleDashboardNavigate('dashboard', false)}
-                    className="mt-0.5 block text-start text-[11px] font-medium text-slate-500 hover:text-slate-900 leading-normal break-words cursor-pointer"
+                    onClick={handleHeaderBack}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                    aria-label={lang === 'ur' ? 'واپس' : 'Back'}
                   >
-                    {branchDisplayName}
+                    <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                    <span>{lang === 'ur' ? 'واپس' : 'Back'}</span>
                   </button>
                 )}
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm sm:text-base font-black text-slate-900 leading-normal break-words">
+                    {branchDisplayName}
+                  </div>
+                </div>
               </div>
-            </div>
-          </header>
+            </header>
+          )}
 
           {!isOnline && (
             <div className="no-print border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900 sm:px-6 sm:py-2 sm:text-xs">
@@ -1817,13 +1739,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             </div>
           )}
 
-          <main
-            className={`wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 sm:p-6 lg:pb-6 ${
-              hideMobileBottomNav
-                ? 'pb-6 sm:pb-6'
-                : 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]'
-            }`}
-          >
+          <main className="wmm-main-landscape wmm-print-main-reset mx-auto w-full min-w-0 max-w-6xl flex-1 px-2.5 py-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-6">
             {activeTab === 'dashboard' && (
               <Dashboard
                 lang={lang}
@@ -1937,7 +1853,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 syncMeta={ledger.syncMeta}
                 pendingPdfs={pendingPdfs}
                 driveFiles={driveFiles}
-                settings={ledger.settings}
+                driveFolderName={ledger.settings.driveFolderName}
                 onGoogleLogin={handleGoogleLogin}
                 onGoogleLogout={handleGoogleLogout}
                 onSyncNow={handleSyncToDrive}
@@ -1947,58 +1863,15 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 }}
                 onFlushPendingPdfs={flushPendingPdfs}
                 onDeleteDriveFile={handleDeleteDriveFile}
-                onUpdateSettings={handleUpdateSettings}
-                onNotify={notify}
               />
             )}
           </main>
         </div>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar (Auto-hides in wizard or when soft keyboard is open) */}
-      {!hideMobileBottomNav && (
-        <nav
-          aria-label="Mobile Navigation"
-          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden"
-        >
-          <div className={`wmm-bottom-nav-landscape grid min-h-[60px] ${bottomNavColsClass} items-stretch`}>
-            {bottomNavItems.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleDashboardNavigate(item.id, false)}
-                  className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors cursor-pointer ${
-                    active ? 'text-blue-900' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {active && (
-                    <span
-                      className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-blue-900"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="shrink-0">{item.icon}</span>
-                  <span className="max-w-full break-words text-center text-[10px] font-semibold leading-normal tracking-tight">
-                    {item.shortLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
-
       {/* Non-overlapping Bounded Toast Notification */}
       {toast && (
-        <div
-          className={`no-print fixed inset-x-3 z-50 sm:inset-x-auto sm:end-4 sm:max-w-md lg:bottom-4 ${
-            hideMobileBottomNav
-              ? 'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:bottom-4'
-              : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
-          }`}
-        >
+        <div className="no-print fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 sm:inset-x-auto sm:end-4 sm:bottom-4 sm:max-w-md lg:bottom-4">
           <div
             className={`flex max-h-32 items-start justify-between gap-2 overflow-y-auto rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-lg ${
               toast.type === 'success'

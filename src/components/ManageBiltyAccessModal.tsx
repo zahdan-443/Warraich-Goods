@@ -712,6 +712,7 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
           {activeTab === 'branches' && (
             <OwnerBranchesPanel
               lang={lang}
+              isCreator={isOwner}
               activeBranchId={activeBranchId}
               onSelectActiveBranch={branchId => {
                 onSelectActiveBranch?.(branchId);

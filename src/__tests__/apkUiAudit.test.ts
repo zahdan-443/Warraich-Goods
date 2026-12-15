@@ -93,15 +93,14 @@ describe('APK UI/UX, Android WebView CSS & Dark Mode Regression Audit', () => {
     expect(ledger).toContain('bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]');
   });
 
-  it('prevents bottom border & Nastaliq clipping in OfficialBiltySheet and hides mobile bottom nav on IME focus', () => {
+  it('prevents bottom border & Nastaliq clipping in OfficialBiltySheet and omits mobile bottom footer nav in MiniMazdaWorkspace', () => {
     const sheet = readProjectFile('src/miniMazda/components/OfficialBiltySheet.tsx');
     expect(sheet).toContain('Math.ceil(SHEET_HEIGHT * activeScale) + (zoomed ? 0 : 2)');
     expect(sheet).toContain('leading-[1.45] text-slate-900');
 
     const workspace = readProjectFile('src/miniMazda/components/MiniMazdaWorkspace.tsx');
-    expect(workspace).toContain('const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);');
-    expect(workspace).toContain('hideMobileBottomNav');
-    expect(workspace).toContain('{!hideMobileBottomNav && (');
+    expect(workspace).not.toContain('aria-label="Mobile Navigation"');
+    expect(workspace).not.toContain('hideMobileBottomNav');
     expect(workspace).toContain('ltr:slide-in-from-left rtl:slide-in-from-right');
   });
 });

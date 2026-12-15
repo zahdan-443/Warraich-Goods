@@ -465,7 +465,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(creatorHtml).toContain('title="Legal Vault"');
     expect(creatorHtml).toContain('title="Download ZIP Vault"');
 
-    // AddaPanelView hides Button #7 (Branches, Branch Owners & Staff Roles) from non-Creator Branch Owner
+    // AddaPanelView shows Button #7 (7. Setting) to Creator and Branch Owners, while hiding it from regular staff
     const branchOwnerAddaHtml = renderToStaticMarkup(
       React.createElement(AddaPanelView, {
         lang: 'en',
@@ -483,8 +483,22 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
     expect(branchOwnerAddaHtml).toContain('4. Create New Bill');
     expect(branchOwnerAddaHtml).toContain('5. Branch Staff, Roles &amp; View All Staff');
     expect(branchOwnerAddaHtml).toContain('6. Edit / Modify Company Details');
+    expect(branchOwnerAddaHtml).toContain('7. Setting');
     expect(branchOwnerAddaHtml).not.toContain('7. Branches, Branch Owners &amp; Staff Roles');
     expect(branchOwnerAddaHtml).toContain('8. Business Report');
+
+    const staffAddaHtml = renderToStaticMarkup(
+      React.createElement(AddaPanelView, {
+        lang: 'en',
+        bilties: [sampleBilty],
+        activeBranch: MULTAN_BRANCH,
+        branches: [MULTAN_BRANCH],
+        branchPermissions: getPresetPermissions('munshi'),
+        userEmail: 'staff.munshi@gmail.com',
+        onNavigate: () => {}
+      })
+    );
+    expect(staffAddaHtml).not.toContain('7. Setting');
 
     // Creator sees Button #7 inside AddaPanelView
     const creatorAddaHtml = renderToStaticMarkup(
@@ -498,7 +512,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
         onNavigate: () => {}
       })
     );
-    expect(creatorAddaHtml).toContain('7. Branches, Branch Owners &amp; Staff Roles');
+    expect(creatorAddaHtml).toContain('7. Setting');
 
     // Source verification: BiltyView gates legalVault drafts & ZIP export behind isCreatorUser
     const biltyViewSrc = fs.readFileSync(

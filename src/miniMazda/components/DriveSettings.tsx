@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   DownloadCloud,
@@ -7,15 +7,11 @@ import {
   FolderOpen,
   LogOut,
   RefreshCw,
-  Save,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n';
-import { formatMobileWithDash } from '../formatting';
 import {
-  AddaSettings,
-  BiltyStationerySettings,
   DriveFileItem,
   Language,
   PendingPdfJob,
@@ -35,7 +31,7 @@ interface DriveSettingsProps {
   syncMeta: SyncMetadata;
   pendingPdfs: PendingPdfJob[];
   driveFiles: DriveFileItem[];
-  settings: AddaSettings;
+  driveFolderName: string;
   onGoogleLogin: () => Promise<void>;
   onGoogleLogout: () => Promise<void>;
   onSyncNow: (confirmedOverwrite?: boolean) => Promise<void>;
@@ -43,8 +39,6 @@ interface DriveSettingsProps {
   onRefreshDriveFiles: () => Promise<void>;
   onFlushPendingPdfs: () => Promise<void>;
   onDeleteDriveFile: (fileId: string) => Promise<void>;
-  onUpdateSettings: (nextSettings: AddaSettings) => void;
-  onNotify: (msg: string, type?: 'success' | 'info' | 'error') => void;
 }
 
 export const DriveSettings: React.FC<DriveSettingsProps> = ({
@@ -58,7 +52,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
   syncMeta,
   pendingPdfs,
   driveFiles,
-  settings,
+  driveFolderName,
   onGoogleLogin,
   onGoogleLogout,
   onSyncNow,
@@ -66,63 +60,10 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
   onRefreshDriveFiles,
   onFlushPendingPdfs,
   onDeleteDriveFile,
-  onUpdateSettings,
-  onNotify,
 }) => {
   const t = TRANSLATIONS[lang];
-  const [formSettings, setFormSettings] = useState<AddaSettings>(settings);
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
   const [confirmDeleteFile, setConfirmDeleteFile] = useState<DriveFileItem | null>(null);
-
-  useEffect(() => {
-    setFormSettings(settings);
-  }, [settings]);
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateSettings({
-      ...formSettings,
-      phone: formatMobileWithDash(formSettings.phone),
-      biltyStationery: {
-        ...formSettings.biltyStationery,
-        primaryContactPhones: formSettings.biltyStationery.primaryContactPhones.map((p) =>
-          formatMobileWithDash(p)
-        ),
-        secondaryContactPhones: formSettings.biltyStationery.secondaryContactPhones.map((p) =>
-          formatMobileWithDash(p)
-        ),
-        patronPhone: formatMobileWithDash(formSettings.biltyStationery.patronPhone),
-      },
-      updatedAt: Date.now(),
-    });
-    onNotify(lang === 'ur' ? 'اڈہ سیٹنگز محفوظ ہو گئیں۔' : 'Adda settings saved.', 'success');
-  };
-
-  const updateTemplateField = (
-    idx: number,
-    field: 'bodyEn' | 'bodyUr',
-    value: string
-  ) => {
-    setFormSettings((prev) => ({
-      ...prev,
-      whatsappTemplates: prev.whatsappTemplates.map((tpl, i) =>
-        i === idx ? { ...tpl, [field]: value } : tpl
-      ),
-    }));
-  };
-
-  const updateStationery = <K extends keyof BiltyStationerySettings>(
-    key: K,
-    value: BiltyStationerySettings[K]
-  ) => {
-    setFormSettings((prev) => ({
-      ...prev,
-      biltyStationery: {
-        ...prev.biltyStationery,
-        [key]: value,
-      },
-    }));
-  };
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -294,7 +235,7 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
 
         <div className="mt-6 border-t border-slate-100 pt-5">
           <h4 className="text-sm font-semibold text-slate-900">
-            {t.driveFilesTitle} ({settings.driveFolderName})
+            {t.driveFilesTitle} ({driveFolderName})
           </h4>
           {driveFiles.length === 0 ? (
             <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
@@ -400,266 +341,6 @@ export const DriveSettings: React.FC<DriveSettingsProps> = ({
           )}
         </div>
       </div>
-
-      <form
-        onSubmit={handleSaveProfile}
-        className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6"
-      >
-        <div>
-          <h3 className="text-base font-semibold text-slate-900">{t.addaProfileTitle}</h3>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t.addaNameEn}</label>
-              <input
-                type="text"
-                value={formSettings.addaName}
-                onChange={(e) => setFormSettings({ ...formSettings, addaName: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t.addaNameUr}</label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.addaNameUrdu}
-                onChange={(e) => setFormSettings({ ...formSettings, addaNameUrdu: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t.addaAddressEn}</label>
-              <input
-                type="text"
-                value={formSettings.address}
-                onChange={(e) => setFormSettings({ ...formSettings, address: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t.addaAddressUr}</label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.addressUrdu}
-                onChange={(e) => setFormSettings({ ...formSettings, addressUrdu: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">{t.addaPhoneLabel}</label>
-              <input
-                type="text"
-                value={formSettings.phone}
-                onChange={(e) =>
-                  setFormSettings((prev) => ({
-                    ...prev,
-                    phone: formatMobileWithDash(e.target.value, prev.phone),
-                  }))
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{t.driveFolderLabel}</label>
-                <input
-                  type="text"
-                  value={formSettings.driveFolderName}
-                  onChange={(e) => setFormSettings({ ...formSettings, driveFolderName: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">{t.nextBiltyNoLabel}</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={formSettings.nextBiltyNumber}
-                  onChange={(e) =>
-                    setFormSettings({
-                      ...formSettings,
-                      nextBiltyNumber: Number(e.target.value) || 1,
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 pt-5">
-          <h4 className="mb-3 text-sm font-semibold text-slate-900">{t.biltyStationeryTitle}</h4>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'بلٹی کا مرکزی نام (اردو)' : 'Bilty Main Title (Urdu)'}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.biltyStationery.brandTitleUrdu}
-                onChange={(e) => updateStationery('brandTitleUrdu', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'بلٹی ذیلی عنوان / پتہ (اردو)' : 'Bilty Subtitle / Address (Urdu)'}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.biltyStationery.brandSubtitleUrdu}
-                onChange={(e) => updateStationery('brandSubtitleUrdu', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'بنیادی رابطہ باکس کا نام' : 'Primary Contact Box Name'}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.biltyStationery.primaryContactTitle}
-                onChange={(e) => updateStationery('primaryContactTitle', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-              <label className="mb-1 mt-2 block text-xs font-medium text-slate-500">
-                {lang === 'ur' ? 'بنیادی رابطہ فون نمبرز (کوما سے الگ)' : 'Primary Contact Phones (comma-separated)'}
-              </label>
-              <input
-                type="text"
-                value={formSettings.biltyStationery.primaryContactPhones.join(', ')}
-                onChange={(e) =>
-                  updateStationery(
-                    'primaryContactPhones',
-                    e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                  )
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'دوسرا رابطہ باکس کا نام' : 'Secondary Contact Box Name'}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.biltyStationery.secondaryContactTitle}
-                onChange={(e) => updateStationery('secondaryContactTitle', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-              <label className="mb-1 mt-2 block text-xs font-medium text-slate-500">
-                {lang === 'ur' ? 'دوسرا رابطہ فون نمبرز (کوما سے الگ)' : 'Secondary Contact Phones (comma-separated)'}
-              </label>
-              <input
-                type="text"
-                value={formSettings.biltyStationery.secondaryContactPhones.join(', ')}
-                onChange={(e) =>
-                  updateStationery(
-                    'secondaryContactPhones',
-                    e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                  )
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'مرکزی صدر کا نام' : 'Patron Name'}
-              </label>
-              <input
-                type="text"
-                dir="rtl"
-                value={formSettings.biltyStationery.patronNameUrdu}
-                onChange={(e) => updateStationery('patronNameUrdu', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {lang === 'ur' ? 'مرکزی صدر کا فون نمبر' : 'Patron Phone'}
-              </label>
-              <input
-                type="text"
-                value={formSettings.biltyStationery.patronPhone}
-                onChange={(e) =>
-                  updateStationery(
-                    'patronPhone',
-                    formatMobileWithDash(
-                      e.target.value,
-                      formSettings.biltyStationery.patronPhone
-                    )
-                  )
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-800 focus:outline-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 pt-5">
-          <h4 className="text-sm font-semibold text-slate-900">{t.whatsappTemplatesTitle}</h4>
-          <p className="mt-1 font-mono text-xs text-slate-500">{t.placeholdersHint}</p>
-          <div className="mt-4 space-y-4">
-            {formSettings.whatsappTemplates.map((tpl, idx) => (
-              <div
-                key={tpl.id}
-                className="grid grid-cols-1 gap-3 border-b border-slate-100 pb-4 sm:grid-cols-2 last:border-b-0"
-              >
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {lang === 'ur' ? `${tpl.nameUr} (انگریزی پیغام)` : `${tpl.nameEn} (English)`}
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={tpl.bodyEn}
-                    onChange={(e) => updateTemplateField(idx, 'bodyEn', e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-800 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {lang === 'ur' ? `${tpl.nameUr} (اردو پیغام)` : `${tpl.nameEn} (Urdu)`}
-                  </label>
-                  <textarea
-                    rows={2}
-                    dir="rtl"
-                    value={tpl.bodyUr}
-                    onChange={(e) => updateTemplateField(idx, 'bodyUr', e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-800 focus:outline-none"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex justify-end border-t border-slate-100 pt-4">
-          <button
-            type="submit"
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 sm:w-auto"
-          >
-            <Save className="h-4 w-4" />
-            {t.saveSettingsBtn}
-          </button>
-        </div>
-      </form>
 
       <ConfirmModal
         open={confirmRestoreOpen}

@@ -9,13 +9,16 @@ import {
   Plus,
   Power,
   RefreshCw,
+  Save,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   UserCheck,
   UserPlus,
   Users,
-  UserX
+  UserX,
+  X
 } from 'lucide-react';
 import type {
   AddaFlavor,
@@ -29,6 +32,7 @@ import type {
 import {
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   PRESET_ROLE_LABELS,
+  WARRAICH_MINI_MAZDA_BRANCH_ID,
   filterStaffRosterExcludingCreator,
   getPresetPermissions,
   isHeadOfficeBranchId,
@@ -46,6 +50,7 @@ import {
   getCachedBranchStaff,
   normalizeBranchCode,
   removeBranchStaffMember,
+  saveBranchCompanyDetails,
   saveBranchConfig,
   setBranchStaffStatus,
   subscribeToBranchStaff,
@@ -53,10 +58,23 @@ import {
   toggleBranchActive,
   upsertBranchStaffMember
 } from '../utils/branchService';
+import { auth } from '../utils/firebase';
+import { formatMobileWithDash } from '../miniMazda/formatting';
+import { TRANSLATIONS as MINI_MAZDA_TRANSLATIONS } from '../miniMazda/i18n';
+import {
+  createEmptyDatabase,
+  fetchMiniMazdaBranchFromFirestore,
+  loadLedgerFromIndexedDb,
+  readQuickLedgerSnapshot,
+  saveLedgerToIndexedDb,
+  syncMiniMazdaSettingsToFirestore
+} from '../miniMazda/storage';
+import type { AddaSettings, BiltyStationerySettings } from '../miniMazda/types';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface OwnerBranchesPanelProps {
   lang: Language;
+  isCreator?: boolean;
   activeBranchId?: string | null;
   onSelectActiveBranch?: (branchId: string) => void;
   onBranchesUpdated?: (branches: BranchConfig[]) => void;
@@ -86,23 +104,60 @@ const MODULE_PERMISSION_FIELDS: Array<{
 
 export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
   lang,
+  isCreator,
   activeBranchId,
   onSelectActiveBranch,
   onBranchesUpdated
 }) => {
   const isUr = lang === 'ur';
+  const mt = MINI_MAZDA_TRANSLATIONS[lang];
+
+  // Enforce Samundri Head Office & Add New Branch strictly for creator warraichgoods43@gmail.com
+  const signedInEmail = normalizeEmail(auth?.currentUser?.email);
+  const verifiedCreator = signedInEmail ? isOwnerEmail(signedInEmail) : Boolean(isCreator);
 
   const [branches, setBranches] = useState<BranchConfig[]>(() => getCachedBranches());
-  const [selectedStaffBranchId, setSelectedStaffBranchId] = useState<string>(
-    activeBranchId || DEFAULT_HEAD_OFFICE_BRANCH_ID
+  const visibleBranches = React.useMemo(
+    () =>
+      verifiedCreator
+        ? branches
+        : branches.filter(
+            b => !isHeadOfficeBranchId(b.id) && (!activeBranchId || b.id === activeBranchId)
+          ),
+    [verifiedCreator, branches, activeBranchId]
   );
+
+  const [selectedStaffBranchId, setSelectedStaffBranchId] = useState<string>(() => {
+    if (!verifiedCreator && activeBranchId && !isHeadOfficeBranchId(activeBranchId)) {
+      return activeBranchId;
+    }
+    if (!verifiedCreator) {
+      return WARRAICH_MINI_MAZDA_BRANCH_ID;
+    }
+    return activeBranchId || DEFAULT_HEAD_OFFICE_BRANCH_ID;
+  });
   const [staffList, setStaffList] = useState<BranchStaffMember[]>([]);
   const [loading, setLoading] = useState(false);
   const [savingBranch, setSavingBranch] = useState(false);
   const [savingStaff, setSavingStaff] = useState(false);
+  const [savingCounterSettings, setSavingCounterSettings] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
-  // Branch Create / Edit Form
+  // Mini Mazda Counter Profile, Bilty Stationery & WhatsApp Templates state (inside Setting)
+  const [miniMazdaSettingsMap, setMiniMazdaSettingsMap] = useState<Record<string, AddaSettings>>(() => {
+    const initial: Record<string, AddaSettings> = {};
+    for (const b of getCachedBranches()) {
+      if (isMiniMazdaBranch(b)) {
+        const snap = readQuickLedgerSnapshot(b.id, b);
+        initial[b.id] = snap?.settings ?? createEmptyDatabase(b.id, b).settings;
+      }
+    }
+    return initial;
+  });
+  const [editingCounterBranchId, setEditingCounterBranchId] = useState<string | null>(null);
+  const [counterFormSettings, setCounterFormSettings] = useState<AddaSettings | null>(null);
+
+  // Branch Create / Edit Form (Creator only)
   const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
   const [branchCodeInput, setBranchCodeInput] = useState('');
   const [nameEn, setNameEn] = useState('');
@@ -127,14 +182,46 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
   const [editingStaffEmail, setEditingStaffEmail] = useState<string | null>(null);
   const [pendingDeleteStaff, setPendingDeleteStaff] = useState<BranchStaffMember | null>(null);
 
+  const hydrateMiniMazdaSettings = async (branchList: BranchConfig[]) => {
+    const miniBranches = branchList.filter(isMiniMazdaBranch);
+    if (miniBranches.length === 0) return;
+    const entries = await Promise.all(
+      miniBranches.map(async b => {
+        const local = await loadLedgerFromIndexedDb(b.id, b);
+        let settings = local.settings;
+        if (auth?.currentUser && (typeof navigator === 'undefined' || navigator.onLine)) {
+          try {
+            const remote = await fetchMiniMazdaBranchFromFirestore(b.id, local, b);
+            if (remote?.settings) {
+              settings = remote.settings;
+            }
+          } catch {
+            // keep local settings cleanly
+          }
+        }
+        return [b.id, settings] as const;
+      })
+    );
+    setMiniMazdaSettingsMap(prev => {
+      const next = { ...prev };
+      for (const [id, settings] of entries) {
+        next[id] = settings;
+      }
+      return next;
+    });
+  };
+
   const loadAll = async () => {
     setLoading(true);
     try {
-      await ensureSamundriBranchInFirestore();
+      if (verifiedCreator) {
+        await ensureSamundriBranchInFirestore();
+      }
       await ensureWarraichMiniMazdaBranchInFirestore();
       const fetchedBranches = await fetchAllBranches();
       setBranches(fetchedBranches);
       onBranchesUpdated?.(fetchedBranches);
+      void hydrateMiniMazdaSettings(fetchedBranches);
     } finally {
       setLoading(false);
     }
@@ -143,6 +230,13 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
   useEffect(() => {
     void loadAll();
   }, []);
+
+  useEffect(() => {
+    if (visibleBranches.length === 0) return;
+    if (!visibleBranches.some(b => b.id === selectedStaffBranchId)) {
+      setSelectedStaffBranchId(visibleBranches[0].id);
+    }
+  }, [visibleBranches, selectedStaffBranchId]);
 
   useEffect(() => {
     if (!selectedStaffBranchId) return;
@@ -292,11 +386,166 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     setEditingStaffEmail(null);
   };
 
+  const handleOpenCounterSettings = async (b: BranchConfig) => {
+    const existing =
+      miniMazdaSettingsMap[b.id] ||
+      readQuickLedgerSnapshot(b.id, b)?.settings ||
+      createEmptyDatabase(b.id, b).settings;
+    setEditingCounterBranchId(b.id);
+    setCounterFormSettings({
+      ...existing,
+      biltyStationery: {
+        ...existing.biltyStationery,
+        primaryContactPhones: [...existing.biltyStationery.primaryContactPhones],
+        secondaryContactPhones: [...existing.biltyStationery.secondaryContactPhones],
+      },
+      whatsappTemplates: existing.whatsappTemplates.map(tpl => ({ ...tpl })),
+    });
+    setFeedback(null);
+    try {
+      const freshLedger = await loadLedgerFromIndexedDb(b.id, b);
+      setCounterFormSettings({
+        ...freshLedger.settings,
+        biltyStationery: {
+          ...freshLedger.settings.biltyStationery,
+          primaryContactPhones: [...freshLedger.settings.biltyStationery.primaryContactPhones],
+          secondaryContactPhones: [...freshLedger.settings.biltyStationery.secondaryContactPhones],
+        },
+        whatsappTemplates: freshLedger.settings.whatsappTemplates.map(tpl => ({ ...tpl })),
+      });
+    } catch {
+      // keep snapshot settings
+    }
+  };
+
+  const handleCloseCounterSettings = () => {
+    setEditingCounterBranchId(null);
+    setCounterFormSettings(null);
+  };
+
+  const updateCounterStationery = <K extends keyof BiltyStationerySettings>(
+    key: K,
+    value: BiltyStationerySettings[K]
+  ) => {
+    setCounterFormSettings(prev =>
+      prev
+        ? {
+            ...prev,
+            biltyStationery: {
+              ...prev.biltyStationery,
+              [key]: value,
+            },
+          }
+        : prev
+    );
+  };
+
+  const updateCounterTemplate = (idx: number, field: 'bodyEn' | 'bodyUr', value: string) => {
+    setCounterFormSettings(prev =>
+      prev
+        ? {
+            ...prev,
+            whatsappTemplates: prev.whatsappTemplates.map((tpl, i) =>
+              i === idx ? { ...tpl, [field]: value } : tpl
+            ),
+          }
+        : prev
+    );
+  };
+
+  const handleSaveCounterSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCounterBranchId || !counterFormSettings) return;
+    const targetBranch = branches.find(b => b.id === editingCounterBranchId);
+    if (!targetBranch) return;
+
+    setSavingCounterSettings(true);
+    setFeedback(null);
+    try {
+      const now = Date.now();
+      const stamped: AddaSettings = {
+        ...counterFormSettings,
+        phone: formatMobileWithDash(counterFormSettings.phone),
+        nextBiltyNumber: Math.max(1, Number(counterFormSettings.nextBiltyNumber) || 1),
+        biltyStationery: {
+          ...counterFormSettings.biltyStationery,
+          primaryContactPhones: counterFormSettings.biltyStationery.primaryContactPhones.map(p =>
+            formatMobileWithDash(p)
+          ),
+          secondaryContactPhones: counterFormSettings.biltyStationery.secondaryContactPhones.map(p =>
+            formatMobileWithDash(p)
+          ),
+          patronPhone: formatMobileWithDash(counterFormSettings.biltyStationery.patronPhone),
+        },
+        updatedAt: now,
+      };
+
+      const ledger = await loadLedgerFromIndexedDb(targetBranch.id, targetBranch);
+      const updatedLedger = {
+        ...ledger,
+        settings: stamped,
+        syncMeta: {
+          ...ledger.syncMeta,
+          lastLocalEditAt: now,
+        },
+      };
+      await saveLedgerToIndexedDb(targetBranch.id, updatedLedger);
+      void syncMiniMazdaSettingsToFirestore(targetBranch.id, stamped);
+
+      try {
+        await saveBranchCompanyDetails(targetBranch.id, {
+          nameEn: stamped.addaName.trim() || targetBranch.nameEn,
+          nameUr: stamped.addaNameUrdu.trim() || targetBranch.nameUr,
+          addressEn: stamped.address.trim() || targetBranch.addressEn,
+          addressUr: stamped.addressUrdu.trim() || targetBranch.addressUr,
+          phoneNumbers: stamped.phone.trim() || targetBranch.phoneNumbers,
+        });
+        const refreshedBranches = getCachedBranches();
+        setBranches(refreshedBranches);
+        onBranchesUpdated?.(refreshedBranches);
+      } catch {
+        // Offline or non-owner staff fallback — local & miniMazdaSettings still saved
+      }
+
+      setMiniMazdaSettingsMap(prev => ({
+        ...prev,
+        [targetBranch.id]: stamped,
+      }));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('driverdost:mini_mazda_settings_updated', {
+            detail: { branchId: targetBranch.id },
+          })
+        );
+      }
+
+      setFeedback({
+        text: isUr
+          ? 'کاؤنٹر پروفائل، بلٹی تفصیلات اور واٹس ایپ ٹیمپلیٹس محفوظ ہو گئے۔'
+          : 'Counter profile, Bilty stationery & WhatsApp templates saved.',
+        ok: true,
+      });
+      handleCloseCounterSettings();
+    } catch (err) {
+      setFeedback({
+        text: err instanceof Error ? err.message : 'Failed saving counter settings',
+        ok: false,
+      });
+    } finally {
+      setSavingCounterSettings(false);
+    }
+  };
+
   useEffect(() => {
     const handleBack = (e: Event) => {
       if (e.defaultPrevented) return;
       if (pendingDeleteStaff) {
         setPendingDeleteStaff(null);
+        e.preventDefault();
+        return;
+      }
+      if (editingCounterBranchId) {
+        handleCloseCounterSettings();
         e.preventDefault();
         return;
       }
@@ -310,9 +559,13 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
         e.preventDefault();
       }
     };
+    window.addEventListener('app-modal-back', handleBack);
     window.addEventListener('app-back-button', handleBack);
-    return () => window.removeEventListener('app-back-button', handleBack);
-  }, [pendingDeleteStaff, editingStaffEmail, editingBranchId]);
+    return () => {
+      window.removeEventListener('app-modal-back', handleBack);
+      window.removeEventListener('app-back-button', handleBack);
+    };
+  }, [pendingDeleteStaff, editingCounterBranchId, editingStaffEmail, editingBranchId]);
 
   const handleSelectRole = (role: BranchPresetRole) => {
     setPresetRole(role);
@@ -427,29 +680,36 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
   };
 
   const selectedBranchObj =
-    branches.find(b => b.id === selectedStaffBranchId) || branches[0] || null;
+    visibleBranches.find(b => b.id === selectedStaffBranchId) || visibleBranches[0] || null;
   const visibleStaff = filterStaffRosterExcludingCreator(staffList);
+  const editingCounterBranch = editingCounterBranchId
+    ? visibleBranches.find(b => b.id === editingCounterBranchId) || null
+    : null;
 
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-4">
       {/* Banner */}
-      <div className="p-3.5 bg-emerald-50/75 border border-emerald-200 rounded-2xl text-xs text-emerald-950 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="font-bold">
+      <div className="p-3 sm:p-3.5 bg-emerald-50/75 border border-emerald-200 rounded-2xl text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-bold break-words">
             {isUr
-              ? 'ملٹی برانچ و اسٹاف کنٹرول (بغیر کوڈنگ)'
-              : 'Branches, Branch Owners & Staff Roles'}
+              ? 'سیٹنگز — برانچ، کاؤنٹر پروفائل و اسٹاف کنٹرول'
+              : 'Setting — Branch, Counter Profile & Staff Roles'}
           </h3>
-          <p className="text-[11px] text-emerald-900 mt-0.5">
-            {isUr
-              ? 'نئی برانچ بنائیں، برانچ کا پتہ، فون نمبر اور بلٹی کا ابتدائی نمبر سیٹ کریں۔ صارف پہلے Gmail سے سائن ان کرے، پھر یہاں سے اس کا رول اور اختیارات سیٹ کریں۔'
-              : 'Create branches with custom Bilty address, phones, and starting Bilty number. Signed-in Gmail users appear automatically for one-click role assignment.'}
+          <p className="text-[11px] text-emerald-900 mt-0.5 break-words">
+            {verifiedCreator
+              ? isUr
+                ? 'برانچز بنائیں، کاؤنٹر پروفائل، بلٹی اسٹیشنری، واٹس ایپ ٹیمپلیٹس اور اسٹاف کے رولز سیٹ کریں۔'
+                : 'Manage branches, Counter Profile, Official Bilty Stationery, WhatsApp templates, and staff roles.'
+              : isUr
+              ? 'کاؤنٹر پروفائل، آفیشل بلٹی اسٹیشنری، واٹس ایپ ٹیمپلیٹس اور اپنی برانچ کا اسٹاف یہاں سے اپڈیٹ کریں۔'
+              : 'Update Counter Profile, Official Bilty Stationery, WhatsApp marketing templates, and branch staff roles.'}
           </p>
         </div>
         <button
           type="button"
           onClick={() => void loadAll()}
-          className="px-3 py-1.5 bg-white hover:bg-emerald-100 border border-emerald-200 rounded-xl text-[11px] font-bold text-emerald-900 flex items-center gap-1 cursor-pointer shrink-0"
+          className="px-3 py-1.5 bg-white hover:bg-emerald-100 border border-emerald-200 rounded-xl text-[11px] font-bold text-emerald-900 inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>{isUr ? 'تازہ کریں' : 'Refresh'}</span>
@@ -458,47 +718,78 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
 
       {feedback && (
         <div
-          className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+          className={`p-3 rounded-xl border text-xs font-bold flex items-start gap-2 min-w-0 ${
             feedback.ok
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
           {feedback.ok ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           ) : (
-            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           )}
-          <span>{feedback.text}</span>
+          <span className="min-w-0 break-words">{feedback.text}</span>
         </div>
       )}
 
-      {/* SECTION A: Existing Branches List */}
-      <div className="p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3">
-        <div className="flex items-center justify-between border-b border-[#ecece0] pb-2">
-          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5">
-            <Building2 className="w-4 h-4 text-[#1a477a]" />
-            <span>{isUr ? `رجسٹرڈ برانچز (${branches.length})` : `Company Branches (${branches.length})`}</span>
+      {/* SECTION A: Existing Visible Branch Cards */}
+      <div className="p-3 sm:p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ecece0] pb-2 min-w-0">
+          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5 min-w-0">
+            <Building2 className="w-4 h-4 text-[#1a477a] shrink-0" />
+            <span className="break-words">
+              {verifiedCreator
+                ? isUr
+                  ? `رجسٹرڈ برانچز (${visibleBranches.length})`
+                  : `Company Branches (${visibleBranches.length})`
+                : isUr
+                ? 'کاؤنٹر و برانچ پروفائل'
+                : 'Counter & Branch Profile'}
+            </span>
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {branches.map(b => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+          {visibleBranches.map(b => {
             const isSelected = (activeBranchId || DEFAULT_HEAD_OFFICE_BRANCH_ID) === b.id;
-            const isHead = b.id === DEFAULT_HEAD_OFFICE_BRANCH_ID;
+            const isHead = isHeadOfficeBranchId(b.id);
+            const isMini = isMiniMazdaBranch(b);
+            const counterInfo = isMini
+              ? miniMazdaSettingsMap[b.id] ||
+                readQuickLedgerSnapshot(b.id, b)?.settings ||
+                createEmptyDatabase(b.id, b).settings
+              : null;
+            const displayName = counterInfo
+              ? isUr
+                ? counterInfo.addaNameUrdu || b.nameUr
+                : counterInfo.addaName || b.nameEn
+              : isUr
+              ? b.nameUr
+              : b.nameEn;
+            const displayAddress = counterInfo
+              ? isUr
+                ? counterInfo.addressUrdu || b.addressUr
+                : counterInfo.address || b.addressEn
+              : isUr
+              ? b.addressUr
+              : b.addressEn;
+            const displayPhones = counterInfo?.phone || b.phoneNumbers;
+
             return (
               <div
                 key={b.id}
-                className={`p-3 rounded-2xl border space-y-2 ${
+                data-testid={`branch-card-${b.id}`}
+                className={`p-3 rounded-2xl border space-y-2.5 min-w-0 overflow-hidden ${
                   isSelected
                     ? 'bg-emerald-50/70 border-emerald-400'
                     : 'bg-white border-[#ecece0]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="font-bold text-xs text-[#1a477a] flex items-center gap-1.5 flex-wrap">
-                      <span>{isUr ? b.nameUr : b.nameEn}</span>
+                      <span className="break-words">{displayName}</span>
                       {b.branchCode && (
                         <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-mono text-[9px] font-bold">
                           WG-{b.branchCode}
@@ -509,7 +800,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                           HQ
                         </span>
                       )}
-                      {isMiniMazdaBranch(b) && (
+                      {isMini && (
                         <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[9px] font-bold">
                           Mini Mazda
                         </span>
@@ -524,29 +815,74 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                         {b.active !== false ? (isUr ? 'فعال' : 'Active') : isUr ? 'بند' : 'Inactive'}
                       </span>
                     </div>
-                    <div className="text-[10px] text-[#6b6b55] mt-1 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 shrink-0 text-amber-700" />
-                      <span className="line-clamp-1">{isUr ? b.addressUr : b.addressEn}</span>
+                    <div className="text-[10px] text-[#6b6b55] mt-1 flex items-start gap-1 min-w-0">
+                      <MapPin className="w-3 h-3 shrink-0 mt-0.5 text-amber-700" />
+                      <span className="min-w-0 break-words">{displayAddress}</span>
                     </div>
-                    <div dir="ltr" className="text-[10px] font-mono text-[#6b6b55] mt-0.5 flex items-center gap-1">
-                      <Phone className="w-3 h-3 shrink-0 text-emerald-700" />
-                      <span>{b.phoneNumbers}</span>
+                    <div dir="ltr" className="text-[10px] font-mono text-[#6b6b55] mt-0.5 flex items-start gap-1 min-w-0">
+                      <Phone className="w-3 h-3 shrink-0 mt-0.5 text-emerald-700" />
+                      <span className="min-w-0 break-all">{displayPhones}</span>
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-lg bg-[#1a477a]/10 text-[#1a477a] text-[10px] font-mono font-bold shrink-0">
-                    #{b.startingBiltySeq || 1001}+
+                    #{counterInfo ? counterInfo.nextBiltyNumber : b.startingBiltySeq || 1001}+
                   </span>
                 </div>
 
+                {counterInfo && (
+                  <div className="rounded-xl border border-[#ecece0] bg-[#f8f6ef] p-2.5 text-[10px] text-[#4a4a35] space-y-1 min-w-0">
+                    <div className="font-bold text-[#1a477a] break-words">
+                      {isUr ? 'آفیشل بلٹی اسٹیشنری و ٹیمپلیٹس' : 'Official Bilty Stationery & Templates'}
+                    </div>
+                    <div className="break-words">
+                      <span className="font-semibold">{isUr ? 'بلٹی نام:' : 'Bilty Title:'}</span>{' '}
+                      {counterInfo.biltyStationery.brandTitleUrdu}
+                    </div>
+                    <div className="break-words">
+                      <span className="font-semibold">{isUr ? 'بنیادی رابطہ:' : 'Primary Contact:'}</span>{' '}
+                      {counterInfo.biltyStationery.primaryContactTitle} (
+                      <span dir="ltr" className="font-mono break-all">
+                        {counterInfo.biltyStationery.primaryContactPhones.join(', ')}
+                      </span>
+                      )
+                    </div>
+                    <div className="break-words">
+                      <span className="font-semibold">{isUr ? 'دوسرا رابطہ:' : 'Secondary Contact:'}</span>{' '}
+                      {counterInfo.biltyStationery.secondaryContactTitle} (
+                      <span dir="ltr" className="font-mono break-all">
+                        {counterInfo.biltyStationery.secondaryContactPhones.join(', ')}
+                      </span>
+                      )
+                    </div>
+                    <div className="break-words">
+                      <span className="font-semibold">{isUr ? 'سرپرست:' : 'Patron:'}</span>{' '}
+                      {counterInfo.biltyStationery.patronNameUrdu}{' '}
+                      <span dir="ltr" className="font-mono">
+                        ({counterInfo.biltyStationery.patronPhone})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-[#6b6b55] pt-0.5">
+                      <span>
+                        {isUr ? 'ڈرائیو فولڈر:' : 'Drive:'}{' '}
+                        <strong className="font-mono">{counterInfo.driveFolderName}</strong>
+                      </span>
+                      <span>
+                        {isUr ? 'واٹس ایپ ٹیمپلیٹس:' : 'WhatsApp Templates:'}{' '}
+                        <strong className="font-mono">{counterInfo.whatsappTemplates.length}</strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {b.ownerEmail && !isOwnerEmail(b.ownerEmail) && (
-                  <div className="text-[10px] font-mono text-[#4a4a35] bg-[#f8f6ef] px-2 py-1 rounded-lg">
+                  <div className="text-[10px] font-mono text-[#4a4a35] bg-[#f8f6ef] px-2 py-1 rounded-lg break-all">
                     {isUr ? 'برانچ آنر:' : 'Branch Owner:'}{' '}
                     {b.ownerDisplayName ? `${b.ownerDisplayName} (${b.ownerEmail})` : b.ownerEmail}
                   </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {onSelectActiveBranch && (
+                  {verifiedCreator && onSelectActiveBranch && visibleBranches.length > 1 && (
                     <button
                       type="button"
                       onClick={() => onSelectActiveBranch(b.id)}
@@ -566,14 +902,30 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleEditBranch(b)}
-                    className="px-2.5 py-1 rounded-xl bg-[#f0f0e4] hover:bg-[#e2e2d2] text-[#4a4a35] text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Edit3 className="w-3 h-3" />
-                    <span>{isUr ? 'ترمیم' : 'Edit'}</span>
-                  </button>
+                  {isMini && (
+                    <button
+                      type="button"
+                      data-testid={`edit-counter-settings-${b.id}`}
+                      onClick={() => void handleOpenCounterSettings(b)}
+                      className="px-2.5 py-1 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Settings className="w-3 h-3" />
+                      <span>
+                        {isUr ? 'کاؤنٹر و بلٹی سیٹنگز ترمیم' : 'Edit Counter & Stationery'}
+                      </span>
+                    </button>
+                  )}
+
+                  {verifiedCreator && (
+                    <button
+                      type="button"
+                      onClick={() => handleEditBranch(b)}
+                      className="px-2.5 py-1 rounded-xl bg-[#f0f0e4] hover:bg-[#e2e2d2] text-[#4a4a35] text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>{isUr ? 'ترمیم' : 'Edit'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -584,7 +936,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                     <span>{isUr ? 'اسٹاف دیکھیں' : 'View Staff'}</span>
                   </button>
 
-                  {!isHead && (
+                  {verifiedCreator && !isHead && (
                     <button
                       type="button"
                       disabled={savingBranch}
@@ -602,15 +954,366 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
         </div>
       </div>
 
-      {/* SECTION B: Add / Edit Branch Form */}
+      {/* SECTION A2: Counter Profile, Official Bilty Stationery & WhatsApp Templates Editor */}
+      {editingCounterBranch && counterFormSettings && (
+        <form
+          onSubmit={handleSaveCounterSettings}
+          data-testid="setting-counter-profile-editor"
+          className="p-3 sm:p-4 bg-white rounded-2xl border-2 border-blue-200 space-y-4 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 min-w-0">
+            <div className="min-w-0 flex-1">
+              <h4 className="font-bold text-xs sm:text-sm text-[#1a477a] flex items-center gap-1.5 break-words">
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>{mt.addaProfileTitle}</span>
+              </h4>
+              <p className="text-[11px] text-slate-500 mt-0.5 break-words">
+                {isUr ? editingCounterBranch.nameUr : editingCounterBranch.nameEn}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCloseCounterSettings}
+              className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>{isUr ? 'منسوخ کریں' : 'Cancel'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs min-w-0">
+            <div className="min-w-0">
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {mt.addaNameEn}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={counterFormSettings.addaName}
+                onChange={e =>
+                  setCounterFormSettings({ ...counterFormSettings, addaName: e.target.value })
+                }
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              />
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {mt.addaNameUr}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={counterFormSettings.addaNameUrdu}
+                onChange={e =>
+                  setCounterFormSettings({ ...counterFormSettings, addaNameUrdu: e.target.value })
+                }
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              />
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {mt.addaAddressEn}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={counterFormSettings.address}
+                onChange={e =>
+                  setCounterFormSettings({ ...counterFormSettings, address: e.target.value })
+                }
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              />
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {mt.addaAddressUr}
+              </label>
+              <input
+                type="text"
+                dir="rtl"
+                value={counterFormSettings.addressUrdu}
+                onChange={e =>
+                  setCounterFormSettings({ ...counterFormSettings, addressUrdu: e.target.value })
+                }
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              />
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                {mt.addaPhoneLabel}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={counterFormSettings.phone}
+                onChange={e =>
+                  setCounterFormSettings(prev =>
+                    prev
+                      ? { ...prev, phone: formatMobileWithDash(e.target.value, prev.phone) }
+                      : prev
+                  )
+                }
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {mt.driveFolderLabel}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={counterFormSettings.driveFolderName}
+                  onChange={e =>
+                    setCounterFormSettings({
+                      ...counterFormSettings,
+                      driveFolderName: e.target.value,
+                    })
+                  }
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {mt.nextBiltyNoLabel}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  dir="ltr"
+                  value={counterFormSettings.nextBiltyNumber}
+                  onChange={e =>
+                    setCounterFormSettings({
+                      ...counterFormSettings,
+                      nextBiltyNumber: Math.max(1, Number(e.target.value) || 1),
+                    })
+                  }
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Official Urdu Bilty Stationery Details */}
+          <div className="border-t border-slate-200 pt-3 space-y-3 min-w-0">
+            <h5 className="font-bold text-xs text-[#4a4a35]">{mt.biltyStationeryTitle}</h5>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs min-w-0">
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {isUr ? 'بلٹی کا مرکزی نام (اردو)' : 'Bilty Main Title (Urdu)'}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={counterFormSettings.biltyStationery.brandTitleUrdu}
+                  onChange={e => updateCounterStationery('brandTitleUrdu', e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {isUr ? 'بلٹی ذیلی عنوان / پتہ (اردو)' : 'Bilty Subtitle / Address (Urdu)'}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={counterFormSettings.biltyStationery.brandSubtitleUrdu}
+                  onChange={e => updateCounterStationery('brandSubtitleUrdu', e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                    {isUr ? 'بنیادی رابطہ باکس کا نام' : 'Primary Contact Box Name'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={counterFormSettings.biltyStationery.primaryContactTitle}
+                    onChange={e => updateCounterStationery('primaryContactTitle', e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                    {isUr
+                      ? 'بنیادی رابطہ فون نمبرز (کوما سے الگ)'
+                      : 'Primary Contact Phones (comma-separated)'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={counterFormSettings.biltyStationery.primaryContactPhones.join(', ')}
+                    onChange={e =>
+                      updateCounterStationery(
+                        'primaryContactPhones',
+                        e.target.value
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean)
+                      )
+                    }
+                    className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+                  />
+                </div>
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                    {isUr ? 'دوسرا رابطہ باکس کا نام' : 'Secondary Contact Box Name'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={counterFormSettings.biltyStationery.secondaryContactTitle}
+                    onChange={e => updateCounterStationery('secondaryContactTitle', e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                    {isUr
+                      ? 'دوسرا رابطہ فون نمبرز (کوما سے الگ)'
+                      : 'Secondary Contact Phones (comma-separated)'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={counterFormSettings.biltyStationery.secondaryContactPhones.join(', ')}
+                    onChange={e =>
+                      updateCounterStationery(
+                        'secondaryContactPhones',
+                        e.target.value
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean)
+                      )
+                    }
+                    className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+                  />
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {isUr ? 'مرکزی صدر کا نام' : 'Patron Name'}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={counterFormSettings.biltyStationery.patronNameUrdu}
+                  onChange={e => updateCounterStationery('patronNameUrdu', e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                  {isUr ? 'مرکزی صدر کا فون نمبر' : 'Patron Phone'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={counterFormSettings.biltyStationery.patronPhone}
+                  onChange={e =>
+                    updateCounterStationery(
+                      'patronPhone',
+                      formatMobileWithDash(
+                        e.target.value,
+                        counterFormSettings.biltyStationery.patronPhone
+                      )
+                    )
+                  }
+                  className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* WhatsApp Marketing Templates */}
+          <div className="border-t border-slate-200 pt-3 space-y-3 min-w-0">
+            <div>
+              <h5 className="font-bold text-xs text-[#4a4a35]">{mt.whatsappTemplatesTitle}</h5>
+              <p className="mt-0.5 font-mono text-[10px] text-slate-500 break-words">
+                {mt.placeholdersHint}
+              </p>
+            </div>
+            <div className="space-y-3 min-w-0">
+              {counterFormSettings.whatsappTemplates.map((tpl, idx) => (
+                <div
+                  key={tpl.id}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-b border-slate-100 pb-3 last:border-b-0 min-w-0"
+                >
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                      {isUr ? `${tpl.nameUr} (انگریزی پیغام)` : `${tpl.nameEn} (English)`}
+                    </label>
+                    <textarea
+                      rows={2}
+                      dir="ltr"
+                      value={tpl.bodyEn}
+                      onChange={e => updateCounterTemplate(idx, 'bodyEn', e.target.value)}
+                      className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl text-xs focus:outline-none focus:border-[#1a477a]"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
+                      {isUr ? `${tpl.nameUr} (اردو پیغام)` : `${tpl.nameEn} (Urdu)`}
+                    </label>
+                    <textarea
+                      rows={2}
+                      dir="rtl"
+                      value={tpl.bodyUr}
+                      onChange={e => updateCounterTemplate(idx, 'bodyUr', e.target.value)}
+                      className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl text-xs focus:outline-none focus:border-[#1a477a]"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
+            <button
+              type="button"
+              onClick={handleCloseCounterSettings}
+              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              {isUr ? 'منسوخ کریں' : 'Cancel'}
+            </button>
+            <button
+              type="submit"
+              disabled={savingCounterSettings}
+              className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingCounterSettings ? (isUr ? 'محفوظ ہو رہا ہے...' : 'Saving...') : mt.saveSettingsBtn}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* SECTION B: Add / Edit Branch Form (Strictly App Creator warraichgoods43@gmail.com only) */}
+      {verifiedCreator && (
       <form
         onSubmit={handleSaveBranch}
-        className="p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3"
+        className="p-3 sm:p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3 min-w-0"
       >
-        <div className="flex items-center justify-between border-b border-[#ecece0] pb-2">
-          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5">
-            <Plus className="w-4 h-4 text-emerald-700" />
-            <span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ecece0] pb-2 min-w-0">
+          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5 min-w-0">
+            <Plus className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span className="break-words">
               {editingBranchId
                 ? isUr
                   ? `برانچ ترمیم (${editingBranchId})`
@@ -624,15 +1327,15 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
             <button
               type="button"
               onClick={resetBranchForm}
-              className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer shrink-0"
             >
               {isUr ? 'منسوخ کریں' : 'Cancel Edit'}
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs min-w-0">
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ کا نام (انگریزی) *' : 'Branch Name (English) *'}
             </label>
@@ -643,11 +1346,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               onChange={e => setNameEn(e.target.value)}
               placeholder="Lahore Branch"
               dir="ltr"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ کا نام (اردو) *' : 'Branch Name (Urdu) *'}
             </label>
@@ -657,11 +1360,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               value={nameUr}
               onChange={e => setNameUr(e.target.value)}
               placeholder="لاہور برانچ"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ پتہ (اردو - بلٹی پر پرنٹ ہوگا) *' : 'Branch Address (Urdu - Printed on Bilty) *'}
             </label>
@@ -671,11 +1374,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               value={addressUr}
               onChange={e => setAddressUr(e.target.value)}
               placeholder="بند روڈ، ٹرک اڈا، لاہور"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ پتہ (انگریزی - بلٹی پر پرنٹ ہوگا) *' : 'Branch Address (English - Printed on Bilty) *'}
             </label>
@@ -686,11 +1389,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               onChange={e => setAddressEn(e.target.value)}
               placeholder="Band Road, Truck Stand, Lahore"
               dir="ltr"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ فون نمبرز (کوما سے الگ) *' : 'Branch Phone Numbers (comma separated) *'}
             </label>
@@ -701,11 +1404,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               onChange={e => setPhoneNumbers(e.target.value)}
               placeholder="0300-1112233, 0321-4445566"
               dir="ltr"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {addaFlavor === 'mini_mazda'
                 ? isUr
@@ -726,12 +1429,12 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                 setStartingBiltySeq(Math.max(minSeq, parseInt(e.target.value, 10) || minSeq));
               }}
               dir="ltr"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
           {(!editingBranchId || !isHeadOfficeBranchId(editingBranchId)) && (
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr ? 'اڈہ سسٹم / بلٹی فارمیٹ' : 'Adda System / Bilty Format'}
               </label>
@@ -746,7 +1449,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                     setStartingBiltySeq(2001);
                   }
                 }}
-                className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
+                className="w-full max-w-full min-w-0 truncate px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
               >
                 <option value="standard">
                   {isUr ? 'اسٹینڈرڈ وڑائچ گڈز (QR بلٹی و کھاتہ)' : 'Standard Warraich Goods (QR Bilty & Khata)'}
@@ -758,7 +1461,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
             </div>
           )}
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'برانچ آنر جی میل (اختیاری)' : 'Assigned Branch Owner Gmail (Optional)'}
             </label>
@@ -768,12 +1471,12 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               onChange={e => setBranchOwnerEmail(e.target.value)}
               placeholder="branchowner@gmail.com"
               dir="ltr"
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a]"
             />
           </div>
 
           {(!editingBranchId || !isHeadOfficeBranchId(editingBranchId)) && (
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr
                   ? 'برانچ کوڈ (2-3 انگریزی حروف، جیسے LHR — بلٹی نمبر کیلئے مستقل)'
@@ -789,12 +1492,12 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                 onChange={e => setBranchCodeInput(normalizeBranchCode(e.target.value))}
                 placeholder="LHR"
                 dir="ltr"
-                className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono uppercase focus:outline-none focus:border-[#1a477a] disabled:opacity-60"
+                className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-mono uppercase focus:outline-none focus:border-[#1a477a] disabled:opacity-60"
               />
             </div>
           )}
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
               {isUr ? 'آنر کا نام (ڈیش بورڈ خوش آمدید نوٹ کیلئے)' : 'Branch Owner Name (for Welcome Note)'}
             </label>
@@ -803,12 +1506,12 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               value={ownerDisplayName}
               onChange={e => setOwnerDisplayName(e.target.value)}
               placeholder={isUr ? 'مثلاً حمزہ وڑائچ' : 'e.g. Hamza Warraich'}
-              className="w-full px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full min-w-0 px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 min-w-0">
           <label className="flex items-center gap-2 text-xs font-bold text-[#4a4a35] cursor-pointer">
             <input
               type="checkbox"
@@ -838,34 +1541,37 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
           </button>
         </div>
       </form>
+      )}
 
       {/* SECTION C: Staff & Permissions Manager per Branch */}
-      <div className="p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#ecece0] pb-2">
-          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5">
-            <UserPlus className="w-4 h-4 text-[#1a477a]" />
-            <span>{isUr ? 'برانچ اسٹاف، رولز اور اختیارات' : 'Branch Staff, Roles & Access'}</span>
+      <div className="p-3 sm:p-4 bg-[#fdfbf7] rounded-2xl border border-[#ecece0] space-y-3 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#ecece0] pb-2 min-w-0">
+          <h4 className="font-bold text-xs text-[#4a4a35] flex items-center gap-1.5 min-w-0">
+            <UserPlus className="w-4 h-4 text-[#1a477a] shrink-0" />
+            <span className="break-words">{isUr ? 'برانچ اسٹاف، رولز اور اختیارات' : 'Branch Staff, Roles & Access'}</span>
           </h4>
 
-          <select
-            value={selectedStaffBranchId}
-            onChange={e => {
-              setSelectedStaffBranchId(e.target.value);
-              resetStaffForm();
-            }}
-            className="text-xs font-bold px-3 py-1.5 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
-          >
-            {branches.map(b => (
-              <option key={b.id} value={b.id}>
-                {isUr ? b.nameUr : b.nameEn}
-              </option>
-            ))}
-          </select>
+          {visibleBranches.length > 1 && (
+            <select
+              value={selectedStaffBranchId}
+              onChange={e => {
+                setSelectedStaffBranchId(e.target.value);
+                resetStaffForm();
+              }}
+              className="w-full sm:w-auto max-w-full min-w-0 truncate text-xs font-bold px-3 py-1.5 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+            >
+              {visibleBranches.map(b => (
+                <option key={b.id} value={b.id}>
+                  {isUr ? b.nameUr : b.nameEn}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
-        <form onSubmit={handleSaveStaff} className="space-y-3 bg-white p-3.5 rounded-2xl border border-[#ecece0]">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#1a477a]">
+        <form onSubmit={handleSaveStaff} className="space-y-3 bg-white p-3 sm:p-3.5 rounded-2xl border border-[#ecece0] min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <span className="text-xs font-bold text-[#1a477a] min-w-0 break-words">
               {editingStaffEmail
                 ? isUr
                   ? `اسٹاف رول ترمیم: ${editingStaffEmail}`
@@ -878,15 +1584,15 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               <button
                 type="button"
                 onClick={resetStaffForm}
-                className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer shrink-0"
               >
                 {isUr ? 'منسوخ' : 'Cancel'}
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs min-w-0">
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr ? 'اسٹاف جی میل *' : 'Staff Gmail *'}
               </label>
@@ -898,11 +1604,11 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                 onChange={e => setStaffEmail(e.target.value)}
                 placeholder="user@gmail.com"
                 dir="ltr"
-                className="w-full px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a] disabled:opacity-60"
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-mono focus:outline-none focus:border-[#1a477a] disabled:opacity-60"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr ? 'شخص کا نام (خوش آمدید نوٹ کیلئے) *' : 'Assigned Person Name *'}
               </label>
@@ -912,18 +1618,18 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                 value={staffName}
                 onChange={e => setStaffName(e.target.value)}
                 placeholder={isUr ? 'مثلاً علی خان' : 'e.g. Ali Khan'}
-                className="w-full px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+                className="w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr ? 'لقب' : 'Salutation'}
               </label>
               <select
                 value={staffSalutation}
                 onChange={e => setStaffSalutation(normalizeSalutation(e.target.value))}
-                className="w-full px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
+                className="w-full max-w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
               >
                 <option value="Mr">{isUr ? 'جناب' : 'Mr'}</option>
                 <option value="Ms">{isUr ? 'محترمہ' : 'Ms'}</option>
@@ -931,14 +1637,14 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] font-bold text-[#5a5a40] mb-1">
                 {isUr ? 'پری سیٹ رول' : 'Preset Role'}
               </label>
               <select
                 value={presetRole}
                 onChange={e => handleSelectRole(e.target.value as BranchPresetRole)}
-                className="w-full px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
+                className="w-full max-w-full min-w-0 px-3 py-2 bg-[#fdfbf7] border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
               >
                 {ALL_PRESET_ROLES.map(r => (
                   <option key={r} value={r}>
@@ -949,18 +1655,18 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="text-[10px] font-bold text-[#5a5a40] flex items-center gap-1">
-              <KeyRound className="w-3 h-3" />
+              <KeyRound className="w-3 h-3 shrink-0" />
               <span>{isUr ? 'ماڈیول اختیارات (حسب ضرورت آن/آف کریں)' : 'Custom Module Toggles'}</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
               {MODULE_PERMISSION_FIELDS.map(perm => (
                 <label
                   key={perm.key}
-                  className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#fdfbf7] border border-[#ecece0] rounded-xl cursor-pointer text-xs"
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#fdfbf7] border border-[#ecece0] rounded-xl cursor-pointer text-xs min-w-0"
                 >
-                  <span className="font-medium text-[#3b3b2b]">
+                  <span className="font-medium text-[#3b3b2b] min-w-0 break-words">
                     {isUr ? perm.ur : perm.en}
                   </span>
                   <input
@@ -969,7 +1675,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                     onChange={() =>
                       setPermissions(prev => ({ ...prev, [perm.key]: !prev[perm.key] }))
                     }
-                    className="w-4 h-4 accent-[#1a477a] cursor-pointer"
+                    className="w-4 h-4 accent-[#1a477a] cursor-pointer shrink-0"
                   />
                 </label>
               ))}

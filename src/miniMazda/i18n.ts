@@ -194,7 +194,7 @@ export const TRANSLATIONS = {
     navOrders: '2. Orders',
     navRooznamcha: '3. Daily Cashbook',
     navBilty: '4. Bilty',
-    navDrive: 'Drive & Settings',
+    navDrive: 'Google Drive',
     navShortDashboard: 'Home',
     navShortDrivers: 'Drivers',
     navShortOrders: 'Orders',
@@ -207,7 +207,7 @@ export const TRANSLATIONS = {
     actionsBtn: 'Actions',
     fitWidthLabel: 'Fit',
     zoomViewLabel: 'Zoom',
-    newBiltyShort: '+ New',
+    newBiltyShort: 'New',
     savedBiltiesShort: 'Saved',
     previewBiltyShort: 'Preview',
     dashboardHeading: 'Counter Dashboard',
@@ -280,7 +280,7 @@ export const TRANSLATIONS = {
     // Driver Register
     driverPageTitle: '1. Driver & Vehicle Register',
     driverPageSub: 'Log incoming trucks step-by-step, export PDFs, and reach drivers via WhatsApp.',
-    newDriverBtn: '+ New Driver Entry',
+    newDriverBtn: 'New Driver Entry',
     gariNumber: 'Vehicle Number',
     gariFeet: 'Vehicle Size (Feet)',
     customFeetPlaceholder: 'Or type custom feet (e.g. 18 ft)',
@@ -310,7 +310,7 @@ export const TRANSLATIONS = {
     // Order Register
     orderPageTitle: '2. Order Register',
     orderPageSub: 'Record daily customer booking orders step-by-step (all fields optional) with Edit and Delete.',
-    newOrderBtn: '+ New Order Entry',
+    newOrderBtn: 'New Order Entry',
     orderSearchPlaceholder: 'Search by name, mobile, goods, pickup, dropoff...',
     customerNameLabel: 'Customer Name',
     customerMobileLabel: 'Mobile Number',
@@ -328,7 +328,7 @@ export const TRANSLATIONS = {
     // Bilty Maker
     biltyPageTitle: '4. Official Bilty Maker',
     biltyPageSub: 'Enter Bilty details one box at a time (all optional), calculate freight minus advance, and print official Urdu Bilty.',
-    newBiltyBtn: '+ New Bilty (Step-by-Step)',
+    newBiltyBtn: 'New Bilty (Step-by-Step)',
     savedBiltiesTab: 'Saved Bilties',
     previewBiltyTab: 'Official Bilty Preview',
     biltyNumber: 'Bilty No.',
@@ -363,7 +363,7 @@ export const TRANSLATIONS = {
     // Cashbook
     roozPageTitle: '3. Daily Cashbook',
     roozPageSub: 'Track daily income & expenses step-by-step with opening and closing cash balances.',
-    newRoozBtn: '+ New Cashbook Entry',
+    newRoozBtn: 'New Cashbook Entry',
     singleDayMode: 'Single Day',
     rangeMode: 'Date Range',
     fromDate: 'From Date',
@@ -381,9 +381,9 @@ export const TRANSLATIONS = {
     amountPKR: 'Amount (PKR)',
     deleteRoozTitle: 'Delete Cashbook Entry?',
     deleteRoozDesc: 'Are you sure you want to delete this entry ({desc} — {amount})?',
-    // Drive & Settings
-    drivePageTitle: 'Google Drive Sync & Counter Settings',
-    drivePageSub: 'Manage Google Drive backups, offline sync queue, and editable Warraich Goods Bilty contacts.',
+    // Drive & Backups
+    drivePageTitle: 'Google Drive Sync & Backups',
+    drivePageSub: 'Manage Google Drive backups, offline sync queue, and uploaded files.',
     driveConnectionCard: 'Google Drive Connection & Sync',
     driveNotConnected: 'Your counter books already sync via Cloud Firestore. Optionally connect Google Drive below to store PDF & JSON backups in your Drive folder.',
     syncBackupNow: 'Sync Backup Now',
@@ -421,7 +421,7 @@ export const TRANSLATIONS = {
     navOrders: '2. آرڈر رجسٹر',
     navRooznamcha: '3. روزنامچہ',
     navBilty: '4. بلٹی',
-    navDrive: 'گوگل ڈرائیو و سیٹنگز',
+    navDrive: 'گوگل ڈرائیو',
     navShortDashboard: 'ہوم',
     navShortDrivers: 'ڈرائیور',
     navShortOrders: 'آرڈر',
@@ -434,7 +434,7 @@ export const TRANSLATIONS = {
     actionsBtn: 'عمل',
     fitWidthLabel: 'فٹ اسکرین',
     zoomViewLabel: 'زوم',
-    newBiltyShort: '+ نئی',
+    newBiltyShort: 'نئی',
     savedBiltiesShort: 'محفوظ',
     previewBiltyShort: 'بلٹی',
     dashboardHeading: 'اڈہ کاؤنٹر ڈیش بورڈ',
@@ -507,7 +507,7 @@ export const TRANSLATIONS = {
     // Driver Register
     driverPageTitle: '1. ڈرائیور و گاڑی رجسٹر',
     driverPageSub: 'ایک ایک کر کے گاڑی کا اندراج کریں، پی ڈی ایف نکالیں اور واٹس ایپ مارکیٹنگ کریں۔',
-    newDriverBtn: '+ نیا ڈرائیور اندراج',
+    newDriverBtn: 'نیا ڈرائیور اندراج',
     gariNumber: 'گاڑی نمبر',
     gariFeet: 'گاڑی فٹ / سائز',
     customFeetPlaceholder: 'یا خود فٹ لکھیں (مثلاً 18 فٹ)',
@@ -537,7 +537,7 @@ export const TRANSLATIONS = {
     // Order Register
     orderPageTitle: '2. آرڈر رجسٹر',
     orderPageSub: 'روزانہ نئے آرڈرز کا اندراج مرحلہ وار کریں (تمام خانے اختیاری ہیں) — ترمیم و حذف کی سہولت کے ساتھ۔',
-    newOrderBtn: '+ نیا آرڈر اندراج',
+    newOrderBtn: 'نیا آرڈر اندراج',
     orderSearchPlaceholder: 'نام، موبائل، مال، پک اپ یا ڈراپ آف سے تلاش کریں...',
     customerNameLabel: 'کسٹمر / پارٹی کا نام',
     customerMobileLabel: 'موبائل نمبر',
@@ -555,7 +555,7 @@ export const TRANSLATIONS = {
     // Bilty Maker
     biltyPageTitle: '4. آفیشل بلٹی میکر',
     biltyPageSub: 'ایک ایک خانہ پُر کریں (سب اختیاری ہیں)، کرایہ منفی پیشگی کا حساب کریں اور وڑائچ گڈز کی بلٹی پرنٹ کریں۔',
-    newBiltyBtn: '+ نئی بلٹی (مرحلہ وار)',
+    newBiltyBtn: 'نئی بلٹی (مرحلہ وار)',
     savedBiltiesTab: 'محفوظ بلٹیاں',
     previewBiltyTab: 'آفیشل بلٹی پیش نظارہ',
     biltyNumber: 'بلٹی نمبر',
@@ -590,7 +590,7 @@ export const TRANSLATIONS = {
     // Rooznamcha
     roozPageTitle: '3. روزنامچہ — یومیہ آمدنی و خرچ کھاتہ',
     roozPageSub: 'روزانہ کی آمدنی اور اخراجات مرحلہ وار درج کریں اور نقد بیلنس دیکھیں۔',
-    newRoozBtn: '+ نیا روزنامچہ اندراج',
+    newRoozBtn: 'نیا روزنامچہ اندراج',
     singleDayMode: 'ایک دن',
     rangeMode: 'تاریخوں کا دورانیہ',
     fromDate: 'تاریخ سے',
@@ -608,9 +608,9 @@ export const TRANSLATIONS = {
     amountPKR: 'رقم (روپے)',
     deleteRoozTitle: 'روزنامچہ اندراج حذف کریں؟',
     deleteRoozDesc: 'کیا آپ واقعی یہ اندراج ({desc} — {amount}) حذف کرنا چاہتے ہیں؟',
-    // Drive & Settings
-    drivePageTitle: 'گوگل ڈرائیو سنک اور اڈہ سیٹنگز',
-    drivePageSub: 'گوگل ڈرائیو کنکشن، آف لائن سنک قطار اور وڑائچ گڈز بلٹی کے نمبرز و تفصیل کا انتظام کریں۔',
+    // Drive & Backups
+    drivePageTitle: 'گوگل ڈرائیو سنک اور بیک اپ',
+    drivePageSub: 'گوگل ڈرائیو کنکشن، آف لائن سنک قطار اور بیک اپ فائلوں کا انتظام کریں۔',
     driveConnectionCard: 'گوگل ڈرائیو کنکشن اور سنک',
     driveNotConnected: 'آپ کا کھاتہ کلاؤڈ فائرسٹور پر خودکار طور پر محفوظ ہو رہا ہے۔ پی ڈی ایف اور بیک اپ گوگل ڈرائیو میں رکھنے کے لیے اختیاری طور پر ڈرائیو منسلک کریں۔',
     syncBackupNow: 'ابھی بیک اپ سنک کریں',

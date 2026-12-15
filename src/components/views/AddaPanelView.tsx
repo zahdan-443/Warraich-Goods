@@ -1207,7 +1207,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             onSelectBranch={onSelectBranch}
             onOpenStaff={() => openSubModule('staff')}
             onOpenBranches={
-              isCreator
+              isCreator || isBranchOwnerUser
                 ? () => openSubModule('branches')
                 : undefined
             }
@@ -1221,7 +1221,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   return (
     <div
       data-adda-panel="true"
-      className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
+      className="max-w-6xl w-full min-w-0 overflow-x-hidden mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
       dir={isUr ? 'rtl' : 'ltr'}
     >
       <datalist id="adda-panel-parties-autocomplete">
@@ -1231,97 +1231,103 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
           </option>
         ))}
       </datalist>
-      {/* Top Adda / Branch Control Header */}
-      <div className="bg-gradient-to-br from-[#0f2942] via-[#133556] to-[#1a477a] text-white rounded-3xl p-4 sm:p-5 border border-amber-400/30 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[11px] font-bold">
-              <Building2 className="w-3.5 h-3.5" />
-              <span>{isUr ? activeBranch?.nameUr || 'سمندری ہیڈ آفس' : activeBranch?.nameEn || 'Samundri Head Office'}</span>
-            </span>
-            {syncingAdda && (
-              <span className="inline-flex items-center gap-1 text-[10px] text-amber-200">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                <span>{isUr ? 'ہم آہنگ ہو رہا ہے' : 'Syncing'}</span>
+      {/* Top Adda / Branch Control Header (hidden on Mini Mazda post-dashboard inner pages) */}
+      {!(isMiniMazdaBranch(activeBranch) && subModule !== 'hub') && (
+        <div className="bg-gradient-to-br from-[#0f2942] via-[#133556] to-[#1a477a] text-white rounded-3xl p-4 sm:p-5 border border-amber-400/30 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[11px] font-bold">
+                <Building2 className="w-3.5 h-3.5" />
+                <span>{isUr ? activeBranch?.nameUr || 'سمندری ہیڈ آفس' : activeBranch?.nameEn || 'Samundri Head Office'}</span>
               </span>
+              {syncingAdda && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-amber-200">
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  <span>{isUr ? 'ہم آہنگ ہو رہا ہے' : 'Syncing'}</span>
+                </span>
+              )}
+            </div>
+            <h1 className="text-lg sm:text-xl font-bold font-serif tracking-tight">
+              {isUr ? resolvedCo.nameUr : resolvedCo.nameEn}
+            </h1>
+            <p className="text-xs text-sky-100/90 flex items-center gap-2 flex-wrap">
+              <span>{isUr ? resolvedCo.addressUr : resolvedCo.addressEn}</span>
+              <span className="opacity-50">•</span>
+              <span dir="ltr" className="font-mono">{resolvedCo.phone}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => void handleFullResync()}
+              disabled={syncingAdda}
+              className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title={isUr ? 'کلاؤڈ سے مکمل دوبارہ سنک کریں' : 'Force full cloud resync'}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingAdda ? 'animate-spin' : ''}`} />
+              <span>{isUr ? 'مکمل دوبارہ سنک' : 'Full Resync'}</span>
+            </button>
+
+            {isCreator && branches.length > 0 && onSelectBranch && (
+              <select
+                value={branchId}
+                onChange={e => onSelectBranch(e.target.value)}
+                aria-label={isUr ? 'برانچ تبدیل کریں' : 'Switch Active Branch'}
+                className="max-w-full min-w-0 px-3 py-2 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold focus:outline-none cursor-pointer"
+              >
+                {branches.map(b => (
+                  <option key={b.id} value={b.id} className="text-slate-900">
+                    {isUr ? b.nameUr : b.nameEn}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {subModule !== 'hub' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const backEv = new CustomEvent('app-back-button', { cancelable: true });
+                  window.dispatchEvent(backEv);
+                  if (!backEv.defaultPrevented) {
+                    setSubModule('hub');
+                    setNotice(null);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+                <span>
+                  {previewBill || selectedPartyKey
+                    ? isUr
+                      ? 'واپس'
+                      : 'Back'
+                    : isMiniMazdaBranch(activeBranch)
+                    ? isUr
+                      ? 'اڈہ ڈیش بورڈ'
+                      : 'Dashboard'
+                    : isUr
+                    ? 'اڈا پینل مینو'
+                    : 'Adda Panel Menu'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onStepBack) onStepBack();
+                  else onNavigate('home');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+                <span>{isUr ? 'واپس' : 'Back'}</span>
+              </button>
             )}
           </div>
-          <h1 className="text-lg sm:text-xl font-bold font-serif tracking-tight">
-            {isUr ? resolvedCo.nameUr : resolvedCo.nameEn}
-          </h1>
-          <p className="text-xs text-sky-100/90 flex items-center gap-2 flex-wrap">
-            <span>{isUr ? resolvedCo.addressUr : resolvedCo.addressEn}</span>
-            <span className="opacity-50">•</span>
-            <span dir="ltr" className="font-mono">{resolvedCo.phone}</span>
-          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleFullResync()}
-            disabled={syncingAdda}
-            className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            title={isUr ? 'کلاؤڈ سے مکمل دوبارہ سنک کریں' : 'Force full cloud resync'}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncingAdda ? 'animate-spin' : ''}`} />
-            <span>{isUr ? 'مکمل دوبارہ سنک' : 'Full Resync'}</span>
-          </button>
-
-          {isCreator && branches.length > 0 && onSelectBranch && (
-            <select
-              value={branchId}
-              onChange={e => onSelectBranch(e.target.value)}
-              aria-label={isUr ? 'برانچ تبدیل کریں' : 'Switch Active Branch'}
-              className="px-3 py-2 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold focus:outline-none cursor-pointer"
-            >
-              {branches.map(b => (
-                <option key={b.id} value={b.id} className="text-slate-900">
-                  {isUr ? b.nameUr : b.nameEn}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {subModule !== 'hub' ? (
-            <button
-              type="button"
-              onClick={() => {
-                const backEv = new CustomEvent('app-back-button', { cancelable: true });
-                window.dispatchEvent(backEv);
-                if (!backEv.defaultPrevented) {
-                  setSubModule('hub');
-                  setNotice(null);
-                }
-              }}
-              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
-              <span>
-                {previewBill || selectedPartyKey
-                  ? isUr
-                    ? 'واپس'
-                    : 'Back'
-                  : isUr
-                  ? 'اڈا پینل مینو'
-                  : 'Adda Panel Menu'}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                if (onStepBack) onStepBack();
-                else onNavigate('home');
-              }}
-              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
-              <span>{isUr ? 'واپس' : 'Back'}</span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Feedback Banner */}
       {notice && (
@@ -1511,8 +1517,8 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </div>
             </button>
 
-            {/* 7. Branches, Branch Owners & Staff Roles (Creator ONLY) */}
-            {isCreator && (
+            {/* 7. Setting (Branches, Counter Profile, Stationery & Staff Roles) */}
+            {(isCreator || isBranchOwnerUser) && (
               <button
                 type="button"
                 onClick={() => openSubModule('branches')}
@@ -1522,16 +1528,24 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                   <div className="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
                     <Building2 className="w-5 h-5" />
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-bold">
-                    {branches.length} {isUr ? 'برانچز' : 'Branches'}
-                  </span>
+                  {isCreator && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-bold">
+                      {branches.length} {isUr ? 'برانچز' : 'Branches'}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <h2 className="text-sm font-black text-amber-950 dark:text-amber-200">
-                    {isUr ? '7. برانچز، برانچ آنرز و رولز' : '7. Branches, Branch Owners & Staff Roles'}
+                    {isUr ? '7. سیٹنگز' : '7. Setting'}
                   </h2>
                   <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
-                    {isUr ? 'صرف کریئیٹر: نئی برانچ و آنرز کنٹرول' : 'Creator-Only: Create branches, owners & global roles'}
+                    {isCreator
+                      ? isUr
+                        ? 'برانچز، کاؤنٹر سیٹنگز، بلٹی تفصیل و اسٹاف کنٹرول'
+                        : 'Branches, counter profile, stationery & staff roles'
+                      : isUr
+                      ? 'کاؤنٹر سیٹنگز، بلٹی تفصیل و اسٹاف کنٹرول'
+                      : 'Counter profile, Bilty stationery & staff roles'}
                   </p>
                 </div>
               </button>
@@ -3281,21 +3295,19 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* MODULE 7: BRANCHES, BRANCH OWNERS & STAFF ROLES (CREATOR ONLY)      */}
+      {/* MODULE 7: SETTING (BRANCHES, COUNTER PROFILE & STAFF ROLES)         */}
       {/* =================================================================== */}
-      {subModule === 'branches' && isCreator && (
-        <div className="space-y-4 bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-[#ecece0] dark:border-slate-700 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ecece0] pb-3">
+      {subModule === 'branches' && (isCreator || isBranchOwnerUser) && (
+        <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-4 bg-white dark:bg-slate-900 rounded-3xl p-3 sm:p-6 border border-[#ecece0] dark:border-slate-700 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ecece0] pb-3 min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-[#0f2942] dark:text-slate-100">
-              {isUr
-                ? 'برانچز، برانچ آنرز اور عالمی رولز (صرف کریئیٹر)'
-                : 'Branches, Branch Owners & Staff Roles (Creator Only)'}
+              {isUr ? 'سیٹنگز' : 'Setting'}
             </h2>
-            {onOpenBiltyAccess && (
+            {isCreator && onOpenBiltyAccess && (
               <button
                 type="button"
                 onClick={onOpenBiltyAccess}
-                className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold cursor-pointer max-w-full"
               >
                 {isUr ? 'آڈٹ لاگز، ٹول ریٹس و بیک اپ کھولیں' : 'Open Owner Security & Backups'}
               </button>
@@ -3304,6 +3316,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
           <OwnerBranchesPanel
             lang={lang}
+            isCreator={isCreator}
             activeBranchId={branchId}
             onSelectActiveBranch={onSelectBranch}
             onBranchesUpdated={onBranchesUpdated}

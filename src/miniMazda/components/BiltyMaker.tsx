@@ -733,7 +733,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <Plus className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="break-words sm:hidden">{t.newBiltyShort}</span>
                 <span className="hidden sm:inline">{t.newBiltyBtn}</span>
               </button>
