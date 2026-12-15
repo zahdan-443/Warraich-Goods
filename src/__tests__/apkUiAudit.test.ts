@@ -81,7 +81,7 @@ describe('APK UI/UX, Android WebView CSS & Dark Mode Regression Audit', () => {
 
     const home = readProjectFile('src/components/views/HomeView.tsx');
     expect(home).toContain('showTermsModal');
-    expect(home).toContain('showHomePrivacyModal');
+    expect(home).toContain("onNavigate('privacy')");
     expect(home).toContain('whitespace-nowrap truncate leading-relaxed');
 
     const appTsx = readProjectFile('src/App.tsx');

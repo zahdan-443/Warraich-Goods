@@ -184,6 +184,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       key: 'gariFeet',
       label: t.gariFeet,
       type: 'text',
+      multiline: true,
       placeholder: t.customFeetPlaceholder,
       presets: GARI_FEET_PRESETS.map((p) => ({ value: p, label: p })),
     },
@@ -191,6 +192,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       key: 'city',
       label: t.city,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'لاہور / کراچی' : 'Lahore / Karachi',
     },
     {
@@ -220,12 +222,14 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
       key: 'driverName',
       label: t.driverName,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'محمد اکرم' : 'Muhammad Akram',
     },
     {
       key: 'weightCapacity',
       label: t.weightCapacity,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'مثلاً 15 یا 400' : 'e.g. 15',
     },
     {
@@ -1002,16 +1006,16 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                           <td className="px-3 py-2.5 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                             {d.gariNumber || '—'}
                           </td>
-                          <td className="px-3 py-2.5 text-xs text-slate-700 whitespace-nowrap">
+                          <td className="max-w-[140px] break-words whitespace-normal px-3 py-2.5 text-xs text-slate-700">
                             {d.gariFeet || '—'}
                           </td>
-                          <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                          <td className="max-w-[160px] break-words whitespace-normal px-3 py-2.5 font-medium text-slate-900">
                             {d.city || '—'}
                           </td>
-                          <td className="px-3 py-2.5 text-slate-800 whitespace-nowrap">
+                          <td className="max-w-[210px] break-words whitespace-normal px-3 py-2.5 text-slate-800">
                             <div>{d.driverName || '—'}</div>
                             {d.notes && (
-                              <div className="max-w-[200px] break-words whitespace-normal text-xs text-slate-400">
+                              <div className="mt-0.5 text-xs text-slate-400">
                                 {d.notes}
                               </div>
                             )}

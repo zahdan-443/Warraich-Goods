@@ -132,12 +132,14 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
       key: 'customerName',
       label: t.customerNameLabel,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'مثلاً حاجی اکرم / بلال ٹریڈرز' : 'e.g. Haji Akram / Bilal Traders',
     },
     {
       key: 'goodsType',
       label: t.goodsTypeLabel,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'مثلاً گندم، کھاد، سیمنٹ، کریانہ' : 'e.g. Wheat, Fertilizer, Cement',
       presets: GOODS_TYPE_PRESETS.map((g) => ({
         value: lang === 'ur' ? g.ur : g.en,
@@ -148,18 +150,21 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
       key: 'weight',
       label: t.orderWeightLabel,
       type: 'text',
+      multiline: true,
       placeholder: t.orderWeightPlaceholder,
     },
     {
       key: 'pickupLocation',
       label: t.pickupLocationLabel,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'مثلاً سمندری غلہ منڈی' : 'e.g. Samundri Grain Market',
     },
     {
       key: 'dropoffLocation',
       label: t.dropoffLocationLabel,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'مثلاً لاہور / کراچی / ملتان' : 'e.g. Lahore / Karachi / Multan',
     },
     {
@@ -572,7 +577,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                         <td className="px-3 py-3 font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
                           {order.date || '—'}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="max-w-[200px] break-words whitespace-normal px-3 py-3">
                           <div className="font-semibold text-slate-900">
                             {order.customerName || '—'}
                           </div>
@@ -587,7 +592,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                             </button>
                           )}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="max-w-[180px] break-words whitespace-normal px-3 py-3">
                           <div className="font-medium text-slate-900">
                             {order.goodsType || '—'}
                           </div>
@@ -595,7 +600,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                             <div className="text-xs text-slate-500">{order.weight}</div>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-xs font-medium text-slate-800 whitespace-nowrap">
+                        <td className="max-w-[200px] break-words whitespace-normal px-3 py-3 text-xs font-medium text-slate-800">
                           {routeText}
                         </td>
                         <td className="px-3 py-3 text-end font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">

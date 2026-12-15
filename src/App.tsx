@@ -118,6 +118,8 @@ const DashcamView = import.meta.env.VITE_STORE_BUILD === 'true'
   : React.lazy(() => import('./components/views/DashcamView').then(m => ({ default: m.DashcamView })));
 const LedgerView = React.lazy(() => import('./components/views/LedgerView').then(m => ({ default: m.LedgerView })));
 const AddaPanelView = React.lazy(() => import('./components/views/AddaPanelView').then(m => ({ default: m.AddaPanelView })));
+const PrivacyPolicyView = React.lazy(() => import('./components/views/PrivacyPolicyView').then(m => ({ default: m.PrivacyPolicyView })));
+const AboutUsView = React.lazy(() => import('./components/views/AboutUsView').then(m => ({ default: m.AboutUsView })));
 import { ViewHeader } from './components/ViewHeader';
 import { ManageBiltyAccessModal } from './components/ManageBiltyAccessModal';
 import { BranchStaffModal } from './components/BranchStaffModal';
@@ -549,6 +551,15 @@ export default function App() {
           'adda-panel': 'addaPanel',
           adda: 'addaPanel',
           ownerpanel: 'addaPanel',
+          privacy: 'privacy',
+          privacypolicy: 'privacy',
+          'privacy-policy': 'privacy',
+          about: 'about',
+          aboutus: 'about',
+          'about-us': 'about',
+          contact: 'about',
+          contactus: 'about',
+          'contact-us': 'about',
           home: 'home',
         };
         const resolved = map[rawHash.toLowerCase()];
@@ -2199,6 +2210,18 @@ export default function App() {
       titleUr: 'اڈا / اونر کنٹرول پینل',
       subtitle: 'Branches, Pending Freight, Commissions, Bills & Staff',
       subtitleUr: 'برانچز، بقایا کرایہ، کمیشن، بل، اسٹاف اور بزنس رپورٹ'
+    },
+    privacy: {
+      title: 'Privacy Policy & Security',
+      titleUr: 'پرائیویسی پالیسی و ڈیٹا تحفظ',
+      subtitle: 'Data Protection, Permissions & User Rights',
+      subtitleUr: 'ڈیٹا سیکیورٹی، پرمشنز اور صارف کے حقوق'
+    },
+    about: {
+      title: 'About Us & Contact Us',
+      titleUr: 'ہمارے بارے میں اور رابطہ',
+      subtitle: 'Warraich Goods Transport Co. • Dispatch & Fleet',
+      subtitleUr: 'وڑائچ گڈز ٹرانسپورٹ کمپنی · فلیٹ اور رابطہ'
     }
   };
 
@@ -2249,6 +2272,7 @@ export default function App() {
                 pushUserActivatedBackSlot('modal:branch-staff');
                 setShowBranchStaffModal(true);
               }}
+              onNavigate={handleNavigate}
             />
           )}
 
@@ -2505,6 +2529,18 @@ export default function App() {
                 setShowBiltyAccessModal(true);
               } : undefined}
             />
+          )}
+
+          {activeTab === 'privacy' && (
+            <PrivacyPolicyView
+              lang={lang}
+              userEmail={userEmail || undefined}
+              onOpenContact={() => handleNavigate('about')}
+            />
+          )}
+
+          {activeTab === 'about' && (
+            <AboutUsView lang={lang} />
           )}
         </React.Suspense>
       </main>

@@ -32,11 +32,19 @@ describe('Play Store Compliance, Crash Telemetry & Backup Test Suite', () => {
       expect(verifyContent).toContain('echallan.psca.gop.pk');
     });
 
-    it('should have non-government disclosure in About Us modal', () => {
-      const aboutPath = path.resolve(__dirname, '../components/AboutUsModal.tsx');
-      const aboutContent = fs.readFileSync(aboutPath, 'utf8');
-      expect(aboutContent).toContain('Non-Government Entity Declaration');
-      expect(aboutContent).toContain('سرکاری عدم الحاق کا اعلان');
+    it('should have non-government disclosure in About Us modal and full About Us page', () => {
+      const aboutModalPath = path.resolve(__dirname, '../components/AboutUsModal.tsx');
+      const aboutModalContent = fs.readFileSync(aboutModalPath, 'utf8');
+      expect(aboutModalContent).toContain('Non-Government Entity Declaration');
+      expect(aboutModalContent).toContain('سرکاری عدم الحاق کا اعلان');
+
+      const aboutViewPath = path.resolve(__dirname, '../components/views/AboutUsView.tsx');
+      const aboutViewContent = fs.readFileSync(aboutViewPath, 'utf8');
+      expect(aboutViewContent).toContain('Non-Government Entity Declaration');
+      expect(aboutViewContent).toContain('سرکاری عدم الحاق کا اعلان');
+      expect(aboutViewContent).toContain('Okara - Faisalabad Rd, near 466 Chowk, Ashrafabad, Samundri');
+      expect(aboutViewContent).toContain('0300-5370443');
+      expect(aboutViewContent).not.toContain('0339-5370443');
     });
   });
 

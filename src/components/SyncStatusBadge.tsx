@@ -10,11 +10,15 @@ import {
   Database
 } from 'lucide-react';
 import { getSyncStatus, subscribeToSyncEvents, triggerFullResync } from '../utils/storage';
+import { pushUserActivatedBackSlot } from '../utils/backNavigation';
 import type { Language, SyncStatusState } from '../types';
 
 interface SyncStatusBadgeProps {
   lang: Language;
   userEmail?: string | null;
+  variant?: 'compact' | 'headerRole';
+  isOwnerUser?: boolean;
+  canManageBranchStaff?: boolean;
   onSyncTrigger?: () => Promise<void> | void;
   onFullResyncTrigger?: () => Promise<void> | void;
   onSignIn?: () => void;
@@ -23,11 +27,14 @@ interface SyncStatusBadgeProps {
 
 /**
  * Interactive Cloud Synchronization Status Indicator & Manual Sync Controller
- * Displays clean states: Synced (emerald), Syncing (blue spinner), Guest Mode (slate), Offline (amber), or Blocked/Error (rose).
+ * Supports compact badge mode and dashboard headerRole status control (red Offline/attention, green synced role).
  */
 export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({ 
   lang,
   userEmail,
+  variant = 'compact',
+  isOwnerUser = false,
+  canManageBranchStaff = false,
   onSyncTrigger,
   onFullResyncTrigger,
   onSignIn,
@@ -57,11 +64,36 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (!showTooltip) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowTooltip(false);
+    };
+    const handleBack = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      setShowTooltip(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('app-modal-back', handleBack);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('app-modal-back', handleBack);
+    };
+  }, [showTooltip]);
+
   const isOnline = typeof navigator === 'undefined' || navigator.onLine;
   const isOffline = syncState.status === 'offline' || !isOnline;
   const isSyncing = isManualSyncing || syncState.status === 'syncing';
   const hasBlocked = (syncState.blockedCount || 0) > 0;
   const isGuest = !userEmail;
+  const needsAttention = isOffline || hasBlocked || syncState.status === 'error' || syncState.pendingCount > 0;
+
+  const roleLabel = isOwnerUser
+    ? (lang === 'ur' ? 'آنر' : 'Owner')
+    : canManageBranchStaff
+    ? (lang === 'ur' ? 'برانچ آنر' : 'Branch')
+    : (lang === 'ur' ? 'ڈرائیور' : 'Driver');
 
   // Format human-friendly time
   const formatTime = (iso?: string | null) => {
@@ -72,6 +104,16 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
     } catch {
       return lang === 'ur' ? 'کامیاب' : 'Ready';
     }
+  };
+
+  const handleTogglePopover = () => {
+    setShowTooltip((prev) => {
+      const next = !prev;
+      if (next) {
+        pushUserActivatedBackSlot('header:sync-popover');
+      }
+      return next;
+    });
   };
 
   const handleManualSyncClick = async (e: React.MouseEvent, fullResync = false) => {
@@ -130,64 +172,95 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
-      {/* Ambient Status Pill */}
-      <button
-        onClick={() => setShowTooltip(prev => !prev)}
-        type="button"
-        id="btn-ambient-sync-status"
-        aria-label={lang === 'ur' ? 'ڈیٹا ہم آہنگی کیفیت' : 'Data Sync Status'}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shadow-2xs select-none active:scale-95 ${
-          isOffline
-            ? 'bg-amber-500/10 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-500/15'
-            : hasBlocked || syncState.status === 'error'
-            ? 'bg-rose-500/10 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500/15'
-            : isSyncing
-            ? 'bg-blue-500/10 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-800 hover:bg-blue-500/15'
-            : isGuest
-            ? 'bg-slate-100 dark:bg-[#1a1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#2d313b] hover:bg-slate-200 dark:hover:bg-[#22252c]'
-            : 'bg-emerald-500/10 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-500/15'
-        }`}
-      >
-        {isOffline ? (
-          <>
-            <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>{lang === 'ur' ? 'آف لائن (محفوظ)' : 'Offline (Saved)'}</span>
-          </>
-        ) : hasBlocked || syncState.status === 'error' ? (
-          <>
-            <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>{lang === 'ur' ? 'سنک انتباہ' : 'Sync Attention'}</span>
-          </>
-        ) : isSyncing ? (
-          <>
-            <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-            <span>{lang === 'ur' ? 'ہم آہنگ ہو رہا ہے...' : 'Syncing...'}</span>
-          </>
-        ) : isGuest ? (
-          <>
-            <Database className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-            <span>{lang === 'ur' ? 'مہمان موڈ (لوکل)' : 'Guest Mode (Local)'}</span>
-          </>
-        ) : (
-          <>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>{lang === 'ur' ? 'محفوظ اور ہم آہنگ' : 'Synced'}</span>
-          </>
-        )}
-      </button>
+      {variant === 'headerRole' ? (
+        <button
+          onClick={handleTogglePopover}
+          type="button"
+          id="btn-header-sync-role"
+          aria-label={
+            isGuest
+              ? (lang === 'ur' ? 'آف لائن - سائن ان یا کلاؤڈ سنک کھولیں' : 'Offline - Open sync and sign-in status')
+              : (lang === 'ur' ? `${roleLabel} - کلاؤڈ سنک اسٹیٹس کھولیں` : `${roleLabel} - Open cloud sync status`)
+          }
+          title={userEmail || (lang === 'ur' ? 'آف لائن (گوگل سے سائن ان کریں)' : 'Offline (Sign in to sync)')}
+          className={`min-h-[38px] py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
+            isGuest || needsAttention
+              ? 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800/70 text-red-700 dark:text-red-300 hover:bg-red-100/80 dark:hover:bg-red-950/80'
+              : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/80'
+          }`}
+        >
+          {isSyncing && !isGuest ? (
+            <RefreshCw className={`w-3 h-3 animate-spin shrink-0 ${needsAttention ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+          ) : (
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isGuest || needsAttention ? 'bg-red-500' : 'bg-emerald-500'
+              }`}
+            />
+          )}
+          <span className="max-w-[78px] sm:max-w-[125px] truncate">
+            {isGuest ? (lang === 'ur' ? 'آف لائن' : 'Offline') : roleLabel}
+          </span>
+        </button>
+      ) : (
+        <button
+          onClick={handleTogglePopover}
+          type="button"
+          id="btn-ambient-sync-status"
+          aria-label={lang === 'ur' ? 'ڈیٹا ہم آہنگی کیفیت' : 'Data Sync Status'}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shadow-2xs select-none active:scale-95 ${
+            isOffline
+              ? 'bg-amber-500/10 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-500/15'
+              : hasBlocked || syncState.status === 'error'
+              ? 'bg-rose-500/10 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500/15'
+              : isSyncing
+              ? 'bg-blue-500/10 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-800 hover:bg-blue-500/15'
+              : isGuest
+              ? 'bg-slate-100 dark:bg-[#1a1c22] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#2d313b] hover:bg-slate-200 dark:hover:bg-[#22252c]'
+              : 'bg-emerald-500/10 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-500/15'
+          }`}
+        >
+          {isOffline ? (
+            <>
+              <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>{lang === 'ur' ? 'آف لائن (محفوظ)' : 'Offline (Saved)'}</span>
+            </>
+          ) : hasBlocked || syncState.status === 'error' ? (
+            <>
+              <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>{lang === 'ur' ? 'سنک انتباہ' : 'Sync Attention'}</span>
+            </>
+          ) : isSyncing ? (
+            <>
+              <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+              <span>{lang === 'ur' ? 'ہم آہنگ ہو رہا ہے...' : 'Syncing...'}</span>
+            </>
+          ) : isGuest ? (
+            <>
+              <Database className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span>{lang === 'ur' ? 'مہمان موڈ (لوکل)' : 'Guest Mode (Local)'}</span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{lang === 'ur' ? 'محفوظ اور ہم آہنگ' : 'Synced'}</span>
+            </>
+          )}
+        </button>
+      )}
 
       {/* Interactive Floating Popover / Status Card */}
       {showTooltip && (
         <>
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 z-40 bg-black/20 dark:bg-black/40 backdrop-blur-[1px]"
+            className="fixed inset-0 z-40 bg-black/25 dark:bg-black/45 backdrop-blur-[1px]"
             onClick={() => setShowTooltip(false)}
           />
 
           <div 
             dir={lang === 'ur' ? 'rtl' : 'ltr'}
-            className="absolute top-full mt-2 end-0 z-50 w-72 p-3.5 bg-white dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] rounded-2xl shadow-2xl text-start animate-in fade-in zoom-in-95 duration-150 space-y-3"
+            className="fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+4rem)] sm:absolute sm:inset-x-auto sm:top-full sm:mt-2 sm:end-0 z-50 sm:w-80 p-3.5 bg-white dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] rounded-2xl shadow-2xl text-start animate-in fade-in zoom-in-95 duration-150 space-y-3"
             role="dialog"
             onClick={(e) => e.stopPropagation()}
           >

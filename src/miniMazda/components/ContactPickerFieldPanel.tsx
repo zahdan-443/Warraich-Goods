@@ -106,9 +106,9 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
       </div>
 
       {(linkedByContact || currentName.trim()) && currentPhone.trim() && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
-          <span className="min-w-0 truncate">
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+          <span className="min-w-0 break-words whitespace-normal leading-snug">
             {t.contactLinkedNameHint}:{' '}
             <strong className="font-bold">{currentName.trim() || '—'}</strong>
           </span>
@@ -182,11 +182,11 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
                           <User className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-slate-900">
+                          <div className="break-words whitespace-normal text-sm font-semibold leading-snug text-slate-900">
                             {contact.name || t.unnamedContact}
                           </div>
                           {metaLine && (
-                            <div className="truncate text-xs text-slate-500">
+                            <div className="break-words whitespace-normal text-xs leading-snug text-slate-500">
                               {metaLine}
                             </div>
                           )}

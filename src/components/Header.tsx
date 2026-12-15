@@ -1,12 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Briefcase, Menu, Palette, Sun, Moon, Monitor, Phone, MapPin, Mail, Info, Building2, ChevronLeft, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
-import { DICTIONARY, Language, AppNotification, UserRole, BranchConfig } from '../types';
+import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Menu, Palette, Sun, Moon, Monitor, MapPin, Building2, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
+import { ActiveTab, DICTIONARY, Language, AppNotification, UserRole, BranchConfig } from '../types';
 import { CompanyLogo } from './CompanyLogo';
-import { logoIconData } from '../assets/dashboardIcons';
-import { AboutUsModal } from './AboutUsModal';
 import { SyncStatusBadge } from './SyncStatusBadge';
-import { ExportPrivacyModal } from './ExportPrivacyModal';
-import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { AccountDeletionModal } from './AccountDeletionModal';
 import { isNativeApp } from '../utils/platform';
 import { 
@@ -56,6 +52,7 @@ interface HeaderProps {
   activeBranch?: BranchConfig | null;
   canManageBranchStaff?: boolean;
   onOpenBranchStaffModal?: () => void;
+  onNavigate?: (tab: ActiveTab, subSection?: string) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -82,15 +79,13 @@ export const Header: React.FC<HeaderProps> = ({
   authLoading = false,
   activeBranch = null,
   canManageBranchStaff = false,
-  onOpenBranchStaffModal
+  onOpenBranchStaffModal,
+  onNavigate
 }) => {
   const t = DICTIONARY[lang];
   const [logoErr, setLogoErr] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showNotifSettingsModal, setShowNotifSettingsModal] = useState(false);
-  const [showAboutModal, setShowAboutModal] = useState(false);
-  const [showExportPrivacyModal, setShowExportPrivacyModal] = useState(false);
-  const [showPrivacyPolicyModal, setShowPrivacyPolicyModal] = useState(false);
   const [showAccountDeletionModal, setShowAccountDeletionModal] = useState(false);
   const [internalShowTopMenu, setInternalShowTopMenu] = useState(false);
   const isMenuOpen = showTopMenuExternal !== undefined ? showTopMenuExternal : internalShowTopMenu;
@@ -246,9 +241,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const anyOverlayOpen =
-      showAboutModal ||
-      showPrivacyPolicyModal ||
-      showExportPrivacyModal ||
       showAccountDeletionModal ||
       showNotifSettingsModal ||
       showNotifs ||
@@ -266,18 +258,6 @@ export const Header: React.FC<HeaderProps> = ({
     document.documentElement.style.overscrollBehavior = 'contain';
 
     const closeInnermost = (): boolean => {
-      if (showAboutModal) {
-        setShowAboutModal(false);
-        return true;
-      }
-      if (showPrivacyPolicyModal) {
-        setShowPrivacyPolicyModal(false);
-        return true;
-      }
-      if (showExportPrivacyModal) {
-        setShowExportPrivacyModal(false);
-        return true;
-      }
       if (showAccountDeletionModal) {
         setShowAccountDeletionModal(false);
         return true;
@@ -322,9 +302,6 @@ export const Header: React.FC<HeaderProps> = ({
     isMenuOpen,
     showNotifs,
     showNotifSettingsModal,
-    showAboutModal,
-    showPrivacyPolicyModal,
-    showExportPrivacyModal,
     showAccountDeletionModal
   ]);
 
@@ -367,24 +344,18 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Right: User Badge & Notification Bell */}
+          {/* Right: Interactive Role / Sync Status Button & Notification Bell */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {userEmail && (
-              <button
-                onClick={handleOpenMenu}
-                className="py-1.5 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
-                title={userEmail}
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="max-w-[70px] sm:max-w-[120px] truncate">
-                  {isOwnerUser
-                    ? (lang === 'ur' ? 'آنر' : 'Owner')
-                    : canManageBranchStaff
-                    ? (lang === 'ur' ? 'برانچ آنر' : 'Branch')
-                    : (lang === 'ur' ? 'ڈرائیور' : 'Driver')}
-                </span>
-              </button>
-            )}
+            <SyncStatusBadge
+              variant="headerRole"
+              lang={lang}
+              userEmail={userEmail}
+              isOwnerUser={isOwnerUser}
+              canManageBranchStaff={canManageBranchStaff}
+              onSyncTrigger={onSyncOffline}
+              onFullResyncTrigger={onFullResync}
+              onSignIn={onSignIn}
+            />
 
             <button
               onClick={() => {
@@ -397,7 +368,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bell className="w-5 h-5 text-[#8b9d77] dark:text-emerald-400" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -end-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                <span className="absolute -top-1 -end-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -433,123 +404,14 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Drawer Controls Stack */}
               <div className="p-5 space-y-4">
 
-                {/* CLOUD SYNC STATUS SECTION */}
-                <div className="p-3.5 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-bold text-[#4a4a35] dark:text-slate-100 font-serif">
-                      {lang === 'ur' ? 'کلاؤڈ سنک اسٹیٹس' : 'Cloud Sync Status'}
-                    </div>
-                    <div className="text-[10px] text-[#8e8e75] dark:text-slate-400">
-                      {lang === 'ur' ? 'آن لائن / آف لائن ڈیٹا ہم آہنگی' : 'Online / Offline sync'}
-                    </div>
-                  </div>
-                  <SyncStatusBadge 
-                    lang={lang} 
-                    userEmail={userEmail} 
-                    onSyncTrigger={onSyncOffline} 
-                    onFullResyncTrigger={onFullResync}
-                    onSignIn={() => {
-                      handleCloseMenu();
-                      if (onSignIn) onSignIn();
-                    }} 
-                  />
-                </div>
-
-                {/* AUTHENTICATED ACCOUNT CONTROL CARD (Or Guest Sign In Card) */}
-                {userEmail ? (
-                  <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs">
-                    <div className="space-y-3 text-left">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-[#1e3a68] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                            {userEmail.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#4a4a35] dark:text-slate-100 max-w-[170px] truncate">{userEmail}</div>
-                            {isOwnerUser ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-bold text-[10px] border border-amber-300 dark:border-amber-700/60 mt-0.5">
-                                <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                <span>{lang === 'ur' ? 'آنر (فعال)' : 'Owner (Active)'}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800/60 text-[10px] font-bold mt-0.5">
-                                <Truck className="w-3 h-3 text-[#3B82F6] dark:text-blue-400" />
-                                <span>
-                                  {canManageBranchStaff
-                                    ? (lang === 'ur' ? 'برانچ ایڈمن' : 'Branch Admin')
-                                    : activeBranch
-                                    ? (lang === 'ur' ? 'برانچ صارف' : 'Branch Staff')
-                                    : (lang === 'ur' ? 'ایپ صارف' : 'App User')}
-                                </span>
-                              </span>
-                            )}
-                            {activeBranch && (
-                              <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
-                                <Building2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                <span>{lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {onOpenBiltyAccess && isOwnerUser && (
-                        <button
-                          onClick={() => {
-                            handleCloseMenu();
-                            onOpenBiltyAccess();
-                          }}
-                          className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-[#b58b28] hover:from-amber-600 hover:to-[#96721f] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all border border-amber-300/40"
-                        >
-                          <Crown className="w-4 h-4 text-amber-100" />
-                          <span>{lang === 'ur' ? 'آنر کنٹرول پینل (بلٹی رسائی)' : 'Owner Control Panel'}</span>
-                        </button>
-                      )}
-
-                      {!isOwnerUser && canManageBranchStaff && onOpenBranchStaffModal && (
-                        <button
-                          onClick={() => {
-                            handleCloseMenu();
-                            onOpenBranchStaffModal();
-                          }}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#0f2942] hover:bg-[#1a3a5c] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all border border-[#1a3a5c]"
-                        >
-                          <Users className="w-4 h-4 text-amber-400" />
-                          <span>{lang === 'ur' ? 'برانچ اسٹاف مینیج کریں' : 'Manage Branch Staff'}</span>
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          handleCloseMenu();
-                          onSignOut();
-                        }}
-                        className="w-full py-2 px-3 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-600 dark:text-red-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer border border-red-200 dark:border-red-900/50 transition-colors"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>{lang === 'ur' ? 'لاگ آؤٹ کریں' : 'Sign Out Account'}</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          handleCloseMenu();
-                          pushUserActivatedBackSlot('header:account-delete');
-                          setShowAccountDeletionModal(true);
-                        }}
-                        className="w-full py-2 px-3 rounded-xl bg-gray-50 dark:bg-[#1a1c22] hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-500 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border border-gray-200 dark:border-[#2d313b] hover:border-red-200 dark:hover:border-red-900/50 transition-all"
-                      >
-                        <Trash2 className="w-3 h-3 text-red-500 dark:text-red-400" />
-                        <span>{lang === 'ur' ? 'اکاؤنٹ ڈیلیٹ کی درخواست (30 دن کی مہلت)' : 'Request Account Deletion'}</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
+                {/* GUEST SIGN IN CARD AT TOP WHEN SIGNED OUT */}
+                {!userEmail && (
                   <div className="p-4 rounded-3xl bg-gradient-to-br from-[#162a4d] to-[#1e3a68] text-white shadow-md border border-[#162a4d]/20 space-y-3">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-900 flex items-center justify-center font-bold shadow-xs shrink-0">
                         <LogIn className="w-5 h-5 text-slate-900" />
                       </div>
-                      <div className="text-left flex-1 min-w-0">
+                      <div className="text-start flex-1 min-w-0">
                         <div className="font-serif font-bold text-sm text-white">
                           {lang === 'ur' ? 'اکاؤنٹ لاگ ان / سائن ان' : 'Account Sign In'}
                         </div>
@@ -648,87 +510,8 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 </div>
 
-
-                {/* Notifications Control (Opens Settings, Permissions & Alerts Modal) */}
-                <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs relative shrink-0">
-                      <Bell className="w-5 h-5 text-[#8b9d77] dark:text-emerald-400" />
-                      {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[9px] font-bold flex items-center justify-center">
-                          {unreadCount}
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white truncate">{lang === 'ur' ? 'نوٹیفیکیشنز' : 'Notifications'}</div>
-                      <div className="text-[11px] text-[#8e8e75] dark:text-slate-400 truncate">
-                        {lang === 'ur'
-                          ? `سیٹنگز و اجازتیں • ${unreadCount} نئے الرٹس`
-                          : `Settings & alerts • ${unreadCount} unread`}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleCloseMenu();
-                      pushUserActivatedBackSlot('header:notif-settings');
-                      setShowNotifSettingsModal(true);
-                    }}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#f0f0e4] dark:bg-[#22252c] hover:bg-[#e2e2d5] dark:hover:bg-[#2d313b] text-[#5a5a40] dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition-all"
-                  >
-                    <Settings className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400" />
-                    <span>{lang === 'ur' ? 'سیٹنگز' : 'Settings'}</span>
-                  </button>
-                </div>
-
-                {/* EXPORT DATA & PRIVACY CONTROLS CARD */}
-                <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] space-y-2.5 shadow-2xs">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs text-[#1e3a68] dark:text-amber-400 shrink-0">
-                      <Shield className="w-5 h-5 text-[#c59b27]" />
-                    </div>
-                    <div>
-                      <div className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white">
-                        {lang === 'ur' ? 'ڈیٹا بیک اپ و پرائیویسی' : 'Export & Privacy'}
-                      </div>
-                      <div className="text-[11px] text-[#8e8e75] dark:text-slate-400">
-                        {lang === 'ur' ? 'شناختی کارڈ ماسکنگ اور CSV / JSON ڈاؤن لوڈ' : 'CNIC masking, CSV and JSON backups'}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      handleCloseMenu();
-                      pushUserActivatedBackSlot('header:export-privacy');
-                      setShowExportPrivacyModal(true);
-                    }}
-                    className="w-full py-2.5 px-3 bg-[#1e3a68] hover:bg-[#162a4d] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
-                  >
-                    <Shield className="w-4 h-4 text-[#c59b27]" />
-                    <span>{lang === 'ur' ? 'ایکسپورٹ پرائیویسی مینیو کھولیں' : 'Open Export Privacy Controls'}</span>
-                  </button>
-                </div>
-
-                {/* NATIVE APP STATUS OR PWA INSTALL CARD */}
-                {isNativeApp() ? (
-                  <div className="p-4 rounded-3xl bg-emerald-50/90 dark:bg-[#15231c] border border-emerald-200 dark:border-emerald-800/60 space-y-2 shadow-2xs">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-2xl bg-white dark:bg-[#1a2e24] border border-emerald-200 dark:border-emerald-800/60 shadow-2xs text-emerald-800 dark:text-emerald-400 shrink-0">
-                        <Shield className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                      </div>
-                      <div>
-                        <div className="font-serif font-bold text-sm text-emerald-950 dark:text-emerald-200">
-                          {lang === 'ur' ? 'ڈرائیور دوست (آفیشل اینڈرائیڈ ایپ)' : 'Driver Dost (Official App)'}
-                        </div>
-                        <div className="text-[11px] text-emerald-700 dark:text-emerald-400/90">
-                          {lang === 'ur' ? `ورژن ${APP_VERSION} • فعال و مستند` : `Version ${APP_VERSION} • Verified Native App`}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
+                {/* WEB PWA INSTALL CARD (Omitted in native app; version already in footer) */}
+                {!isNativeApp() && (
                   <div className="p-4 rounded-3xl bg-blue-50/90 dark:bg-[#141e2e] border border-blue-200 dark:border-blue-800/60 space-y-2.5 shadow-2xs">
                     <div className="flex items-center gap-3">
                       <div className="p-2.5 rounded-2xl bg-white dark:bg-[#19273d] border border-blue-200 dark:border-blue-800/60 shadow-2xs text-[#1e3a68] dark:text-blue-300 shrink-0">
@@ -756,106 +539,165 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 )}
 
-                {/* PRIVACY POLICY & COMPLIANCE BUTTON */}
+                {/* PRIVACY POLICY & DATA SECURITY PAGE LINK */}
                 <button
+                  type="button"
                   onClick={() => {
                     handleCloseMenu();
-                    pushUserActivatedBackSlot('header:privacy');
-                    setShowPrivacyPolicyModal(true);
+                    onNavigate?.('privacy');
                   }}
-                  className="w-full p-3.5 rounded-3xl bg-emerald-50/80 dark:bg-[#15231c] hover:bg-emerald-100/80 dark:hover:bg-[#1b2f25] border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs text-left cursor-pointer transition-all group active:scale-[0.98]"
+                  className="w-full p-3.5 rounded-3xl bg-emerald-50/80 dark:bg-[#15231c] hover:bg-emerald-100/80 dark:hover:bg-[#1b2f25] border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs text-start cursor-pointer transition-all group active:scale-[0.98]"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="p-2 rounded-xl bg-emerald-100 dark:bg-[#1a2e24] text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0 group-hover:scale-105 transition-transform">
                         <Shield className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="font-serif font-bold text-xs text-emerald-950 dark:text-emerald-200 group-hover:text-emerald-800 dark:group-hover:text-emerald-100 transition-colors">
                           {lang === 'ur' ? 'پرائیویسی پالیسی و ڈیٹا سیکیورٹی' : 'Privacy Policy & Data Security'}
                         </div>
-                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400/90 font-sans">
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400/90 font-sans truncate">
                           {lang === 'ur' ? 'ڈیٹا کے تحفظ اور استعمال کے اصول' : 'User data protection, encryption & compliance'}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 rtl:rotate-180 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </button>
 
-                {/* LAST ITEM: ABOUT US & CONTACT INFORMATION BUTTON */}
+                {/* ABOUT US & CONTACT US PAGE LINK (No address/phone displayed inside sidebar) */}
                 <button
+                  type="button"
                   onClick={() => {
                     handleCloseMenu();
-                    pushUserActivatedBackSlot('header:about');
-                    setShowAboutModal(true);
+                    onNavigate?.('about');
                   }}
-                  className="w-full p-4 rounded-3xl bg-gradient-to-r from-blue-50/80 via-[#fdfbf7] to-[#f7f5ed] dark:from-[#131d2e] dark:via-[#16181e] dark:to-[#121316] border border-blue-200/80 dark:border-[#2d313b] hover:border-blue-300 dark:hover:border-blue-500/50 shadow-2xs text-left cursor-pointer transition-all group active:scale-[0.98]"
+                  className="w-full p-4 rounded-3xl bg-gradient-to-r from-blue-50/80 via-[#fdfbf7] to-[#f7f5ed] dark:from-[#131d2e] dark:via-[#16181e] dark:to-[#121316] border border-blue-200/80 dark:border-[#2d313b] hover:border-blue-300 dark:hover:border-blue-500/50 shadow-2xs text-start cursor-pointer transition-all group active:scale-[0.98]"
                 >
-                  <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-[#262a34]">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 shrink-0 group-hover:scale-105 transition-transform">
                         <Building2 className="w-4 h-4" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="font-serif font-bold text-sm text-[#1e3a68] dark:text-blue-200 group-hover:text-blue-700 dark:group-hover:text-blue-100 transition-colors">
                           {lang === 'ur' ? 'ہمارے بارے میں اور رابطہ' : 'About Us & Contact Us'}
                         </div>
-                        <p className="text-[10px] text-[#8e8e75] dark:text-slate-400 font-sans">
-                          {lang === 'ur' ? 'مکمل تفصیلات اور دفتر کی معلومات' : 'Company profile, services & office address'}
+                        <p className="text-[10px] text-[#8e8e75] dark:text-slate-400 font-sans truncate">
+                          {lang === 'ur' ? 'کمپنی پروفائل، فلیٹ، سروسز اور رابطہ' : 'Company profile, services, fleet & contact page'}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-blue-500 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-
-                  <div className="space-y-1.5 pt-2 text-xs text-[#5a5a40] dark:text-slate-300 font-sans">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[#1e3a68] dark:text-emerald-400">
-                      <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="dir-ltr font-bold">0300-5370443, 0339-5370443</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] text-[#6b6b55] dark:text-slate-300">
-                      <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="truncate">
-                        {lang === 'ur' ? 'اوکاڑہ بائی پاس، نزد 466 چوک، سمندری' : 'Okara Bypass, Near 466 Chock, Samundri'}
-                      </span>
-                    </div>
+                    <ChevronRight className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0 rtl:rotate-180 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </button>
+
+                {/* SIGNED-IN GOOGLE ACCOUNT SECTION AT THE END OF SIDEBAR MENU */}
+                {userEmail && (
+                  <div className="p-4 rounded-3xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs">
+                    <div className="space-y-3 text-left">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-[#1e3a68] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                            {userEmail.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#4a4a35] dark:text-slate-100 max-w-[200px] truncate">{userEmail}</div>
+                            {isOwnerUser ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-bold text-[10px] border border-amber-300 dark:border-amber-700/60 mt-0.5">
+                                <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                                <span>{lang === 'ur' ? 'آنر (فعال)' : 'Owner (Active)'}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800/60 text-[10px] font-bold mt-0.5">
+                                <Truck className="w-3 h-3 text-[#3B82F6] dark:text-blue-400" />
+                                <span>
+                                  {canManageBranchStaff
+                                    ? (lang === 'ur' ? 'برانچ ایڈمن' : 'Branch Admin')
+                                    : activeBranch
+                                    ? (lang === 'ur' ? 'برانچ صارف' : 'Branch Staff')
+                                    : (lang === 'ur' ? 'ایپ صارف' : 'App User')}
+                                </span>
+                              </span>
+                            )}
+                            {activeBranch && (
+                              <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
+                                <Building2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                                <span>{lang === 'ur' ? activeBranch.nameUr : activeBranch.nameEn}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {onOpenBiltyAccess && isOwnerUser && (
+                        <button
+                          onClick={() => {
+                            handleCloseMenu();
+                            onOpenBiltyAccess();
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-[#b58b28] hover:from-amber-600 hover:to-[#96721f] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all border border-amber-300/40"
+                        >
+                          <Crown className="w-4 h-4 text-amber-100" />
+                          <span>{lang === 'ur' ? 'آنر کنٹرول پینل (بلٹی رسائی)' : 'Owner Control Panel'}</span>
+                        </button>
+                      )}
+
+                      {!isOwnerUser && canManageBranchStaff && onOpenBranchStaffModal && (
+                        <button
+                          onClick={() => {
+                            handleCloseMenu();
+                            onOpenBranchStaffModal();
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-[#0f2942] hover:bg-[#1a3a5c] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all border border-[#1a3a5c]"
+                        >
+                          <Users className="w-4 h-4 text-amber-400" />
+                          <span>{lang === 'ur' ? 'برانچ اسٹاف مینیج کریں' : 'Manage Branch Staff'}</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => {
+                          handleCloseMenu();
+                          onSignOut();
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-600 dark:text-red-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer border border-red-200 dark:border-red-900/50 transition-colors"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>{lang === 'ur' ? 'لاگ آؤٹ کریں' : 'Sign Out Account'}</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          handleCloseMenu();
+                          pushUserActivatedBackSlot('header:account-delete');
+                          setShowAccountDeletionModal(true);
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-gray-50 dark:bg-[#1a1c22] hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-500 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer border border-gray-200 dark:border-[#2d313b] hover:border-red-200 dark:hover:border-red-900/50 transition-all"
+                      >
+                        <Trash2 className="w-3 h-3 text-red-500 dark:text-red-400" />
+                        <span>{lang === 'ur' ? 'اکاؤنٹ ڈیلیٹ کی درخواست (30 دن کی مہلت)' : 'Request Account Deletion'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               </div>
             </div>
 
-            {/* Drawer Footer */}
-            <div className="p-4 bg-[#f0f0e4] dark:bg-[#16181e] border-t border-[#ecece0] dark:border-[#2d313b] text-center text-xs text-[#8e8e75] dark:text-slate-400">
-              {lang === 'ur'
-                ? `ڈرائیور دوست · پاکستان لاجسٹکس و ٹرانسپورٹ مینیجر v${APP_VERSION}`
-                : `Driver Dost · Pakistan Logistics & Transport Manager v${APP_VERSION}`}
+            {/* Two-Line Drawer Footer */}
+            <div className="p-4 bg-[#f0f0e4] dark:bg-[#16181e] border-t border-[#ecece0] dark:border-[#2d313b] text-center text-xs text-[#8e8e75] dark:text-slate-400 space-y-1">
+              <div className="font-medium text-[#5a5a40] dark:text-slate-200">
+                Made with ❤️ For Transporters
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-[#7a7a60] dark:text-slate-400">
+                {lang === 'ur' ? `ایپ ورژن v${APP_VERSION}` : `App Version v${APP_VERSION}`}
+              </div>
             </div>
           </div>
         </div>
       )}
-
-      {/* About Us & Contact Details Modal */}
-      <AboutUsModal
-        isOpen={showAboutModal}
-        onClose={() => setShowAboutModal(false)}
-        lang={lang}
-      />
-
-      {/* Official Privacy Policy & Security Compliance Modal */}
-      <PrivacyPolicyModal
-        isOpen={showPrivacyPolicyModal}
-        onClose={() => setShowPrivacyPolicyModal(false)}
-        lang={lang}
-      />
-
-      {/* Data Export & Privacy Controls Modal */}
-      <ExportPrivacyModal
-        isOpen={showExportPrivacyModal}
-        onClose={() => setShowExportPrivacyModal(false)}
-        lang={lang}
-      />
 
       {/* Account Deletion Modal (30-day Grace Period) */}
       <AccountDeletionModal
@@ -1078,28 +920,47 @@ export const Header: React.FC<HeaderProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onMarkAllRead}
-                    className="min-h-[44px] px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-mono flex items-center gap-1 cursor-pointer"
-                    title="Mark all as read"
-                  >
-                    <CheckCheck className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400" />
-                    <span>{lang === 'ur' ? 'صاف کریں' : 'Clear'}</span>
-                  </button>
-                )}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotifs(false);
+                    pushUserActivatedBackSlot('header:notif-settings');
+                    setShowNotifSettingsModal(true);
+                  }}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 rounded-full cursor-pointer transition-colors"
+                  title={lang === 'ur' ? 'نوٹیفیکیشن سیٹنگز' : 'Notification Settings'}
+                  aria-label={lang === 'ur' ? 'نوٹیفیکیشن سیٹنگز' : 'Notification Settings'}
+                >
+                  <Settings className="w-5 h-5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowNotifs(false)}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/70 hover:text-white rounded-full cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 rounded-full cursor-pointer transition-colors"
                   aria-label={lang === 'ur' ? 'بند کریں' : 'Close Alerts'}
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
+
+            {unreadCount > 0 && (
+              <div className="px-4 py-2 bg-[#f5f3e8] dark:bg-[#1a1c22] border-b border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[11px] font-bold text-[#5a5a40] dark:text-slate-300">
+                  {lang === 'ur' ? `${unreadCount} نئے الرٹس` : `${unreadCount} unread alerts`}
+                </span>
+                <button
+                  type="button"
+                  onClick={onMarkAllRead}
+                  className="min-h-[38px] px-3 py-1 rounded-xl bg-white dark:bg-[#22252c] hover:bg-[#eae8db] dark:hover:bg-[#2d313b] border border-[#dcdac8] dark:border-[#373c48] text-[#4a4a35] dark:text-slate-100 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                  title="Mark all as read"
+                >
+                  <CheckCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                  <span>{lang === 'ur' ? 'تمام صاف کریں' : 'Clear Notifications'}</span>
+                </button>
+              </div>
+            )}
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3 bg-[#fdfbf7] dark:bg-[#121316]">
               {notifications.length === 0 ? (

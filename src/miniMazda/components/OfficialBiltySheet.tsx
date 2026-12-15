@@ -472,7 +472,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.6] text-[#dc2626]">
                       از:
                     </span>
-                    <span className="min-w-0 flex-1 break-words text-center font-sans text-[14.5px] font-bold leading-[1.4] text-slate-900">
+                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.fromCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
                       {bilty.fromCity || ''}
                     </span>
                   </div>
@@ -480,7 +480,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.6] text-[#dc2626]">
                       تا:
                     </span>
-                    <span className="min-w-0 flex-1 break-words text-center font-sans text-[14.5px] font-bold leading-[1.4] text-slate-900">
+                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.toCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
                       {bilty.toCity || ''}
                     </span>
                   </div>
@@ -520,7 +520,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                       <div>اور موبائل نمبر:</div>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                      <div className="min-h-[19px] break-words border-b border-slate-700 text-center font-sans text-[14px] font-bold leading-[1.35] text-slate-900">
+                      <div className={`min-h-[19px] break-words whitespace-normal border-b border-slate-700 text-center font-sans font-bold leading-[1.35] text-slate-900 ${(bilty.driverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}>
                         {bilty.driverName || ''}
                       </div>
                       <div
@@ -542,7 +542,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                 </span>
                 <span
                   data-testid="wmm-sender-display"
-                  className="min-h-[22px] min-w-0 flex-1 break-words border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14px] font-bold leading-[1.4] text-slate-900"
+                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.senderName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
                 >
                   {hasSenderDetails && (
                     <>
@@ -569,7 +569,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                 </span>
                 <span
                   data-testid="wmm-receiver-display"
-                  className="min-h-[22px] min-w-0 flex-1 break-words border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans text-[14px] font-bold leading-[1.4] text-slate-900"
+                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.receiverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
                 >
                   {hasReceiverDetails && (
                     <>

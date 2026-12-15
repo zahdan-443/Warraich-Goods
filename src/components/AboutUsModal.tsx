@@ -36,7 +36,7 @@ export const AboutUsModal: React.FC<AboutUsModalProps> = ({
   if (!isOpen) return null;
 
   const isUr = lang === 'ur';
-  const phoneNums = "0300-5370443, 0339-5370443";
+  const phoneNums = "0300-5370443";
 
   return (
     <div
@@ -253,7 +253,7 @@ export const AboutUsModal: React.FC<AboutUsModalProps> = ({
                 <div>
                   <span className="text-[11px] text-[#8e8e75] dark:text-slate-400 block">{isUr ? 'ہیڈ آفس پتہ:' : 'Head Office Address:'}</span>
                   <span className="font-bold text-[#4a4a35] dark:text-slate-100 text-xs sm:text-sm leading-relaxed">
-                    {isUr ? 'اوکاڑہ بائی پاس، نزد 466 چوک، سمندری، ضلع فیصل آباد' : 'Okara Bypass, Near 466 Chock, Samundri, Faisalabad'}
+                    {isUr ? 'اوکاڑہ - فیصل آباد روڈ، نزد 466 چوک، اشرف آباد، سمندری' : 'Okara - Faisalabad Rd, near 466 Chowk, Ashrafabad, Samundri'}
                   </span>
                 </div>
               </div>

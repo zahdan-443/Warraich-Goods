@@ -254,6 +254,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         key: 'driverName',
         label: t.driverName,
         type: 'text',
+        multiline: true,
         placeholder: lang === 'ur' ? 'ڈرائیور کا نام' : 'Driver name',
         renderExtra: (_vals, setVals) =>
           drivers.length > 0 ? (
@@ -325,18 +326,21 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         key: 'fromCity',
         label: t.fromCity,
         type: 'text',
+        multiline: true,
         placeholder: lang === 'ur' ? 'مریدوالا / سمندری' : 'Samundri / Muridwala',
       },
       {
         key: 'toCity',
         label: t.toCity,
         type: 'text',
+        multiline: true,
         placeholder: lang === 'ur' ? 'راولپنڈی / لاہور' : 'Lahore / Rawalpindi',
       },
       {
         key: 'senderName',
         label: t.senderName,
         type: 'text',
+        multiline: true,
         placeholder: lang === 'ur' ? 'بھیجنے والے کا نام / پتہ' : 'Sender name or address',
       },
       {
@@ -366,6 +370,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         key: 'receiverName',
         label: t.receiverName,
         type: 'text',
+        multiline: true,
         placeholder: lang === 'ur' ? 'وصول کرنے والے کا نام' : 'Receiver name',
       },
       {
@@ -395,6 +400,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         key: 'packagesCount',
         label: t.tadadLabel,
         type: 'text',
+        multiline: true,
         placeholder: t.tadadPlaceholder,
         presets:
           lang === 'ur'
@@ -419,6 +425,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         key: 'weight',
         label: t.wazanLabel,
         type: 'text',
+        multiline: true,
         placeholder: t.wazanPlaceholder,
       },
       {
@@ -1003,7 +1010,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                         <td className="px-3 py-2.5 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
                           {b.date || '—'}
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
+                        <td className="max-w-[240px] break-words whitespace-normal px-3 py-2.5">
                           <div className="font-medium text-slate-900">
                             {b.fromCity || '—'} → {b.toCity || '—'}
                           </div>
@@ -1011,19 +1018,19 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                             {b.senderName || '—'} / {b.receiverName || '—'}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
+                        <td className="max-w-[200px] break-words whitespace-normal px-3 py-2.5">
                           <div className="font-mono text-xs font-semibold text-slate-900">
                             {b.gariNumber || '—'}
                           </div>
                           <div className="text-xs text-slate-500">{b.driverName || '—'}</div>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
+                        <td className="max-w-[240px] break-words whitespace-normal px-3 py-2.5">
                           <div className="text-slate-800">{b.goodsDescription || '—'}</div>
                           <div className="text-xs text-slate-500">
                             {b.packagesCount} {b.weight ? `· ${b.weight}` : ''}
                           </div>
                           {b.notes && (
-                            <div className="max-w-[220px] break-words whitespace-normal text-[11px] text-slate-400">
+                            <div className="mt-0.5 text-[11px] text-slate-400">
                               {b.notes}
                             </div>
                           )}

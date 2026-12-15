@@ -19,6 +19,7 @@ export interface WizardStepConfig {
   key: string;
   label: string;
   type: 'text' | 'tel' | 'number' | 'date' | 'select' | 'textarea';
+  multiline?: boolean;
   placeholder?: string;
   presets?: WizardOption[];
   selectOptions?: WizardOption[];
@@ -66,11 +67,24 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
     ? 100
     : Math.round(((stepIndex + 1) / Math.max(1, steps.length)) * 100);
 
+  const isMultilineText =
+    activeStep?.type === 'text' && (Boolean(activeStep.multiline) || !activeStep.formatInput);
+  const currentFieldValue = activeStep ? (values[activeStep.key] ?? '') : '';
+
   useEffect(() => {
     if (!inReview && inputRef.current) {
       inputRef.current.focus();
     }
   }, [stepIndex, inReview]);
+
+  useEffect(() => {
+    if (!inReview && inputRef.current instanceof HTMLTextAreaElement) {
+      const el = inputRef.current;
+      el.style.height = 'auto';
+      const minH = activeStep?.type === 'textarea' ? 116 : 60;
+      el.style.height = `${Math.max(minH, el.scrollHeight)}px`;
+    }
+  }, [stepIndex, inReview, currentFieldValue, activeStep?.type]);
 
   const goNext = () => {
     if (stepIndex + 1 < steps.length) {
@@ -98,7 +112,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && activeStep?.type !== 'textarea') {
+    if (e.key === 'Enter' && !e.shiftKey && activeStep?.type !== 'textarea') {
       e.preventDefault();
       goNext();
     }
@@ -170,21 +184,23 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   </option>
                 ))}
               </select>
-            ) : activeStep.type === 'textarea' ? (
+            ) : activeStep.type === 'textarea' || isMultilineText ? (
               <textarea
                 ref={(el) => {
                   inputRef.current = el;
                 }}
-                rows={4}
+                rows={activeStep.type === 'textarea' ? 4 : 2}
                 value={values[activeStep.key] ?? ''}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const rawNext = e.target.value;
                   setValues((prev) => ({
                     ...prev,
-                    [activeStep.key]: e.target.value,
-                  }))
-                }
+                    [activeStep.key]: rawNext,
+                  }));
+                }}
+                onKeyDown={handleKeyDown}
                 placeholder={activeStep.placeholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
+                className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium leading-[1.65] text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
               />
             ) : (
               <input

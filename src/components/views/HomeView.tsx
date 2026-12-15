@@ -41,7 +41,6 @@ import {
 } from 'lucide-react';
 import { HomeWeatherFuelCard } from '../HomeWeatherFuelCard';
 import { TermsModal } from '../TermsModal';
-import { PrivacyPolicyModal } from '../PrivacyPolicyModal';
 import { TollCalculatorModal } from '../TollCalculatorModal';
 import { checkExpiringDocuments, processExpiryNotifications, ExpiringDocumentItem } from '../../utils/documentExpiry';
 import { resolveEffectiveCompanyDetails } from '../../utils/addaBillingStorage';
@@ -285,7 +284,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const t = DICTIONARY[lang];
   const [showRecentLogs, setShowRecentLogs] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
-  const [showHomePrivacyModal, setShowHomePrivacyModal] = useState(false);
   const [showSafarDiaryModal, setShowSafarDiaryModal] = useState(false);
   const [showTollCalculatorModal, setShowTollCalculatorModal] = useState(false);
 
@@ -332,10 +330,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   useEffect(() => {
     const handleBack = (e: Event) => {
       if (e.defaultPrevented) return;
-      if (showHomePrivacyModal) {
-        setShowHomePrivacyModal(false);
-        e.preventDefault();
-      } else if (showTermsModal) {
+      if (showTermsModal) {
         setShowTermsModal(false);
         e.preventDefault();
       } else if (showTollCalculatorModal) {
@@ -351,7 +346,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
     window.addEventListener('app-back-button', handleBack);
     return () => window.removeEventListener('app-back-button', handleBack);
-  }, [showTollCalculatorModal, showSafarDiaryModal, showRecentLogs, showTermsModal, showHomePrivacyModal]);
+  }, [showTollCalculatorModal, showSafarDiaryModal, showRecentLogs, showTermsModal]);
 
   const openModalWithHistory = (setter: React.Dispatch<React.SetStateAction<boolean>>) => {
     pushUserActivatedBackSlot('home:modal');
@@ -789,7 +784,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
 
         {/* Merged Date, Live Weather & Pakistan POL Rates Monitor (Minimalist & Beautiful) */}
-        <HomeWeatherFuelCard lang={lang} onApplyRates={onLogFuelPrice ? (diesel, petrol, cng) => { onLogFuelPrice(typeof diesel === 'number' ? diesel : (diesel ? Number(diesel) : undefined), typeof petrol === 'number' ? petrol : (petrol ? Number(petrol) : undefined), typeof cng === 'number' ? cng : (cng ? Number(cng) : undefined)); } : undefined} onOpenTerms={() => openModalWithHistory(setShowTermsModal)} onOpenPrivacy={() => openModalWithHistory(setShowHomePrivacyModal)} />
+        <HomeWeatherFuelCard lang={lang} onApplyRates={onLogFuelPrice ? (diesel, petrol, cng) => { onLogFuelPrice(typeof diesel === 'number' ? diesel : (diesel ? Number(diesel) : undefined), typeof petrol === 'number' ? petrol : (petrol ? Number(petrol) : undefined), typeof cng === 'number' ? cng : (cng ? Number(cng) : undefined)); } : undefined} onOpenTerms={() => openModalWithHistory(setShowTermsModal)} onOpenPrivacy={() => onNavigate('privacy')} />
 
       </div>
 
@@ -952,15 +947,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
       />
 
 
-      {/* Terms and Privacy Modals for Store Policy Compliance */}
+      {/* Terms Modal for Store Policy Compliance */}
       <TermsModal
         isOpen={showTermsModal}
         onClose={() => setShowTermsModal(false)}
-        lang={lang}
-      />
-      <PrivacyPolicyModal
-        isOpen={showHomePrivacyModal}
-        onClose={() => setShowHomePrivacyModal(false)}
         lang={lang}
       />
     </div>

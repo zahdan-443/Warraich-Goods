@@ -215,31 +215,25 @@ export async function generateDriverRegisterPdfBlob(
   }
   const t = TRANSLATIONS[lang];
   const isRtl = lang === 'ur';
-  const rowsPerPage = 24;
-  const totalPages = Math.max(1, Math.ceil(drivers.length / rowsPerPage));
+  const tableW = PAGE_W - MARGIN * 2;
+  const cols = [
+    { label: t.date, w: 120 },
+    { label: t.gariNumber, w: 130 },
+    { label: t.gariFeet, w: 80 },
+    { label: t.city, w: 140 },
+    { label: t.driverName, w: 210 },
+    { label: t.mobileNumber, w: 155 },
+    { label: t.weightCapacity, w: 147 },
+    { label: t.status, w: 130 },
+  ];
   const canvases: HTMLCanvasElement[] = [];
 
-  const cols = [
-    { key: 'date', label: t.date, w: 125 },
-    { key: 'gari', label: t.gariNumber, w: 150 },
-    { key: 'feet', label: t.gariFeet, w: 135 },
-    { key: 'city', label: t.city, w: 155 },
-    { key: 'driver', label: t.driverName, w: 175 },
-    { key: 'mobile', label: t.mobileNumber, w: 165 },
-    { key: 'wazan', label: t.weightCapacity, w: 110 },
-    { key: 'status', label: t.status, w: 97 },
-  ];
-
-  for (let p = 0; p < totalPages; p++) {
-    const { canvas, ctx } = createPageCanvas(lang);
-    let y = drawLetterhead(ctx, settings, lang, t.driverPageTitle, filterSummary);
-
-    const tableW = PAGE_W - MARGIN * 2;
+  const drawTableHeader = (ctx: CanvasRenderingContext2D, yStart: number) => {
     ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(MARGIN, y, tableW, 44);
+    ctx.fillRect(MARGIN, yStart, tableW, 44);
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(MARGIN, y, tableW, 44);
+    ctx.strokeRect(MARGIN, yStart, tableW, 44);
 
     ctx.fillStyle = '#0f172a';
     ctx.font = getFont(lang, 700, 17);
@@ -247,22 +241,20 @@ export async function generateDriverRegisterPdfBlob(
     for (const col of cols) {
       ctx.textAlign = isRtl ? 'right' : 'left';
       const padX = isRtl ? curX - 10 : curX + 10;
-      ctx.fillText(fitText(ctx, col.label, col.w - 16), padX, y + 22);
+      ctx.fillText(fitText(ctx, col.label, col.w - 16), padX, yStart + 22);
       curX += isRtl ? -col.w : col.w;
     }
-    y += 44;
+    return yStart + 44;
+  };
 
-    const slice = drivers.slice(p * rowsPerPage, (p + 1) * rowsPerPage);
-    slice.forEach((d, idx) => {
-      const rowH = 52;
-      if (idx % 2 === 1) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(MARGIN, y, tableW, rowH);
-      }
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(MARGIN, y, tableW, rowH);
+  let pageObj = createPageCanvas(lang);
+  let y = drawLetterhead(pageObj.ctx, settings, lang, t.driverPageTitle, filterSummary);
+  y = drawTableHeader(pageObj.ctx, y);
 
+  if (drivers.length === 0) {
+    canvases.push(pageObj.canvas);
+  } else {
+    drivers.forEach((d, idx) => {
       const capText = d.weightCapacity
         ? `${d.weightCapacity} ${translateUnit(d.weightUnit, lang)}`
         : '—';
@@ -277,25 +269,61 @@ export async function generateDriverRegisterPdfBlob(
         translateDriverStatus(d.status, lang),
       ];
 
+      const wrappedCols = cols.map((col, cIdx) => {
+        pageObj.ctx.font =
+          cIdx === 0 || cIdx === 1 || cIdx === 5
+            ? getMonoFont(600, 15.5)
+            : getFont(lang, cIdx === 4 ? 600 : 400, 15.5);
+        return wrapTextLines(pageObj.ctx, vals[cIdx], col.w - 18, 3);
+      });
+      const maxLines = Math.max(1, ...wrappedCols.map((lines) => lines.length));
+      const rowH = Math.max(52, maxLines * 22 + 24);
+
+      if (y + rowH > PAGE_H - 95) {
+        canvases.push(pageObj.canvas);
+        pageObj = createPageCanvas(lang);
+        y = drawLetterhead(pageObj.ctx, settings, lang, t.driverPageTitle, filterSummary);
+        y = drawTableHeader(pageObj.ctx, y);
+      }
+
+      const ctx = pageObj.ctx;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(MARGIN, y, tableW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(MARGIN, y, tableW, rowH);
+
       let cx = isRtl ? PAGE_W - MARGIN : MARGIN;
       cols.forEach((col, cIdx) => {
         ctx.fillStyle = cIdx === 1 || cIdx === 5 ? '#0f172a' : '#334155';
         ctx.font =
           cIdx === 0 || cIdx === 1 || cIdx === 5
-            ? getMonoFont(600, 16)
-            : getFont(lang, cIdx === 4 ? 600 : 400, 16);
+            ? getMonoFont(600, 15.5)
+            : getFont(lang, cIdx === 4 ? 600 : 400, 15.5);
         ctx.textAlign = isRtl ? 'right' : 'left';
         const px = isRtl ? cx - 10 : cx + 10;
-        ctx.fillText(fitText(ctx, vals[cIdx], col.w - 16), px, y + rowH / 2);
+        const lines = wrappedCols[cIdx];
+        const lineStep = 22;
+        const startLineY = y + (rowH - (lines.length - 1) * lineStep) / 2;
+        lines.forEach((line, lIdx) => {
+          ctx.fillText(line, px, startLineY + lIdx * lineStep);
+        });
         cx += isRtl ? -col.w : col.w;
       });
 
       y += rowH;
     });
-
-    drawFooter(ctx, lang, p + 1, totalPages);
-    canvases.push(canvas);
+    canvases.push(pageObj.canvas);
   }
+
+  canvases.forEach((canvas, idx) => {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      drawFooter(ctx, lang, idx + 1, canvases.length);
+    }
+  });
 
   return canvasesToPdfBlob(canvases, 'portrait');
 }
@@ -685,6 +713,32 @@ export async function generateBiltyPdfBlob(
   ) => {
     if (!text) return;
     const rawW = Math.max(1, ctx.measureText(text).width);
+    if (!ltr && rawW > maxWidth * 1.15) {
+      const prevFont = ctx.font;
+      ctx.font = getCleanDataFont(700, 18.5);
+      const wrapped = wrapTextLines(ctx, text, maxWidth, 2);
+      if (wrapped.length >= 2) {
+        ctx.save();
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'center';
+        const lineGap = 19;
+        wrapped.forEach((line, idx) => {
+          const lineW = Math.max(1, ctx.measureText(line).width);
+          const lxScale = lineW > maxWidth ? Math.max(0.68, maxWidth / lineW) : 1;
+          ctx.save();
+          ctx.translate(centerX, yPos - 9 + idx * lineGap);
+          if (lxScale < 1) ctx.scale(lxScale, 1);
+          ctx.fillText(line, 0, 0);
+          ctx.restore();
+        });
+        ctx.restore();
+        ctx.font = prevFont;
+        ctx.direction = 'rtl';
+        return;
+      }
+      ctx.font = prevFont;
+    }
+
     const scaleX = rawW > maxWidth ? Math.max(0.58, maxWidth / rawW) : 1;
     ctx.save();
     ctx.translate(centerX, yPos);
@@ -826,13 +880,14 @@ export async function generateBiltyPdfBlob(
 
     ctx.fillStyle = '#0f172a';
     if (cleanName && cleanPhone) {
-      ctx.font = getCleanDataFont(700, 23.5);
+      const partyFontSize = cleanName.length > 24 ? 19.5 : 23.5;
+      ctx.font = getCleanDataFont(700, partyFontSize);
       const nameW = ctx.measureText(cleanName).width;
       const sepW = ctx.measureText(sepText).width;
       ctx.font = getMonoFont(700, 21.5);
       const phoneW = ctx.measureText(cleanPhone).width;
       const totalW = nameW + sepW + phoneW;
-      const scaleX = totalW > maxW ? Math.max(0.55, maxW / totalW) : 1;
+      const scaleX = totalW > maxW ? Math.max(0.62, maxW / totalW) : 1;
 
       ctx.save();
       ctx.translate(centerX, yPos);
@@ -842,7 +897,7 @@ export async function generateBiltyPdfBlob(
       const spanRight = totalW / 2;
       const spanLeft = -totalW / 2;
 
-      ctx.font = getCleanDataFont(700, 23.5);
+      ctx.font = getCleanDataFont(700, partyFontSize);
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
       ctx.fillText(cleanName, spanRight, 0);
@@ -1376,9 +1431,6 @@ export async function generateRooznamchaPdfBlob(
   }
   const t = TRANSLATIONS[lang];
   const isRtl = lang === 'ur';
-  const rowsPerPage = 22;
-  const totalPages = Math.max(1, Math.ceil(entries.length / rowsPerPage));
-  const canvases: HTMLCanvasElement[] = [];
 
   const cols = [
     { label: t.date, w: 130 },
@@ -1389,46 +1441,15 @@ export async function generateRooznamchaPdfBlob(
     { label: t.amountPKR, w: 180 },
   ];
 
-  for (let p = 0; p < totalPages; p++) {
-    const { canvas, ctx } = createPageCanvas(lang);
-    let y = drawLetterhead(ctx, settings, lang, t.roozPageTitle, dateRangeLabel);
+  const tableW = PAGE_W - MARGIN * 2;
+  const canvases: HTMLCanvasElement[] = [];
 
-    if (p === 0) {
-      const totalW = PAGE_W - MARGIN * 2;
-      const gap = 16;
-      const cardW = (totalW - gap * 3) / 4;
-      const summaries = [
-        { label: t.openingBalance, value: formatCurrencyPKR(openingBalance), color: '#0f172a' },
-        { label: t.totalIncome, value: formatCurrencyPKR(totalIncome), color: '#16a34a' },
-        { label: t.totalExpense, value: formatCurrencyPKR(totalExpense), color: '#dc2626' },
-        { label: t.closingBalance, value: formatCurrencyPKR(closingBalance), color: '#1e3a8a' },
-      ];
-      summaries.forEach((s, idx) => {
-        const bx = isRtl
-          ? PAGE_W - MARGIN - (idx + 1) * cardW - idx * gap
-          : MARGIN + idx * (cardW + gap);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(bx, y, cardW, 84);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, y, cardW, 84);
-        ctx.fillStyle = '#475569';
-        ctx.font = getFont(lang, 600, 15);
-        ctx.textAlign = isRtl ? 'right' : 'left';
-        ctx.fillText(fitText(ctx, s.label, cardW - 24), isRtl ? bx + cardW - 12 : bx + 12, y + 26);
-        ctx.fillStyle = s.color;
-        ctx.font = getMonoFont(700, 22);
-        ctx.fillText(fitText(ctx, s.value, cardW - 24), isRtl ? bx + cardW - 12 : bx + 12, y + 58);
-      });
-      y += 108;
-    }
-
-    const tableW = PAGE_W - MARGIN * 2;
+  const drawRoozTableHeader = (ctx: CanvasRenderingContext2D, yStart: number) => {
     ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(MARGIN, y, tableW, 44);
+    ctx.fillRect(MARGIN, yStart, tableW, 44);
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(MARGIN, y, tableW, 44);
+    ctx.strokeRect(MARGIN, yStart, tableW, 44);
 
     ctx.fillStyle = '#0f172a';
     ctx.font = getFont(lang, 700, 17);
@@ -1436,22 +1457,51 @@ export async function generateRooznamchaPdfBlob(
     for (const col of cols) {
       ctx.textAlign = isRtl ? 'right' : 'left';
       const padX = isRtl ? curX - 10 : curX + 10;
-      ctx.fillText(fitText(ctx, col.label, col.w - 16), padX, y + 22);
+      ctx.fillText(fitText(ctx, col.label, col.w - 16), padX, yStart + 22);
       curX += isRtl ? -col.w : col.w;
     }
-    y += 44;
+    return yStart + 44;
+  };
 
-    const slice = entries.slice(p * rowsPerPage, (p + 1) * rowsPerPage);
-    slice.forEach((e, idx) => {
-      const rowH = 50;
-      if (idx % 2 === 1) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(MARGIN, y, tableW, rowH);
-      }
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(MARGIN, y, tableW, rowH);
+  let pageObj = createPageCanvas(lang);
+  let y = drawLetterhead(pageObj.ctx, settings, lang, t.roozPageTitle, dateRangeLabel);
 
+  {
+    const totalW = PAGE_W - MARGIN * 2;
+    const gap = 16;
+    const cardW = (totalW - gap * 3) / 4;
+    const summaries = [
+      { label: t.openingBalance, value: formatCurrencyPKR(openingBalance), color: '#0f172a' },
+      { label: t.totalIncome, value: formatCurrencyPKR(totalIncome), color: '#16a34a' },
+      { label: t.totalExpense, value: formatCurrencyPKR(totalExpense), color: '#dc2626' },
+      { label: t.closingBalance, value: formatCurrencyPKR(closingBalance), color: '#1e3a8a' },
+    ];
+    summaries.forEach((s, idx) => {
+      const bx = isRtl
+        ? PAGE_W - MARGIN - (idx + 1) * cardW - idx * gap
+        : MARGIN + idx * (cardW + gap);
+      pageObj.ctx.fillStyle = '#f8fafc';
+      pageObj.ctx.fillRect(bx, y, cardW, 84);
+      pageObj.ctx.strokeStyle = '#cbd5e1';
+      pageObj.ctx.lineWidth = 1.5;
+      pageObj.ctx.strokeRect(bx, y, cardW, 84);
+      pageObj.ctx.fillStyle = '#475569';
+      pageObj.ctx.font = getFont(lang, 600, 15);
+      pageObj.ctx.textAlign = isRtl ? 'right' : 'left';
+      pageObj.ctx.fillText(fitText(pageObj.ctx, s.label, cardW - 24), isRtl ? bx + cardW - 12 : bx + 12, y + 26);
+      pageObj.ctx.fillStyle = s.color;
+      pageObj.ctx.font = getMonoFont(700, 22);
+      pageObj.ctx.fillText(fitText(pageObj.ctx, s.value, cardW - 24), isRtl ? bx + cardW - 12 : bx + 12, y + 58);
+    });
+    y += 108;
+  }
+
+  y = drawRoozTableHeader(pageObj.ctx, y);
+
+  if (entries.length === 0) {
+    canvases.push(pageObj.canvas);
+  } else {
+    entries.forEach((e, idx) => {
       const vals = [
         e.date,
         e.type === 'income' ? t.incomeLabel : t.expenseLabel,
@@ -1460,6 +1510,32 @@ export async function generateRooznamchaPdfBlob(
         e.reference || '—',
         formatCurrencyPKR(e.amount),
       ];
+
+      const wrappedCols = cols.map((col, cIdx) => {
+        pageObj.ctx.font =
+          cIdx === 0 || cIdx === 5
+            ? getMonoFont(600, 15.5)
+            : getFont(lang, cIdx === 1 ? 600 : 400, 15.5);
+        return wrapTextLines(pageObj.ctx, vals[cIdx], col.w - 18, 3);
+      });
+      const maxLines = Math.max(1, ...wrappedCols.map((lines) => lines.length));
+      const rowH = Math.max(50, maxLines * 22 + 24);
+
+      if (y + rowH > PAGE_H - 95) {
+        canvases.push(pageObj.canvas);
+        pageObj = createPageCanvas(lang);
+        y = drawLetterhead(pageObj.ctx, settings, lang, t.roozPageTitle, dateRangeLabel);
+        y = drawRoozTableHeader(pageObj.ctx, y);
+      }
+
+      const ctx = pageObj.ctx;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(MARGIN, y, tableW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(MARGIN, y, tableW, rowH);
 
       let cx = isRtl ? PAGE_W - MARGIN : MARGIN;
       cols.forEach((col, cIdx) => {
@@ -1471,19 +1547,29 @@ export async function generateRooznamchaPdfBlob(
             : '#334155';
         ctx.font =
           cIdx === 0 || cIdx === 5
-            ? getMonoFont(600, 16)
-            : getFont(lang, cIdx === 1 ? 600 : 400, 16);
+            ? getMonoFont(600, 15.5)
+            : getFont(lang, cIdx === 1 ? 600 : 400, 15.5);
         ctx.textAlign = isRtl ? 'right' : 'left';
         const px = isRtl ? cx - 10 : cx + 10;
-        ctx.fillText(fitText(ctx, vals[cIdx], col.w - 16), px, y + rowH / 2);
+        const lines = wrappedCols[cIdx];
+        const lineStep = 22;
+        const startLineY = y + (rowH - (lines.length - 1) * lineStep) / 2;
+        lines.forEach((line, lIdx) => {
+          ctx.fillText(line, px, startLineY + lIdx * lineStep);
+        });
         cx += isRtl ? -col.w : col.w;
       });
       y += rowH;
     });
-
-    drawFooter(ctx, lang, p + 1, totalPages);
-    canvases.push(canvas);
+    canvases.push(pageObj.canvas);
   }
+
+  canvases.forEach((canvas, idx) => {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      drawFooter(ctx, lang, idx + 1, canvases.length);
+    }
+  });
 
   return canvasesToPdfBlob(canvases, 'portrait');
 }

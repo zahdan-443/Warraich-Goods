@@ -563,10 +563,16 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     const rootDir = process.cwd();
     const privacyHtml = fs.readFileSync(path.join(rootDir, 'public/privacy.html'), 'utf8');
     const privacyModal = fs.readFileSync(path.join(rootDir, 'src/components/PrivacyPolicyModal.tsx'), 'utf8');
+    const privacyView = fs.readFileSync(path.join(rootDir, 'src/components/views/PrivacyPolicyView.tsx'), 'utf8');
     expect(privacyHtml.toLowerCase()).toContain('bilty');
     expect(privacyHtml).toMatch(/180\s*days|6\s*months/i);
     expect(privacyModal.toLowerCase()).toContain('bilty');
     expect(privacyModal).toMatch(/180\s*days|6\s*months/i);
+    expect(privacyView.toLowerCase()).toContain('bilty');
+    expect(privacyView).toMatch(/180\s*days|6\s*months/i);
+    expect(privacyView).toContain('onOpenContact');
+    expect(privacyView).not.toContain('9. Contact & Support Details');
+    expect(privacyView).not.toContain('9. رابطہ اور سپورٹ کی تفصیلات');
 
     const rules = fs.readFileSync(path.join(rootDir, 'firestore.rules'), 'utf8');
     expect(rules).toContain('match /biltyAttachments/{attachmentId}');

@@ -189,6 +189,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       key: 'category',
       label: t.category,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'کیٹیگری منتخب کریں یا لکھیں' : 'Select or type category',
       presets: allCategoryOptions,
       formatReviewValue: (val) => (val ? translateCategory(val, lang) : ''),
@@ -197,12 +198,14 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
       key: 'description',
       label: t.description,
       type: 'text',
+      multiline: true,
       placeholder: lang === 'ur' ? 'تفصیل درج کریں' : 'Details / party name',
     },
     {
       key: 'reference',
       label: t.reference,
       type: 'text',
+      multiline: true,
       placeholder: '#300 / LES-4521',
     },
     {
@@ -792,13 +795,13 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                             {entry.type === 'income' ? t.incomeLabel : t.expenseLabel}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-medium text-slate-800 whitespace-nowrap">
+                        <td className="max-w-[160px] break-words whitespace-normal px-4 py-2.5 font-medium text-slate-800">
                           {translateCategory(entry.category, lang)}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-700">
+                        <td className="max-w-[240px] break-words whitespace-normal px-4 py-2.5 text-slate-700">
                           {entry.description || '—'}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">
+                        <td className="max-w-[160px] break-words whitespace-normal px-4 py-2.5 font-mono text-xs text-slate-600">
                           {entry.reference || '—'}
                         </td>
                         <td

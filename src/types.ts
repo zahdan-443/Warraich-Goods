@@ -1,6 +1,6 @@
 export type Language = 'en' | 'ur';
 export type FuelType = 'diesel' | 'petrol' | 'cng';
-export type ActiveTab = 'home' | 'calculator' | 'vehicle' | 'drivers' | 'routes' | 'fuel' | 'verify' | 'bilty' | 'addaPanel' | 'vehicleAccount' | 'map' | 'toll' | 'navigation' | 'dashcam' | 'ledger';
+export type ActiveTab = 'home' | 'calculator' | 'vehicle' | 'drivers' | 'routes' | 'fuel' | 'verify' | 'bilty' | 'addaPanel' | 'vehicleAccount' | 'map' | 'toll' | 'navigation' | 'dashcam' | 'ledger' | 'about' | 'privacy';
 export type CalcSubTab = 'calc' | 'history' | 'summary';
 export type LedgerSubTab =
   | 'parties'
