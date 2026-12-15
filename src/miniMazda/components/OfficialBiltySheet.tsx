@@ -100,9 +100,11 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
     const ro = new ResizeObserver(updateScale);
     ro.observe(el);
     window.addEventListener('resize', updateScale);
+    window.addEventListener('orientationchange', updateScale);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', updateScale);
+      window.removeEventListener('orientationchange', updateScale);
     };
   }, []);
 

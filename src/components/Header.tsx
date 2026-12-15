@@ -380,9 +380,9 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Top Side Menu Drawer (Opens from start edge: left in LTR, right in RTL) */}
       {isMenuOpen && (
         <div onClick={handleCloseMenu} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-start animate-in fade-in duration-200">
-          <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-[#121316] w-full max-w-sm h-full shadow-2xl border-e border-[#ecece0] dark:border-[#2d313b] flex flex-col justify-between pb-safe animate-in ltr:slide-in-from-left rtl:slide-in-from-right duration-300">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white dark:bg-[#121316] w-full max-w-sm h-full shadow-2xl border-e border-[#ecece0] dark:border-[#2d313b] flex flex-col animate-in ltr:slide-in-from-left rtl:slide-in-from-right duration-300">
             {/* Scrollable Container for Desktop & Mobile */}
-            <div className="flex-1 overflow-y-auto min-h-0">
+            <div className="flex-1 overflow-y-auto min-h-0 pb-safe">
               {/* Drawer Header */}
               <div className="p-5 pt-[max(env(safe-area-inset-top,0px),1.25rem)] bg-[#fdfbf7] dark:bg-[#16181e] border-b border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between sticky top-0 z-10">
                 <div className="flex items-center gap-3">
@@ -684,15 +684,18 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
 
               </div>
-            </div>
 
-            {/* Two-Line Drawer Footer */}
-            <div className="p-4 bg-[#f0f0e4] dark:bg-[#16181e] border-t border-[#ecece0] dark:border-[#2d313b] text-center text-xs text-[#8e8e75] dark:text-slate-400 space-y-1">
-              <div className="font-medium text-[#5a5a40] dark:text-slate-200">
-                Made with ❤️ For Transporters
-              </div>
-              <div className="text-[11px] font-mono tabular-nums text-[#7a7a60] dark:text-slate-400">
-                {lang === 'ur' ? `ایپ ورژن v${APP_VERSION}` : `App Version v${APP_VERSION}`}
+              {/* Compact Single-Line Footer at End of Scrollable Sidebar Menu */}
+              <div className="mx-5 mb-4 mt-1 pt-2.5 border-t border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-3 text-[10px] leading-none text-[#8e8e75] dark:text-slate-400">
+                <span className="min-w-0 truncate font-medium text-[#5a5a40] dark:text-slate-300">
+                  Made with ❤️ For Transporters
+                </span>
+                <span
+                  dir="ltr"
+                  className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[#7a7a60] dark:text-slate-400"
+                >
+                  v{APP_VERSION}
+                </span>
               </div>
             </div>
           </div>

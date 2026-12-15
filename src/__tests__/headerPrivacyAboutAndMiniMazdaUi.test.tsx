@@ -148,9 +148,13 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     // Header uses SyncStatusBadge headerRole button
     expect(headerSrc).toContain('variant="headerRole"');
 
-    // Two-line footer format preserved
+    // Compact single-line footer sits inside scrollable container at end of sidebar menu
     expect(headerSrc).toContain('Made with ❤️ For Transporters');
-    expect(headerSrc).toContain('App Version v${APP_VERSION}');
+    expect(headerSrc).toContain('v{APP_VERSION}');
+    const scrollStartIdx = headerSrc.indexOf('flex-1 overflow-y-auto min-h-0 pb-safe');
+    const footerCommentIdx = headerSrc.indexOf('Compact Single-Line Footer at End of Scrollable Sidebar Menu');
+    expect(scrollStartIdx).toBeGreaterThan(-1);
+    expect(footerCommentIdx).toBeGreaterThan(scrollStartIdx);
 
     // Bell modal has Settings Gear icon next to Close button and Clear button below header
     const notifsIdx = headerSrc.indexOf('{showNotifs && (');
@@ -167,7 +171,16 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     const accountIdx = headerSrc.indexOf('SIGNED-IN GOOGLE ACCOUNT SECTION AT THE END OF SIDEBAR MENU');
     expect(aboutIdx).toBeGreaterThan(-1);
     expect(accountIdx).toBeGreaterThan(aboutIdx);
+    expect(footerCommentIdx).toBeGreaterThan(accountIdx);
     expect(APP_VERSION).toBe('1.3.4');
+
+    // Mobile Saved Bilty card keeps amount cleanly separated from wrapping advance/fees row
+    const biltyMakerSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/miniMazda/components/BiltyMaker.tsx'),
+      'utf8'
+    );
+    expect(biltyMakerSrc).toContain('min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2');
+    expect(biltyMakerSrc).toContain('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-50');
   });
 
   it('renders decorated PrivacyPolicyView without Clause 9 and with Contact Us navigation CTA', () => {

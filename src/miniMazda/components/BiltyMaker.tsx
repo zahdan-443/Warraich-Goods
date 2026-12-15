@@ -213,15 +213,15 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
 
           {(hasExtras || total > 0 || adv > 0) && (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-3">
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
-                <span className="text-[11px] text-slate-500">{t.biltyFeeLabel}</span>
-                <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
+                <span className="min-w-0 break-words text-[11px] text-slate-500">{t.biltyFeeLabel}</span>
+                <div className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
                   + {formatCurrencyPKR(biltyFee)}
                 </div>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
-                <span className="text-[11px] text-slate-500">{t.mazdooriFeeLabel}</span>
-                <div className="font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs sm:block sm:text-center">
+                <span className="min-w-0 break-words text-[11px] text-slate-500">{t.mazdooriFeeLabel}</span>
+                <div className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-slate-900 tabular-nums sm:mt-0.5 sm:text-sm">
                   + {formatCurrencyPKR(mazdooriFee)}
                 </div>
               </div>
@@ -857,76 +857,80 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
               {/* Mobile Saved Bilties Cards (< md) */}
               <div className="divide-y divide-slate-200 md:hidden">
                 {filteredBilties.map((b) => (
-                  <div key={b.id} className="space-y-2.5 p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-mono text-sm font-bold text-blue-900 tabular-nums">
+                  <div key={b.id} className="min-w-0 space-y-2.5 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="font-mono text-sm font-bold text-blue-900 tabular-nums whitespace-nowrap">
                           #{b.biltyNumber}
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                           {b.date || '—'}
-                        </div>
+                        </span>
                       </div>
 
-                      <div className="shrink-0 text-end">
-                        <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                          {formatCurrencyPKR(b.balanceDue)}
-                        </div>
-                        {b.advancePaid > 0 && (
-                          <div className="font-mono text-[11px] text-amber-700 tabular-nums">
-                            {lang === 'ur' ? 'پیشگی' : 'Advance'}: {formatCurrencyPKR(b.advancePaid)}
-                          </div>
-                        )}
-                        {((b.biltyFee ?? 0) > 0 || (b.mazdooriFee ?? 0) > 0) && (
-                          <div className="font-mono text-[10px] text-slate-500 tabular-nums">
-                            {[
-                              (b.biltyFee ?? 0) > 0
-                                ? `${t.biltyFeeLabel}: ${formatCurrencyPKR(b.biltyFee!)}`
-                                : '',
-                              (b.mazdooriFee ?? 0) > 0
-                                ? `${t.mazdooriFeeLabel}: ${formatCurrencyPKR(b.mazdooriFee!)}`
-                                : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </div>
-                        )}
+                      <div
+                        dir="ltr"
+                        className="shrink-0 whitespace-nowrap text-end font-mono text-sm font-bold text-slate-900 tabular-nums"
+                      >
+                        {formatCurrencyPKR(b.balanceDue)}
                       </div>
                     </div>
 
-                    <div className="space-y-1 text-xs text-slate-700">
+                    {(b.advancePaid > 0 || (b.biltyFee ?? 0) > 0 || (b.mazdooriFee ?? 0) > 0) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] tabular-nums">
+                        {b.advancePaid > 0 && (
+                          <span className="whitespace-nowrap font-semibold text-amber-700">
+                            {lang === 'ur' ? 'پیشگی' : 'Advance'}: {formatCurrencyPKR(b.advancePaid)}
+                          </span>
+                        )}
+                        {(b.biltyFee ?? 0) > 0 && (
+                          <span className="whitespace-nowrap text-slate-600">
+                            {t.biltyFeeLabel}: {formatCurrencyPKR(b.biltyFee!)}
+                          </span>
+                        )}
+                        {(b.mazdooriFee ?? 0) > 0 && (
+                          <span className="whitespace-nowrap text-slate-600">
+                            {t.mazdooriFeeLabel}: {formatCurrencyPKR(b.mazdooriFee!)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="min-w-0 space-y-1 text-xs text-slate-700">
                       {(b.fromCity || b.toCity) && (
-                        <div className="font-semibold text-slate-900">
+                        <div className="break-words whitespace-normal font-semibold text-slate-900">
                           {b.fromCity || '—'} → {b.toCity || '—'}
                         </div>
                       )}
                       {(b.senderName || b.receiverName) && (
-                        <div className="text-[11px] text-slate-600">
+                        <div className="break-words whitespace-normal text-[11px] text-slate-600">
                           {b.senderName || '—'} / {b.receiverName || '—'}
                         </div>
                       )}
                       {(b.gariNumber || b.driverName) && (
-                        <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
                           {b.gariNumber && (
-                            <span className="font-mono font-semibold text-slate-800">
+                            <span className="font-mono font-semibold text-slate-800 whitespace-nowrap">
                               {b.gariNumber}
                             </span>
                           )}
                           {b.gariNumber && b.driverName && (
                             <span className="text-slate-300" aria-hidden="true">·</span>
                           )}
-                          {b.driverName && <span>{b.driverName}</span>}
+                          {b.driverName && (
+                            <span className="min-w-0 break-words whitespace-normal">{b.driverName}</span>
+                          )}
                         </div>
                       )}
                       {(b.goodsDescription || b.packagesCount || b.weight) && (
-                        <div className="text-[11px] text-slate-500 break-words">
+                        <div className="break-words whitespace-normal text-[11px] text-slate-500">
                           {[b.goodsDescription, b.packagesCount, b.weight]
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
                       )}
                       {b.notes && (
-                        <div className="text-[11px] text-slate-600 break-words">
+                        <div className="break-words whitespace-normal text-[11px] text-slate-600">
                           {b.notes}
                         </div>
                       )}
