@@ -311,11 +311,11 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
               </div>
 
               {/* Masthead Block: جیوے above start of وڑائچ, رجسٹرڈ above end of گڈز, Larger Full-Width Business Name */}
-              <div className="relative w-full pt-4">
-                <span className="font-nastaliq pointer-events-none absolute top-0 right-0.5 z-20 text-[14px] font-bold leading-[1.45] text-slate-900">
+              <div className="relative w-full pt-5">
+                <span className="font-nastaliq pointer-events-none absolute top-0 right-0.5 z-20 text-[14px] font-bold leading-[1.55] text-slate-900">
                   جیوے
                 </span>
-                <span className="font-nastaliq pointer-events-none absolute top-0 left-0.5 z-20 text-[14px] font-bold leading-[1.45] text-slate-900">
+                <span className="font-nastaliq pointer-events-none absolute top-0 left-0.5 z-20 text-[14px] font-bold leading-[1.55] text-slate-900">
                   رجسٹرڈ
                 </span>
                 <div
@@ -329,7 +329,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                       transform: `rotate(-0.4deg) scaleX(${mastheadScaleX})`,
                     }}
                   >
-                    <h2 className="font-nastaliq font-bold leading-[1.24]">
+                    <h2 className="font-nastaliq font-bold leading-[1.48]">
                       <DualOutlineUrdu
                         text={mainMasthead}
                         sizeClass="text-[38px]"
@@ -338,7 +338,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                       />
                     </h2>
                     {citySuffix && (
-                      <span className="bilty-masthead-outline font-nastaliq text-[26px] font-bold leading-[1.24]">
+                      <span className="bilty-masthead-outline font-nastaliq text-[26px] font-bold leading-[1.48]">
                         {citySuffix}
                       </span>
                     )}
@@ -429,7 +429,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     {groupParts.map((part, idx) => (
                       <span
                         key={idx}
-                        className={`font-nastaliq font-bold leading-[1.3] ${
+                        className={`font-nastaliq font-bold leading-[1.58] ${
                           idx === 0 ? 'text-[11.5px]' : 'text-[9.2px]'
                         }`}
                       >
@@ -444,7 +444,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     <span className="font-sans text-[17px] font-black leading-none tracking-wide">
                       24
                     </span>
-                    <span className="font-nastaliq mt-1 text-[10.5px] font-bold leading-[1.3]">
+                    <span className="font-nastaliq mt-1 text-[10.5px] font-bold leading-[1.58]">
                       گھنٹے سروس
                     </span>
                   </div>
@@ -474,7 +474,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.6] text-[#dc2626]">
                       از:
                     </span>
-                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.fromCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
+                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.68] text-slate-900 ${(bilty.fromCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
                       {bilty.fromCity || ''}
                     </span>
                   </div>
@@ -482,7 +482,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                     <span className="font-nastaliq shrink-0 text-[13.5px] font-bold leading-[1.6] text-[#dc2626]">
                       تا:
                     </span>
-                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.toCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
+                    <span className={`min-w-0 flex-1 break-words whitespace-normal text-center font-sans font-bold leading-[1.68] text-slate-900 ${(bilty.toCity || '').length > 18 ? 'text-[12px]' : 'text-[14.5px]'}`}>
                       {bilty.toCity || ''}
                     </span>
                   </div>
@@ -517,12 +517,12 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
 
                 <div className="border-[1.5px] border-[#15803d] p-[2px]">
                   <div className="flex items-center gap-2.5 border border-[#15803d] bg-[#fef9c3] px-2.5 py-1">
-                    <div className="font-nastaliq shrink-0 text-right text-[11.5px] font-bold leading-[1.45] text-[#dc2626]">
+                    <div className="font-nastaliq shrink-0 text-right text-[11.5px] font-bold leading-[1.72] text-[#dc2626]">
                       <div>ڈرائیور کا نام</div>
                       <div>اور موبائل نمبر:</div>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                      <div className={`min-h-[19px] break-words whitespace-normal border-b border-slate-700 text-center font-sans font-bold leading-[1.35] text-slate-900 ${(bilty.driverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}>
+                      <div className={`min-h-[19px] break-words whitespace-normal border-b border-slate-700 text-center font-sans font-bold leading-[1.65] text-slate-900 ${(bilty.driverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}>
                         {bilty.driverName || ''}
                       </div>
                       <div
@@ -544,7 +544,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                 </span>
                 <span
                   data-testid="wmm-sender-display"
-                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.senderName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
+                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.68] text-slate-900 ${(bilty.senderName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
                 >
                   {hasSenderDetails && (
                     <>
@@ -571,7 +571,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                 </span>
                 <span
                   data-testid="wmm-receiver-display"
-                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.4] text-slate-900 ${(bilty.receiverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
+                  className={`min-h-[22px] min-w-0 flex-1 break-words whitespace-normal border-b-[1.5px] border-slate-700 pb-0.5 text-center font-sans font-bold leading-[1.68] text-slate-900 ${(bilty.receiverName || '').length > 22 ? 'text-[12px]' : 'text-[14px]'}`}
                 >
                   {hasReceiverDetails && (
                     <>
@@ -706,7 +706,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                         className="flex h-full min-h-[260px] flex-col justify-between"
                       >
                         <div className="flex items-center justify-between gap-1.5 border-b border-slate-300/80 px-2 pt-3.5 pb-2">
-                          <span className="font-nastaliq shrink-0 text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                          <span className="font-nastaliq shrink-0 text-[12px] font-bold leading-[1.68] text-[#dc2626]">
                             کرایہ
                           </span>
                           <span
@@ -725,7 +725,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                             <div className="flex flex-col gap-1 px-2 py-1.5">
                               {advanceVal > 0 && (
                                 <div className="flex items-center justify-between gap-1.5">
-                                  <span className="font-nastaliq text-[11.5px] font-bold leading-[1.4] text-[#15803d]">
+                                  <span className="font-nastaliq text-[11.5px] font-bold leading-[1.68] text-[#15803d]">
                                     پیشگی وصول
                                   </span>
                                   <span
@@ -742,7 +742,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                                   data-testid="wmm-bilty-fee-row"
                                   className="flex items-center justify-between gap-1.5"
                                 >
-                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.68] text-[#dc2626]">
                                     بلٹی
                                   </span>
                                   <span
@@ -759,7 +759,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
                                   data-testid="wmm-mazdoori-fee-row"
                                   className="flex items-center justify-between gap-1.5"
                                 >
-                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.4] text-[#dc2626]">
+                                  <span className="font-nastaliq text-[12px] font-bold leading-[1.68] text-[#dc2626]">
                                     مزدوری
                                   </span>
                                   <span
@@ -832,7 +832,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
               ref={patronBoxRef}
               className="flex flex-col justify-between border-[1.5px] border-slate-700 bg-[#fef3c7] px-2 py-1.5 text-center"
             >
-              <div className="font-nastaliq w-full rounded-xs bg-slate-900 px-2 py-[1px] text-[10.5px] font-bold leading-[1.3] text-white">
+              <div className="font-nastaliq w-full rounded-xs bg-slate-900 px-2 py-[2px] text-[10.5px] font-bold leading-[1.62] text-white">
                 {st.patronLabelUrdu}
               </div>
 
@@ -853,7 +853,7 @@ export const OfficialBiltySheet: React.FC<OfficialBiltySheetProps> = ({
               <div className="w-full overflow-x-clip overflow-y-visible text-center">
                 <span
                   ref={patronUnionRef}
-                  className="font-nastaliq inline-block origin-center whitespace-nowrap text-[10px] font-bold leading-[1.4] text-slate-900"
+                  className="font-nastaliq inline-block origin-center whitespace-nowrap text-[10px] font-bold leading-[1.65] text-slate-900"
                   style={{ transform: `scaleX(${patronUnionScaleX})` }}
                 >
                   {patronUnionText}

@@ -152,10 +152,10 @@ export const PrintableAddaBill: React.FC<PrintableAddaBillProps> = ({
           <div className="text-[11px] font-mono font-bold text-[#0f2942]">
             NTN: {liveCo.ntn}
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#881337] leading-snug">
+          <h2 className="text-xl sm:text-2xl font-black text-[#881337] leading-[1.9] py-0.5">
             {isEn ? liveCo.nameEn : liveCo.nameUr}
           </h2>
-          <p className="text-xs font-semibold text-slate-700">
+          <p className="text-xs font-semibold text-slate-700 leading-[1.9]">
             {isEn ? liveCo.addressEn : liveCo.addressUr}
           </p>
           <p className="text-xs font-mono font-bold text-[#0f2942]" dir="ltr">

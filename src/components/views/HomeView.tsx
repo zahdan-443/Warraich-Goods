@@ -188,7 +188,7 @@ const EnglishCompactActionButton: React.FC<{
   href,
   highlight = false,
 }) => {
-  const cardClasses = `w-full min-h-[116px] sm:min-h-[134px] bg-white dark:bg-[#1a1c22] border ${
+  const cardClasses = `w-full min-h-[124px] sm:min-h-[144px] bg-white dark:bg-[#1a1c22] border ${
     highlight
       ? 'border-[#8b9d77]/55 dark:border-emerald-700/60 shadow-2xs'
       : 'border-[#e4e1cf] dark:border-[#2d313b] shadow-2xs'
@@ -214,10 +214,10 @@ const EnglishCompactActionButton: React.FC<{
         />
       </div>
       <div className="w-full min-w-0">
-        <div className="font-serif font-bold text-[12px] sm:text-sm text-[#2b2c20] dark:text-slate-100 leading-snug line-clamp-2 text-balance break-words">
+        <div className="font-serif font-bold text-[12px] sm:text-sm text-[#2b2c20] dark:text-slate-100 leading-[1.85] py-0.5 text-balance break-words">
           {title}
         </div>
-        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-snug break-words mt-0.5 font-sans line-clamp-2">
+        <div className="text-[10px] sm:text-[11px] text-[#555644] dark:text-slate-400 leading-[1.85] break-words mt-0.5 font-sans py-0.5">
           {subtitle}
         </div>
       </div>
@@ -412,14 +412,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
                   <h2
                     data-testid="home-business-name"
-                    className="min-w-0 flex-1 text-sm sm:text-base font-black text-amber-300 tracking-wide truncate"
+                    className="min-w-0 flex-1 text-sm sm:text-base font-black text-amber-300 tracking-wide leading-[1.9] py-0.5 break-words"
                   >
                     {businessDisplayName}
                   </h2>
                 </div>
                 <p
                   data-testid="home-welcome-note"
-                  className="w-full text-[12px] sm:text-sm font-bold text-white/95 whitespace-nowrap truncate leading-relaxed"
+                  className="w-full text-[12px] sm:text-sm font-bold text-white/95 whitespace-nowrap truncate leading-relaxed py-1"
                 >
                   {formatSalutationGreeting(
                     lang,

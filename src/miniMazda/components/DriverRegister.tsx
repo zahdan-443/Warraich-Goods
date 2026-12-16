@@ -854,7 +854,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                               updatedAt: Date.now(),
                             });
                           }}
-                          className={`h-8 shrink-0 rounded-md border px-2 text-xs font-semibold focus:outline-none disabled:cursor-default disabled:opacity-80 ${
+                          className={`min-h-[38px] shrink-0 rounded-md border px-2 py-1 text-xs font-semibold leading-[1.85] focus:outline-none disabled:cursor-default disabled:opacity-80 ${
                             d.status === 'Available'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                               : d.status === 'Loaded'
@@ -868,26 +868,26 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                         </select>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                      <div className="grid grid-cols-2 gap-2.5 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] leading-[1.95]">
                         <div className="min-w-0">
-                          <div className="text-[10px] font-medium text-slate-500">{t.driverName}</div>
-                          <div className="break-words font-semibold text-slate-900">
+                          <div className="text-[11px] font-medium leading-[1.7] text-slate-500">{t.driverName}</div>
+                          <div className="break-words font-semibold text-slate-900 leading-[1.95]">
                             {d.driverName || '—'}
                           </div>
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] font-medium text-slate-500">{t.city}</div>
-                          <div className="break-words font-semibold text-slate-900">
+                          <div className="text-[11px] font-medium leading-[1.7] text-slate-500">{t.city}</div>
+                          <div className="break-words font-semibold text-slate-900 leading-[1.95]">
                             {d.city || '—'}
                           </div>
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] font-medium text-slate-500">{t.gariFeet}</div>
-                          <div className="break-words text-slate-700">{d.gariFeet || '—'}</div>
+                          <div className="text-[11px] font-medium leading-[1.7] text-slate-500">{t.gariFeet}</div>
+                          <div className="break-words text-slate-700 leading-[1.95]">{d.gariFeet || '—'}</div>
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] font-medium text-slate-500">{t.weightCapacity}</div>
-                          <div className="break-words font-mono font-semibold text-slate-800 tabular-nums">
+                          <div className="text-[11px] font-medium leading-[1.7] text-slate-500">{t.weightCapacity}</div>
+                          <div className="break-words font-mono font-semibold text-slate-800 tabular-nums leading-[1.95]">
                             {d.weightCapacity
                               ? `${d.weightCapacity} ${translateUnit(d.weightUnit, lang)}`
                               : '—'}
@@ -896,7 +896,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
                       </div>
 
                       {d.notes && (
-                        <p className="text-[11px] text-slate-600 break-words">{d.notes}</p>
+                        <p className="text-xs text-slate-600 break-words leading-[1.95] py-0.5">{d.notes}</p>
                       )}
 
                       <div className="flex items-center gap-1.5 pt-0.5">
@@ -1143,7 +1143,7 @@ export const DriverRegister: React.FC<DriverRegisterProps> = ({
             <select
               value={selectedTemplateId}
               onChange={(e) => setSelectedTemplateId(e.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 focus:border-blue-800 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium leading-[1.9] text-slate-800 focus:border-blue-800 focus:outline-none"
             >
               {settings.whatsappTemplates.map((tpl) => (
                 <option key={tpl.id} value={tpl.id}>

@@ -967,7 +967,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               </span>
             )}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words leading-[1.9]">
             {settings.businessName ? `${settings.businessName} • ` : ''}
             {isUrdu ? 'تمام پارٹیوں اور کھاتہ داروں کی لین دین کا ایک جگہ ریکارڈ' : 'Unified credit & debit management'}
           </p>
@@ -1025,7 +1025,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate max-w-full leading-tight">{isUrdu ? mod.ur : mod.en}</span>
+              <span className="truncate max-w-full leading-[1.9] py-0.5">{isUrdu ? mod.ur : mod.en}</span>
             </button>
           );
         })}
@@ -1089,12 +1089,12 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 truncate">
+              <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 break-words leading-[1.9]">
                 {isUrdu
                   ? `${pendingDocs.length} دستاویزات کے بقایا جات دستیاب ہیں`
                   : `${pendingDocs.length} pending document balance(s)`}
               </p>
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 truncate">
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 break-words leading-[1.9]">
                 {isUrdu ? 'کھاتہ میں شامل کریں' : 'Import receivables into Khata'}
               </p>
             </div>
@@ -1314,7 +1314,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate leading-relaxed">
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white break-words leading-[1.95] py-0.5">
                         {account.name}
                       </h4>
                       {dueDateBadge}
@@ -1348,7 +1348,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     >
                       PKR {Math.abs(balance).toLocaleString('en-US')}
                     </div>
-                    <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 block font-semibold whitespace-nowrap leading-tight">
+                    <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 block font-semibold whitespace-nowrap leading-[1.9] py-0.5">
                       {balance > 0
                         ? (isUrdu ? 'ملنا ہے' : "You'll get")
                         : balance < 0

@@ -293,7 +293,7 @@ export const TollCalculatorModal: React.FC<TollCalculatorModalProps> = ({
                 </button>
               </div>
 
-              <h1 className="text-xs sm:text-sm font-serif font-bold text-[#4a4a35] truncate mt-0.5">
+              <h1 className="text-xs sm:text-sm font-serif font-bold text-[#4a4a35] break-words leading-[1.85] mt-0.5">
                 {isUrdu ? 'موٹروے و شاہراہ ٹول ٹیکس کیلکولیٹر' : t.tollCalc.title}
               </h1>
             </div>
@@ -433,7 +433,7 @@ export const TollCalculatorModal: React.FC<TollCalculatorModalProps> = ({
                           </option>
                         ))}
                       </select>
-                      <p className="text-[9px] text-[#8e8e75] truncate">
+                      <p className="text-[10px] text-[#8e8e75] break-words leading-[1.8] mt-0.5">
                         {isUrdu 
                           ? VEHICLE_CLASSES.find(v => v.id === vehicleClass)?.descUr 
                           : VEHICLE_CLASSES.find(v => v.id === vehicleClass)?.descEn}
@@ -454,7 +454,7 @@ export const TollCalculatorModal: React.FC<TollCalculatorModalProps> = ({
                           <span className="text-xs font-bold font-serif text-[#4a4a35] block">
                             {vehicleClass === 'bike' ? (isUrdu ? 'موٹر سائیکل استثنیٰ' : 'Motorcycle (M-Tag Exempt)') : (isUrdu ? 'ایم ٹیگ فعال ہے' : t.tollCalc.activeMtag)}
                           </span>
-                          <span className="text-[9px] text-[#8e8e75] block leading-tight mt-0.5">
+                          <span className="text-[10px] text-[#8e8e75] block leading-[1.8] mt-0.5">
                             {vehicleClass === 'bike' ? (isUrdu ? 'صرف مخصوص پلوں پر لاگو' : 'Bridge tokens apply') : (isUrdu ? 'بغیر ایم ٹیگ کے 50% اضافی کیش لاگو ہوگا' : t.tollCalc.mtagSub)}
                           </span>
                         </div>
@@ -501,12 +501,12 @@ export const TollCalculatorModal: React.FC<TollCalculatorModalProps> = ({
                       <span>{isUrdu ? 'نیا روٹ منتخب کریں' : 'Change Route'}</span>
                     </button>
 
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="font-serif font-bold text-xs sm:text-sm text-[#4a4a35] truncate">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-serif font-bold text-xs sm:text-sm text-[#4a4a35] break-words leading-[1.85]">
                         {isUrdu ? result.routeNameUr : result.routeNameEn}
                       </span>
                       {result.totalKm > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#fdfbf7] border border-[#ecece0] text-[10px] font-mono font-bold text-[#5a5a40]">
+                        <span className="px-2 py-0.5 rounded-md bg-[#fdfbf7] border border-[#ecece0] text-[10px] font-mono font-bold text-[#5a5a40] shrink-0">
                           {result.totalKm} km
                         </span>
                       )}
@@ -590,8 +590,8 @@ export const TollCalculatorModal: React.FC<TollCalculatorModalProps> = ({
                               <span className="w-6 h-6 rounded-md bg-[#162a4d] text-white font-bold text-[9px] flex items-center justify-center shrink-0">
                                 {seg.code}
                               </span>
-                              <div className="truncate">
-                                <div className="font-serif font-bold text-[#4a4a35] truncate text-[11px]">
+                              <div className="min-w-0">
+                                <div className="font-serif font-bold text-[#4a4a35] break-words leading-[1.85] text-[11px]">
                                   {isUrdu ? seg.nameUr : seg.nameEn}
                                 </div>
                                 {seg.km && (

@@ -1380,10 +1380,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             >
               <Truck className="h-5 w-5 shrink-0 text-blue-900" />
               <div className="min-w-0">
-                <div className="break-words text-sm font-black leading-tight tracking-tight text-slate-900">
+                <div className="break-words text-sm font-black leading-[1.85] tracking-tight text-slate-900">
                   {branchDisplayName}
                 </div>
-                <div className="mt-0.5 break-words text-[11px] leading-tight text-slate-500">
+                <div className="mt-0.5 break-words text-[11px] leading-[1.85] text-slate-500">
                   {lang === 'ur' ? ledger.settings.addaNameUrdu : ledger.settings.addaName}
                 </div>
               </div>
@@ -1405,7 +1405,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   }`}
                 >
                   <span className="shrink-0">{item.icon}</span>
-                  <span className="min-w-0 break-words leading-snug">{item.label}</span>
+                  <span className="min-w-0 break-words leading-[1.85] py-0.5">{item.label}</span>
                 </button>
               );
             })}
@@ -1423,7 +1423,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                       value={branchId}
                       onChange={(e) => onSelectBranch(e.target.value)}
                       aria-label={lang === 'ur' ? 'برانچ تبدیل کریں' : 'Switch active branch'}
-                      className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none cursor-pointer"
+                      className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-bold leading-[1.9] text-slate-800 focus:border-blue-800 focus:outline-none cursor-pointer"
                     >
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1439,10 +1439,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenStaff}
-                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-start text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+                    className="flex min-h-[42px] w-full items-center gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-start text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer"
                   >
                     <Users className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
+                    <span className="min-w-0 break-words leading-[1.85]">{lang === 'ur' ? 'برانچ اسٹاف' : 'Branch Staff'}</span>
                   </button>
                 )}
 
@@ -1450,10 +1450,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={onOpenBranches}
-                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                    className="flex min-h-[42px] w-full items-center gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
                   >
                     <Settings className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0 break-words leading-tight">{lang === 'ur' ? 'سیٹنگز' : 'Setting'}</span>
+                    <span className="min-w-0 break-words leading-[1.85]">{lang === 'ur' ? 'سیٹنگز' : 'Setting'}</span>
                   </button>
                 )}
               </div>
@@ -1520,10 +1520,10 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-e border-slate-200 bg-white shadow-xl pb-safe animate-in ltr:slide-in-from-left rtl:slide-in-from-right duration-200">
               <div className="flex min-h-14 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
                 <div className="min-w-0">
-                  <div className="break-words text-sm font-black leading-tight text-slate-900">
+                  <div className="break-words text-sm font-black leading-[1.85] text-slate-900">
                     {branchDisplayName}
                   </div>
-                  <div className="mt-0.5 break-words text-[11px] leading-tight text-slate-500">{t.appTitle}</div>
+                  <div className="mt-0.5 break-words text-[11px] leading-[1.85] text-slate-500">{t.appTitle}</div>
                 </div>
                 <button
                   type="button"
@@ -1548,7 +1548,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                     }`}
                   >
                     <span className="shrink-0">{item.icon}</span>
-                    <span className="min-w-0 break-words leading-snug">{item.label}</span>
+                    <span className="min-w-0 break-words leading-[1.85] py-0.5">{item.label}</span>
                   </button>
                 ))}
 
@@ -1568,7 +1568,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                             setMobileMenuOpen(false);
                           }}
                           aria-label={lang === 'ur' ? 'برانچ تبدیل کریں' : 'Switch active branch'}
-                          className="h-11 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 focus:border-blue-800 focus:outline-none"
+                          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold leading-[1.9] text-slate-800 focus:border-blue-800 focus:outline-none"
                         >
                           {branches.map((b) => (
                             <option key={b.id} value={b.id}>
@@ -1705,7 +1705,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm sm:text-base font-black text-slate-900 leading-normal break-words">
+                  <div className="text-sm sm:text-base font-black text-slate-900 leading-[1.9] py-0.5 break-words">
                     {branchDisplayName}
                   </div>
                 </div>
@@ -1717,14 +1717,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             <div className="no-print border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900 sm:px-6 sm:py-2 sm:text-xs">
               <div className="flex items-center gap-2">
                 <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700 sm:h-4 sm:w-4" />
-                <span className="min-w-0 leading-snug">{t.offlineBanner}</span>
+                <span className="min-w-0 leading-[1.9]">{t.offlineBanner}</span>
               </div>
             </div>
           )}
 
           {isOnline && !hasDriveToken && pendingPdfs.length > 0 && (
             <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-medium text-blue-950 sm:gap-3 sm:px-6 sm:py-2 sm:text-xs">
-              <span className="min-w-0 flex-1 leading-snug">
+              <span className="min-w-0 flex-1 leading-[1.9]">
                 {lang === 'ur'
                   ? `${pendingPdfs.length} پی ڈی ایف گوگل ڈرائیو اپلوڈ کے لیے قطار میں ہیں۔`
                   : `${pendingPdfs.length} queued PDF(s) waiting for Google Drive upload.`}
@@ -1889,7 +1889,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
               ) : (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               )}
-              <span className="min-w-0 break-words leading-snug">{toast.msg}</span>
+              <span className="min-w-0 break-words leading-[1.9]">{toast.msg}</span>
             </span>
             <button
               type="button"

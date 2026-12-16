@@ -113,13 +113,14 @@
   --color-nat-muted: #8e8e75;
 }
 
-body.urdu, [dir="rtl"] {
+body.urdu, [dir="rtl"], [lang="ur"] {
   font-family: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-size: 1rem;
-  line-height: 1.8;
+  line-height: 2.08;
+  word-spacing: 0.05em;
   letter-spacing: 0 !important;
   text-wrap: pretty;
 }
@@ -145,14 +146,83 @@ body.urdu, [dir="rtl"] {
   font-family: "Akbar", "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif !important;
 }
 
-/* Headings & Text in Urdu with comfortable Nastaleeq line height to avoid glyph clipping & collision */
-body.urdu h1, body.urdu h2, body.urdu h3, body.urdu h4,
-[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4 {
-  line-height: 1.68;
+/* Headings & Text in Urdu with generous Nastaleeq line-height to avoid vertical collision or nuqta clipping */
+body.urdu h1, body.urdu h2, body.urdu h3, body.urdu h4, body.urdu h5, body.urdu h6,
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4, [dir="rtl"] h5, [dir="rtl"] h6 {
+  line-height: 1.98;
 }
 
-.font-nastaliq, .font-jameel, .font-lahori, .font-akbar {
-  line-height: 1.65;
+.font-nastaliq:not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+.font-jameel:not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+.font-lahori:not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+.font-akbar:not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+.font-nafees:not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 2.02;
+}
+
+/* Neutralize tight Tailwind leading-* utilities in Urdu/RTL UI so multi-line Nastaleeq never overlaps */
+body.urdu :where(.leading-none):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.leading-none):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 1.78 !important;
+  padding-top: 0.1em;
+  padding-bottom: 0.1em;
+}
+
+body.urdu :where(.leading-tight):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.leading-tight):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 1.92 !important;
+}
+
+body.urdu :where(.leading-snug):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.leading-snug):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 2 !important;
+}
+
+body.urdu :where(.leading-normal):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.leading-normal):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 2.08 !important;
+}
+
+body.urdu :where(.leading-relaxed):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.leading-relaxed):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 2.15 !important;
+}
+
+/* Prevent overflow:hidden on .truncate and .line-clamp-* from slicing tall Nastaleeq ascenders/descenders */
+body.urdu :where(.truncate):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(.truncate):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+.font-nastaliq.truncate,
+.font-urdu.truncate {
+  line-height: 2.1 !important;
+  padding-top: 0.18em;
+  padding-bottom: 0.22em;
+}
+
+body.urdu :where(.line-clamp-1, .line-clamp-2, .line-clamp-3):not(.font-mono):not([dir="ltr"]):not(.dir-ltr),
+[dir="rtl"] :where(.line-clamp-1, .line-clamp-2, .line-clamp-3):not(.font-mono):not([dir="ltr"]):not(.dir-ltr) {
+  line-height: 2.08 !important;
+  padding-top: 0.14em;
+  padding-bottom: 0.18em;
+}
+
+/* Comfortable line height on Urdu interactive & tabular controls */
+body.urdu :where(p, li, td, th, label, button, a):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *),
+[dir="rtl"] :where(p, li, td, th, label, button, a):not(.font-mono):not([dir="ltr"]):not(.dir-ltr):not(#wmm-printable-bilty *):not(#printable-bilty-dom *):not(#printable-adda-bill-dom *) {
+  line-height: 2;
+}
+
+body.urdu :where(select, input:not([type="checkbox"]):not([type="radio"]), textarea):not(.font-mono):not([dir="ltr"]):not(.dir-ltr),
+[dir="rtl"] :where(select, input:not([type="checkbox"]):not([type="radio"]), textarea):not(.font-mono):not([dir="ltr"]):not(.dir-ltr) {
+  line-height: 2.02 !important;
+}
+
+/* Mini Mazda Workspace: protect mixed Urdu entries rendered even while UI is in English */
+[data-wmm-workspace="true"] :where(td, th, p, select, input:not([type="checkbox"]):not([type="radio"]), textarea, .break-words):not(.font-mono):not([dir="ltr"]):not(#wmm-printable-bilty *) {
+  line-height: 1.92;
+}
+
+#wmm-printable-bilty .leading-snug {
+  line-height: 1.78 !important;
 }
 
 /* BiDi Isolation: prevent numbers, phone numbers, and dates from scrambling or colliding with adjacent Urdu text */

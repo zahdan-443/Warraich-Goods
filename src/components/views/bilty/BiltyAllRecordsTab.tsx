@@ -397,27 +397,27 @@ export const BiltyAllRecordsTab: React.FC<BiltyAllRecordsTabProps> = ({
                     <div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">{isUrdu ? 'گاڑی و ڈرائیور' : 'Vehicle & Driver'}</div>
                       <div className="font-mono font-bold text-slate-900 dark:text-slate-100 uppercase">{b.vehicleNo}</div>
-                      {b.driverName && <div className="text-slate-600 dark:text-slate-300 text-[11px] truncate">{b.driverName}</div>}
+                      {b.driverName && <div className="text-slate-600 dark:text-slate-300 text-xs leading-[1.9] break-words">{b.driverName}</div>}
                     </div>
                     <div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">{isUrdu ? 'روٹ' : 'Route'}</div>
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 leading-[1.9] break-words">
                         {b.sendingCity || 'سمندری'} ➔ {b.receivingCity || 'منزل'}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-[1.8]">
                         {b.date || '—'} · {b.language === 'en' ? 'English' : 'اردو'}
                       </div>
                     </div>
                   </div>
 
-                  <div className="bg-slate-50 dark:bg-[#121316] rounded-xl p-2.5 text-[11px] space-y-1 border border-slate-200/50 dark:border-[#2d313b] text-slate-800 dark:text-slate-200">
-                    <div className="truncate">
+                  <div className="bg-slate-50 dark:bg-[#121316] rounded-xl p-2.5 text-xs space-y-1.5 border border-slate-200/50 dark:border-[#2d313b] text-slate-800 dark:text-slate-200 leading-[1.9]">
+                    <div className="break-words py-0.5">
                       <strong className="text-slate-500 dark:text-slate-400">بھیجنے والا:</strong> {b.senderName || b.consignor || '—'}
                     </div>
-                    <div className="truncate">
+                    <div className="break-words py-0.5">
                       <strong className="text-slate-500 dark:text-slate-400">وصول کنندہ:</strong> {b.receiverName || b.consignee || '—'}
                     </div>
-                    <div className="truncate text-slate-700 dark:text-slate-300">
+                    <div className="break-words py-0.5 text-slate-700 dark:text-slate-300">
                       <strong className="text-slate-500 dark:text-slate-400">مال:</strong> {b.itemDescription || '—'} {b.weight ? `(${b.weight} kg)` : ''}
                     </div>
                   </div>

@@ -3594,7 +3594,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                                   : 'Payment'}
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-500 break-words leading-snug">
+                            <div className="text-[11px] text-slate-500 break-words leading-[1.9]">
                               {pm.recordedAt.slice(0, 16).replace('T', ' ')}
                               {pm.note ? ` • ${pm.note}` : ''}
                             </div>

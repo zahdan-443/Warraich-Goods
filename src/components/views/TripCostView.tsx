@@ -781,7 +781,7 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
                   <select
                     value={originCity}
                     onChange={(e) => setOriginCity(e.target.value)}
-                    className="w-full bg-[#fdfbf7] border-2 border-[#d5d5c5] rounded-xl px-2 sm:px-3 py-2 text-xs sm:text-sm font-black text-[#2b2b1f] focus:border-[#8b9d77] focus:outline-none cursor-pointer shadow-2xs truncate"
+                    className="w-full min-h-[44px] bg-[#fdfbf7] border-2 border-[#d5d5c5] rounded-xl px-2 sm:px-3 py-2 text-xs sm:text-sm font-black leading-[1.95] text-[#2b2b1f] focus:border-[#8b9d77] focus:outline-none cursor-pointer shadow-2xs"
                   >
                     {PAKISTAN_CITIES.map((c) => (
                       <option key={c.nameEn} value={c.nameEn}>
@@ -793,14 +793,14 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
 
                 {/* Field 2: Destination City */}
                 <div className="bg-white p-2.5 sm:p-3.5 rounded-2xl border-2 border-[#e0e0d2] shadow-2xs flex flex-col justify-center">
-                  <label className="block text-xs sm:text-sm font-black text-[#383827] mb-1 sm:mb-1.5 flex items-center gap-1 sm:gap-1.5 truncate">
+                  <label className="block text-xs sm:text-sm font-black text-[#383827] mb-1 sm:mb-1.5 flex items-center gap-1 sm:gap-1.5 leading-[1.85]">
                     <Navigation className="w-3.5 h-3.5 text-[#8b9d77] shrink-0" />
                     <span className="truncate">{isUrdu ? 'تا (منزل)' : 'To City'}</span>
                   </label>
                   <select
                     value={destCity}
                     onChange={(e) => setDestCity(e.target.value)}
-                    className="w-full bg-[#fdfbf7] border-2 border-[#d5d5c5] rounded-xl px-2 sm:px-3 py-2 text-xs sm:text-sm font-black text-[#2b2b1f] focus:border-[#8b9d77] focus:outline-none cursor-pointer shadow-2xs truncate"
+                    className="w-full min-h-[44px] bg-[#fdfbf7] border-2 border-[#d5d5c5] rounded-xl px-2 sm:px-3 py-2 text-xs sm:text-sm font-black leading-[1.95] text-[#2b2b1f] focus:border-[#8b9d77] focus:outline-none cursor-pointer shadow-2xs"
                   >
                     {PAKISTAN_CITIES.map((c) => (
                       <option key={c.nameEn} value={c.nameEn}>

@@ -129,7 +129,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
       <div className="border-b border-slate-100 pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">{title}</h2>
+            <h2 className="break-words text-base font-bold leading-[1.9] text-slate-900 sm:text-lg">{title}</h2>
             <p className="mt-0.5 font-mono text-xs font-medium text-slate-500">
               {inReview
                 ? t.wizardReviewTitle
@@ -159,7 +159,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
       {!inReview && activeStep ? (
         <div className="py-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-base font-bold text-slate-900">
+            <label className="text-base font-bold leading-[1.9] text-slate-900">
               {activeStep.label}
             </label>
             <span className="text-xs font-medium text-slate-500">
@@ -181,7 +181,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   }))
                 }
                 onKeyDown={handleKeyDown}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
+                className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium leading-[1.9] text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
               >
                 <option value="">—</option>
                 {activeStep.selectOptions.map((opt) => (
@@ -234,7 +234,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder={activeStep.placeholder}
-                className={`w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base font-medium text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15 ${
+                className={`min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base font-medium leading-[1.9] text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15 ${
                   activeStep.type === 'number' ||
                   activeStep.type === 'tel' ||
                   activeStep.type === 'date'

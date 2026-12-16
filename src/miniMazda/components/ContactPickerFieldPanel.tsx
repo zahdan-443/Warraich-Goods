@@ -108,7 +108,7 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
       {(linkedByContact || currentName.trim()) && currentPhone.trim() && (
         <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-          <span className="min-w-0 break-words whitespace-normal leading-snug">
+          <span className="min-w-0 break-words whitespace-normal leading-[1.9]">
             {t.contactLinkedNameHint}:{' '}
             <strong className="font-bold">{currentName.trim() || '—'}</strong>
           </span>
@@ -131,7 +131,7 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
             </div>
 
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-              <h3 className="min-w-0 truncate text-sm font-bold text-slate-900">
+              <h3 className="min-w-0 break-words text-sm font-bold leading-[1.9] text-slate-900">
                 {t.contactsDirectoryTitle}
               </h3>
               <button
@@ -153,7 +153,7 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t.contactsSearchPlaceholder}
-                  className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50 py-2 ps-9 pe-3 text-sm text-slate-900 focus:border-blue-800 focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 py-2 ps-9 pe-3 text-sm leading-[1.9] text-slate-900 focus:border-blue-800 focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -182,11 +182,11 @@ export const ContactPickerFieldPanel: React.FC<ContactPickerFieldPanelProps> = (
                           <User className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <div className="break-words whitespace-normal text-sm font-semibold leading-snug text-slate-900">
+                          <div className="break-words whitespace-normal text-sm font-semibold leading-[1.95] text-slate-900">
                             {contact.name || t.unnamedContact}
                           </div>
                           {metaLine && (
-                            <div className="break-words whitespace-normal text-xs leading-snug text-slate-500">
+                            <div className="break-words whitespace-normal text-xs leading-[1.9] text-slate-500">
                               {metaLine}
                             </div>
                           )}

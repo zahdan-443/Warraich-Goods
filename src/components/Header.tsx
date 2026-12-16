@@ -330,9 +330,9 @@ export const Header: React.FC<HeaderProps> = ({
             <CompanyLogo className="w-9 h-9 sm:w-10 sm:h-10" />
 
             <div className="flex flex-col justify-center min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2 leading-tight">
+              <div className="flex items-center gap-1.5 sm:gap-2 leading-relaxed">
                 {lang === 'ur' ? (
-                  <span className="text-sm sm:text-base md:text-lg font-sans font-bold leading-normal text-[#4a4a35] dark:text-white whitespace-nowrap">
+                  <span className="text-sm sm:text-base md:text-lg font-sans font-bold leading-[1.95] py-0.5 text-[#4a4a35] dark:text-white whitespace-nowrap">
                     ڈرائیور دوست
                   </span>
                 ) : (
@@ -412,10 +412,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <LogIn className="w-5 h-5 text-slate-900" />
                       </div>
                       <div className="text-start flex-1 min-w-0">
-                        <div className="font-serif font-bold text-sm text-white">
+                        <div className="font-serif font-bold text-sm text-white leading-relaxed">
                           {lang === 'ur' ? 'اکاؤنٹ لاگ ان / سائن ان' : 'Account Sign In'}
                         </div>
-                        <div className="text-[11px] text-slate-200 truncate">
+                        <div className="text-[11px] text-slate-200 break-words leading-[1.85]">
                           {lang === 'ur' ? 'کلاؤڈ بیک اپ اور ڈیوائس سنک' : 'Cloud backup & cross-device sync'}
                         </div>
                       </div>
@@ -487,7 +487,7 @@ export const Header: React.FC<HeaderProps> = ({
                       title={lang === 'ur' ? 'فون ڈیفالٹ (آٹو لائٹ/ڈارک)' : 'Phone Default (Auto)'}
                     >
                       <Monitor className="w-4 h-4 shrink-0" />
-                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'فون ڈیفالٹ' : 'Phone Default'}</span>
+                      <span className="text-[11px] leading-[1.85] py-0.5 text-center break-words">{lang === 'ur' ? 'فون ڈیفالٹ' : 'Phone Default'}</span>
                     </button>
                     <button
                       type="button"
@@ -496,7 +496,7 @@ export const Header: React.FC<HeaderProps> = ({
                       title={lang === 'ur' ? 'لائٹ تھیم (روشن)' : 'Light Theme'}
                     >
                       <Sun className="w-4 h-4 shrink-0" />
-                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'لائٹ تھیم' : 'Light Theme'}</span>
+                      <span className="text-[11px] leading-[1.85] py-0.5 text-center break-words">{lang === 'ur' ? 'لائٹ تھیم' : 'Light Theme'}</span>
                     </button>
                     <button
                       type="button"
@@ -505,7 +505,7 @@ export const Header: React.FC<HeaderProps> = ({
                       title={lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}
                     >
                       <Moon className="w-4 h-4 shrink-0" />
-                      <span className="text-[11px] leading-snug text-center break-words">{lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}</span>
+                      <span className="text-[11px] leading-[1.85] py-0.5 text-center break-words">{lang === 'ur' ? 'ڈارک تھیم' : 'Dark Theme'}</span>
                     </button>
                   </div>
                 </div>
@@ -554,10 +554,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <Shield className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-serif font-bold text-xs text-emerald-950 dark:text-emerald-200 group-hover:text-emerald-800 dark:group-hover:text-emerald-100 transition-colors">
+                        <div className="font-serif font-bold text-xs text-emerald-950 dark:text-emerald-200 group-hover:text-emerald-800 dark:group-hover:text-emerald-100 transition-colors leading-relaxed">
                           {lang === 'ur' ? 'پرائیویسی پالیسی و ڈیٹا سیکیورٹی' : 'Privacy Policy & Data Security'}
                         </div>
-                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400/90 font-sans truncate">
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400/90 font-sans break-words leading-[1.8]">
                           {lang === 'ur' ? 'ڈیٹا کے تحفظ اور استعمال کے اصول' : 'User data protection, encryption & compliance'}
                         </p>
                       </div>
@@ -581,10 +581,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <Building2 className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-serif font-bold text-sm text-[#1e3a68] dark:text-blue-200 group-hover:text-blue-700 dark:group-hover:text-blue-100 transition-colors">
+                        <div className="font-serif font-bold text-sm text-[#1e3a68] dark:text-blue-200 group-hover:text-blue-700 dark:group-hover:text-blue-100 transition-colors leading-relaxed">
                           {lang === 'ur' ? 'ہمارے بارے میں اور رابطہ' : 'About Us & Contact Us'}
                         </div>
-                        <p className="text-[10px] text-[#8e8e75] dark:text-slate-400 font-sans truncate">
+                        <p className="text-[10px] text-[#8e8e75] dark:text-slate-400 font-sans break-words leading-[1.8]">
                           {lang === 'ur' ? 'کمپنی پروفائل، فلیٹ، سروسز اور رابطہ' : 'Company profile, services, fleet & contact page'}
                         </p>
                       </div>
@@ -686,7 +686,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               {/* Compact Single-Line Footer at End of Scrollable Sidebar Menu */}
-              <div className="mx-5 mb-4 mt-1 pt-2.5 border-t border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-3 text-[10px] leading-none text-[#8e8e75] dark:text-slate-400">
+              <div className="mx-5 mb-4 mt-1 pt-2.5 border-t border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-3 text-[10px] leading-relaxed text-[#8e8e75] dark:text-slate-400">
                 <span className="min-w-0 truncate font-medium text-[#5a5a40] dark:text-slate-300">
                   Made with ❤️ For Transporters
                 </span>
@@ -730,10 +730,10 @@ export const Header: React.FC<HeaderProps> = ({
                   <Settings className="w-4 h-4 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-serif font-bold text-sm truncate">
+                  <div className="font-serif font-bold text-sm break-words leading-relaxed">
                     {lang === 'ur' ? 'نوٹیفیکیشن سیٹنگز و اجازتیں' : 'Notification Settings & Permissions'}
                   </div>
-                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono leading-snug">
+                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono leading-relaxed">
                     {lang === 'ur' ? 'اسٹیٹس بار، لوکیشن، روزانہ فیول الرٹ' : 'STATUS BAR, GPS & DAILY ALERTS'}
                   </p>
                 </div>
@@ -779,7 +779,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-snug">
+                <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-[1.85]">
                   {notifPerm === 'granted'
                     ? (lang === 'ur' ? '✅ موبائل نوٹیفکیشن فعال ہے۔ ضروری آپریشنل الرٹس فون پر موصول ہوں گے۔' : '✅ Status bar notifications are enabled on this device.')
                     : (lang === 'ur' ? 'تمام نوٹسز موبائل کے اسٹیٹس بار پر پانے کے لیے اوپر بٹن سے منظوری دیں۔' : 'Allow notifications to receive transport updates in your device status bar.')}
@@ -789,7 +789,7 @@ export const Header: React.FC<HeaderProps> = ({
               {/* 2. Active Location for Weather & Motorway Alerts */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <div className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs flex items-start gap-1.5 leading-snug">
+                  <div className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs flex items-start gap-1.5 leading-[1.85]">
                     <Navigation className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${alertLocation.source === 'gps' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
                     <span className="break-words">
                       {lang === 'ur'
@@ -797,7 +797,7 @@ export const Header: React.FC<HeaderProps> = ({
                         : `Alert City: ${alertLocation.cityEn} (${alertLocation.source === 'gps' ? 'Mobile GPS' : 'Default'})`}
                     </span>
                   </div>
-                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block break-words leading-snug mt-0.5">
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block break-words leading-[1.85] mt-0.5">
                     {lang === 'ur'
                       ? `موٹروے کوریڈور: ${alertLocation.highways[0] || 'M-4'} • لوکیشن نہ ہونے پر سمندری ڈیفالٹ`
                       : `Corridor: ${alertLocation.highways[0] || 'M-4'} • Defaults to Samundri if GPS off`}
@@ -822,10 +822,10 @@ export const Header: React.FC<HeaderProps> = ({
               {/* 3. Daily Morning Digest (Fuel, Weather, Roads) Toggle */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-tight">
+                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-[1.85]">
                     {lang === 'ur' ? 'روزانہ فیول و موسم الرٹ' : 'Daily Fuel & Weather Alert'}
                   </span>
-                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5">
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5 leading-[1.8]">
                     {lang === 'ur'
                       ? (digestSettings.enabled ? 'فعال • دن میں صرف 1 بار (PKT) • شدید دھند الرٹ الگ' : 'بند ہے • روزانہ فیول نوٹیفکیشن نہیں آئے گا')
                       : (digestSettings.enabled ? 'Enabled • 1x daily (PKT) • Severe fog alerts separate' : 'Disabled')}
@@ -847,10 +847,10 @@ export const Header: React.FC<HeaderProps> = ({
               {/* 4. Crash Reports (Optional) Toggle (Rule 1.5 Compliance) */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] flex items-center justify-between gap-2.5">
                 <div className="min-w-0">
-                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-tight">
+                  <span className="font-semibold text-[#4a4a35] dark:text-slate-100 text-xs block leading-[1.85]">
                     {lang === 'ur' ? 'کریش رپورٹس (اختیاری)' : 'Crash reports (optional)'}
                   </span>
-                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5">
+                  <span className="text-[10.5px] text-[#8e8e75] dark:text-slate-400 block mt-0.5 leading-[1.8]">
                     {lang === 'ur'
                       ? (crashConsent ? 'فعال • غیر علانیہ رپورٹ کلاؤڈ کو جائے گی' : 'بند ہے • ایررز صرف فون پر رہیں گے')
                       : (crashConsent ? 'Enabled • Voluntary reports' : 'Disabled • Local on-device only')}
@@ -915,10 +915,10 @@ export const Header: React.FC<HeaderProps> = ({
                   <Bell className="w-4 h-4 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-serif font-bold text-sm truncate">
+                  <div className="font-serif font-bold text-sm break-words leading-relaxed">
                     {lang === 'ur' ? 'نوٹیفیکیشن و الرٹس' : 'Alerts & Updates'}
                   </div>
-                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono truncate">
+                  <p className="text-[10px] text-[#c2c2a3] dark:text-slate-400 font-mono leading-relaxed break-words">
                     {lang === 'ur' ? 'کلاؤڈ و موبائل اسٹیٹس بار' : 'CLOUD & STATUS BAR ALERTS'}
                   </p>
                 </div>

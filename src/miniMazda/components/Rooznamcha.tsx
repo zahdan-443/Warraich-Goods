@@ -565,7 +565,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                       key={typeOpt}
                       type="button"
                       onClick={() => setFilterType(typeOpt)}
-                      className={`min-h-[34px] rounded-md px-1.5 py-1 text-[11px] font-semibold leading-tight transition-colors ${
+                      className={`min-h-[38px] rounded-md px-1.5 py-1.5 text-[11px] font-semibold leading-[1.85] transition-colors ${
                         filterType === typeOpt
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600'
@@ -705,7 +705,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                             ) : (
                               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                             )}
-                            <span className="leading-snug">
+                            <span className="leading-[1.9] py-0.5">
                               {translateCategory(entry.category, lang)}
                             </span>
                           </span>
@@ -726,7 +726,7 @@ export const Rooznamcha: React.FC<RooznamchaProps> = ({
                     </div>
 
                     {entry.description && (
-                      <p className="text-xs text-slate-700 break-words">{entry.description}</p>
+                      <p className="text-[13px] text-slate-700 break-words leading-[1.95] py-0.5">{entry.description}</p>
                     )}
 
                     {(canEdit || canDelete) && (

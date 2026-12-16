@@ -1264,7 +1264,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                             {item.type === 'vehicle' ? <Car className="w-4 h-4" /> : item.type === 'license' ? <CreditCard className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
                           </span>
                           <div>
-                            <h4 className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white leading-tight">
+                            <h4 className="font-serif font-bold text-sm text-[#4a4a35] dark:text-white leading-[1.9]">
                               {item.title}
                             </h4>
                             <span className="text-[11px] font-mono text-[#8b9d77] dark:text-emerald-400 font-bold">

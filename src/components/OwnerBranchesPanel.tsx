@@ -1449,7 +1449,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                     setStartingBiltySeq(2001);
                   }
                 }}
-                className="w-full max-w-full min-w-0 truncate px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold focus:outline-none focus:border-[#1a477a]"
+                className="w-full max-w-full min-w-0 min-h-[44px] px-3 py-2 bg-white border border-[#d6c3b0] rounded-xl font-bold leading-[1.9] focus:outline-none focus:border-[#1a477a]"
               >
                 <option value="standard">
                   {isUr ? 'اسٹینڈرڈ وڑائچ گڈز (QR بلٹی و کھاتہ)' : 'Standard Warraich Goods (QR Bilty & Khata)'}
@@ -1558,7 +1558,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
                 setSelectedStaffBranchId(e.target.value);
                 resetStaffForm();
               }}
-              className="w-full sm:w-auto max-w-full min-w-0 truncate text-xs font-bold px-3 py-1.5 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
+              className="w-full sm:w-auto max-w-full min-w-0 min-h-[40px] text-xs font-bold leading-[1.9] px-3 py-1.5 bg-white border border-[#d6c3b0] rounded-xl focus:outline-none focus:border-[#1a477a]"
             >
               {visibleBranches.map(b => (
                 <option key={b.id} value={b.id}>

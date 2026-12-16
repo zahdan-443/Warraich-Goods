@@ -472,7 +472,7 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                   <div key={order.id} className="space-y-2.5 p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="break-words text-sm font-bold text-slate-900">
+                        <div className="break-words text-sm font-bold leading-[1.95] text-slate-900">
                           {order.customerName || '—'}
                         </div>
                         <div className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -487,9 +487,9 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                       )}
                     </div>
 
-                    <div className="space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                    <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] leading-[1.95]">
                       {(order.goodsType || order.weight) && (
-                        <div className="flex flex-wrap items-center gap-x-2 font-semibold text-slate-900">
+                        <div className="flex flex-wrap items-center gap-x-2 font-semibold text-slate-900 leading-[1.95]">
                           {order.goodsType && <span>{order.goodsType}</span>}
                           {order.goodsType && order.weight && (
                             <span className="text-slate-300" aria-hidden="true">·</span>
@@ -498,12 +498,12 @@ export const OrderRegister: React.FC<OrderRegisterProps> = ({
                         </div>
                       )}
                       {routeText && (
-                        <div className="text-xs font-medium text-slate-700 break-words">
+                        <div className="text-xs font-medium text-slate-700 break-words leading-[1.95] py-0.5">
                           {routeText}
                         </div>
                       )}
                       {order.notes && (
-                        <p className="text-[11px] text-slate-500 break-words">{order.notes}</p>
+                        <p className="text-xs text-slate-500 break-words leading-[1.95] py-0.5">{order.notes}</p>
                       )}
                     </div>
 

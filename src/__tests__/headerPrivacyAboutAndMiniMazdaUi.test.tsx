@@ -324,4 +324,26 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     expect(syncJs).toContain('captureInput: false');
     expect(capJson).toContain('"captureInput": false');
   });
+
+  it('gives Urdu Nastaleeq typography generous line-height and prevents vertical clipping across app views and Mini Mazda', () => {
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const home = fs.readFileSync(path.resolve(process.cwd(), 'src/components/views/HomeView.tsx'), 'utf8');
+    const viewHeader = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ViewHeader.tsx'), 'utf8');
+    const biltyMaker = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/miniMazda/components/BiltyMaker.tsx'),
+      'utf8'
+    );
+    const sheet = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/miniMazda/components/OfficialBiltySheet.tsx'),
+      'utf8'
+    );
+
+    expect(css).toContain('line-height: 2.08;');
+    expect(css).toContain('padding-top: 0.18em;\n  padding-bottom: 0.22em;');
+    expect(css).toContain('[data-wmm-workspace="true"]');
+    expect(home).not.toContain('line-clamp-2');
+    expect(viewHeader).toContain('min-h-14 sm:min-h-16 py-1.5');
+    expect(biltyMaker).toContain('space-y-2 text-[13px] leading-[1.95]');
+    expect(sheet).toContain('relative w-full pt-5');
+  });
 });

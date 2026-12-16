@@ -44,7 +44,7 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
       className="sticky top-0 z-40 w-full bg-[#fdfbf7]/98 dark:bg-[#11120e]/98 backdrop-blur-md border-b border-[#e2e2d5] dark:border-[#2f3026] shadow-2xs select-none"
       dir={isUrdu ? 'rtl' : 'ltr'}
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-14 sm:min-h-16 py-1.5 flex items-center justify-between gap-2 sm:gap-4">
         
         {/* Zone 1: Standardized Step-Back Anchor across inner views */}
         <button
@@ -66,11 +66,11 @@ export const ViewHeader: React.FC<ViewHeaderProps> = ({
 
         {/* Zone 2: Page Title & Contextual Breadcrumb */}
         <div className="flex-1 min-w-0 text-center px-1 sm:px-2">
-          <h1 className="text-sm sm:text-base md:text-lg font-bold font-serif text-[#2e3e26] dark:text-[#f5f5ee] truncate tracking-tight leading-tight">
+          <h1 className="text-sm sm:text-base md:text-lg font-bold font-serif text-[#2e3e26] dark:text-[#f5f5ee] truncate tracking-tight leading-relaxed py-0.5">
             {displayTitle}
           </h1>
           {displaySubtitle && (
-            <p className="text-[10px] sm:text-xs text-[#7a8a66] dark:text-[#a3b68f] truncate hidden xs:block mt-0.5 font-medium">
+            <p className="text-[10px] sm:text-xs text-[#7a8a66] dark:text-[#a3b68f] truncate hidden xs:block mt-0.5 font-medium leading-relaxed py-0.5">
               {displaySubtitle}
             </p>
           )}

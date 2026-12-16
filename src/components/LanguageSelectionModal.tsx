@@ -60,10 +60,10 @@ export const LanguageSelectionModal: React.FC<LanguageSelectionModalProps> = ({
                 EN
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-base text-[#2b2c20] dark:text-white leading-tight">
+                <div className="font-bold text-base text-[#2b2c20] dark:text-white leading-relaxed">
                   English
                 </div>
-                <div className="text-xs text-[#555644] dark:text-slate-300 mt-0.5 leading-snug">
+                <div className="text-xs text-[#555644] dark:text-slate-300 mt-0.5 leading-relaxed">
                   Compact dashboard & full English interface
                 </div>
               </div>
@@ -85,10 +85,10 @@ export const LanguageSelectionModal: React.FC<LanguageSelectionModalProps> = ({
                 اردو
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-lg text-[#2b2c20] dark:text-white font-nastaliq leading-normal">
+                <div className="font-bold text-lg text-[#2b2c20] dark:text-white font-nastaliq leading-[2] py-0.5">
                   اردو
                 </div>
-                <div className="text-xs text-[#555644] dark:text-slate-300 mt-0.5 leading-relaxed">
+                <div className="text-xs text-[#555644] dark:text-slate-300 mt-0.5 leading-[2] py-0.5">
                   مکمل اردو ڈیش بورڈ اور اردو انٹرفیس
                 </div>
               </div>

@@ -896,19 +896,19 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                       </div>
                     )}
 
-                    <div className="min-w-0 space-y-1 text-xs text-slate-700">
+                    <div className="min-w-0 space-y-2 text-[13px] leading-[1.95] text-slate-700">
                       {(b.fromCity || b.toCity) && (
-                        <div className="break-words whitespace-normal font-semibold text-slate-900">
+                        <div className="break-words whitespace-normal font-semibold text-slate-900 leading-[1.95] py-0.5">
                           {b.fromCity || '—'} → {b.toCity || '—'}
                         </div>
                       )}
                       {(b.senderName || b.receiverName) && (
-                        <div className="break-words whitespace-normal text-[11px] text-slate-600">
+                        <div className="break-words whitespace-normal text-xs text-slate-600 leading-[1.95] py-0.5">
                           {b.senderName || '—'} / {b.receiverName || '—'}
                         </div>
                       )}
                       {(b.gariNumber || b.driverName) && (
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-slate-600 leading-[1.95] py-0.5">
                           {b.gariNumber && (
                             <span className="font-mono font-semibold text-slate-800 whitespace-nowrap">
                               {b.gariNumber}
@@ -918,19 +918,19 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
                             <span className="text-slate-300" aria-hidden="true">·</span>
                           )}
                           {b.driverName && (
-                            <span className="min-w-0 break-words whitespace-normal">{b.driverName}</span>
+                            <span className="min-w-0 break-words whitespace-normal leading-[1.95]">{b.driverName}</span>
                           )}
                         </div>
                       )}
                       {(b.goodsDescription || b.packagesCount || b.weight) && (
-                        <div className="break-words whitespace-normal text-[11px] text-slate-500">
+                        <div className="break-words whitespace-normal text-xs text-slate-500 leading-[1.95] py-0.5">
                           {[b.goodsDescription, b.packagesCount, b.weight]
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
                       )}
                       {b.notes && (
-                        <div className="break-words whitespace-normal text-[11px] text-slate-600">
+                        <div className="break-words whitespace-normal text-xs text-slate-600 leading-[1.95] py-0.5">
                           {b.notes}
                         </div>
                       )}

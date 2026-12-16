@@ -292,7 +292,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({ lang }) => {
                 <h3 className="font-bold text-sm text-[#1e3a68] dark:text-slate-100">
                   {vehicle.name}
                 </h3>
-                <p className="text-xs text-[#6a6a52] dark:text-slate-400 leading-snug">
+                <p className="text-xs text-[#6a6a52] dark:text-slate-400 leading-[1.9]">
                   {vehicle.bestFor}
                 </p>
               </div>
@@ -316,7 +316,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({ lang }) => {
                   <h3 className="font-bold text-xs sm:text-sm text-[#1e3a68] dark:text-slate-100">
                     {item.title}
                   </h3>
-                  <p className="text-[11px] sm:text-xs text-[#6a6a52] dark:text-slate-400 mt-0.5 leading-snug">
+                  <p className="text-[11px] sm:text-xs text-[#6a6a52] dark:text-slate-400 mt-0.5 leading-[1.9]">
                     {item.desc}
                   </p>
                 </div>

@@ -123,7 +123,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Truck className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">گاڑی کا حساب</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">گاڑی کا حساب</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-amber-100 text-center font-mono">ڈیزل و اخراجات</span>
       </div>
@@ -139,7 +139,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Milestone className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">موٹروے ٹول ٹیکس</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">موٹروے ٹول ٹیکس</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-sky-100 text-center font-mono">M-1 تا M-16 ریٹس</span>
       </div>
@@ -155,7 +155,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <MapPin className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">نقشہ و موسم</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">نقشہ و موسم</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-blue-200 text-center font-mono">لائیو ہائی ویز</span>
       </div>
@@ -171,7 +171,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Receipt className="w-8 h-8 sm:w-10 sm:h-10 text-amber-200 drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">بلٹی جنریٹر</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">بلٹی جنریٹر</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-amber-200 text-center font-mono">وڑائچ گڈز رسید</span>
       </div>
@@ -187,7 +187,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Calculator className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">سفر اخراجات</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">سفر اخراجات</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-emerald-100 text-center font-mono">کرایہ و فیول منافع</span>
       </div>
@@ -203,7 +203,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Truck className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">گاڑیوں کی تصدیق</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">گاڑیوں کی تصدیق</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-purple-200 text-center font-mono">MTMIS پنجاب</span>
       </div>
@@ -219,7 +219,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <ShieldCheck className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">لائسنس تصدیق</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">لائسنس تصدیق</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-teal-200 text-center font-mono">ٹریفک پولیس</span>
       </div>
@@ -235,7 +235,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <AlertTriangle className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">ای چالان چیکنگ</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">ای چالان چیکنگ</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-rose-200 text-center font-mono">سیف سٹی پنجاب</span>
       </div>
@@ -251,7 +251,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <BookOpen className="w-8 h-8 sm:w-10 sm:h-10 text-amber-300 drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">سفر ڈائری</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">سفر ڈائری</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-slate-300 text-center font-mono">ٹرپ ریکارڈ لاگز</span>
       </div>
@@ -267,7 +267,7 @@ export const DefaultServiceVector: React.FC<{ name: string; className?: string }
         </div>
         <div className="my-auto flex flex-col items-center justify-center text-center">
           <Wrench className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-md mb-0.5" />
-          <span className="text-xs sm:text-sm font-bold font-serif leading-tight">مزید سہولتیں</span>
+          <span className="text-xs sm:text-sm font-bold font-serif leading-[1.85] py-0.5">مزید سہولتیں</span>
         </div>
         <span className="text-[9px] sm:text-[10px] text-orange-100 text-center font-mono">گاڑیاں، روٹس و ٹولز</span>
       </div>
