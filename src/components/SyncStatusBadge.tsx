@@ -87,7 +87,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
   const isSyncing = isManualSyncing || syncState.status === 'syncing';
   const hasBlocked = (syncState.blockedCount || 0) > 0;
   const isGuest = !userEmail;
-  const needsAttention = isOffline || hasBlocked || syncState.status === 'error' || syncState.pendingCount > 0;
+  const hasProblem = hasBlocked || (syncState.status === 'error' && !isOffline && !isSyncing);
 
   const roleLabel = isOwnerUser
     ? (lang === 'ur' ? 'آنر' : 'Owner')
@@ -184,17 +184,17 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
           }
           title={userEmail || (lang === 'ur' ? 'آف لائن (گوگل سے سائن ان کریں)' : 'Offline (Sign in to sync)')}
           className={`min-h-[38px] py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
-            isGuest || needsAttention
+            isGuest || hasProblem
               ? 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800/70 text-red-700 dark:text-red-300 hover:bg-red-100/80 dark:hover:bg-red-950/80'
               : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/80'
           }`}
         >
           {isSyncing && !isGuest ? (
-            <RefreshCw className={`w-3 h-3 animate-spin shrink-0 ${needsAttention ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+            <RefreshCw className={`w-3 h-3 animate-spin shrink-0 ${hasProblem ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
           ) : (
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isGuest || needsAttention ? 'bg-red-500' : 'bg-emerald-500'
+                isGuest || hasProblem ? 'bg-red-500' : 'bg-emerald-500'
               }`}
             />
           )}

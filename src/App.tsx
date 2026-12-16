@@ -45,6 +45,7 @@ import {
   resolveBiltyNumberConflict,
   inspectGuestScopeData,
   importGuestDataIntoScope,
+  clearErrorLogs,
   type GuestScopeSummary,
   type AccountDeletionRequest
 } from './utils/storage';
@@ -1106,6 +1107,7 @@ export default function App() {
       }
 
       explicitSignOutRef.current = false;
+      clearErrorLogs();
       try {
         localStorage.removeItem('ah-explicit-signout');
       } catch {}
@@ -1519,6 +1521,7 @@ export default function App() {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
         explicitSignOutRef.current = false;
+        clearErrorLogs();
         try {
           localStorage.removeItem('ah-explicit-signout');
         } catch {}

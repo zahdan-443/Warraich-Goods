@@ -152,7 +152,7 @@ if (fs.existsSync(distDir)) {
         },
         android: {
           allowMixedContent: false,
-          captureInput: true,
+          captureInput: false,
           webContentsDebuggingEnabled: false
         },
         plugins: {

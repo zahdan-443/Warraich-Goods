@@ -80,9 +80,14 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
   useEffect(() => {
     if (!inReview && inputRef.current instanceof HTMLTextAreaElement) {
       const el = inputRef.current;
-      el.style.height = 'auto';
-      const minH = activeStep?.type === 'textarea' ? 116 : 60;
-      el.style.height = `${Math.max(minH, el.scrollHeight)}px`;
+      const resize = () => {
+        el.style.height = 'auto';
+        const minH = activeStep?.type === 'textarea' ? 148 : 88;
+        el.style.height = `${Math.max(minH, el.scrollHeight)}px`;
+      };
+      resize();
+      const raf = requestAnimationFrame(resize);
+      return () => cancelAnimationFrame(raf);
     }
   }, [stepIndex, inReview, currentFieldValue, activeStep?.type]);
 
@@ -112,7 +117,8 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey && activeStep?.type !== 'textarea') {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter' && !e.shiftKey && activeStep?.type !== 'textarea' && !isMultilineText) {
       e.preventDefault();
       goNext();
     }
@@ -189,7 +195,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                 ref={(el) => {
                   inputRef.current = el;
                 }}
-                rows={activeStep.type === 'textarea' ? 4 : 2}
+                rows={activeStep.type === 'textarea' ? 5 : 3}
                 value={values[activeStep.key] ?? ''}
                 onChange={(e) => {
                   const rawNext = e.target.value;
@@ -199,8 +205,11 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   }));
                 }}
                 onKeyDown={handleKeyDown}
+                autoComplete="off"
+                autoCorrect="on"
+                spellCheck={false}
                 placeholder={activeStep.placeholder}
-                className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium leading-[1.65] text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
+                className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base sm:text-lg font-medium leading-[1.85] text-slate-900 focus:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-800/15"
               />
             ) : (
               <input

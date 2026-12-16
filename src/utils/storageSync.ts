@@ -1368,9 +1368,12 @@ export async function processOfflineQueue(): Promise<{
   }
 
   saveStoredOfflineQueue(remainingQueue);
-  if (errorLogs.length > 0) {
-    safeStorage.setItem('ah-last-sync-error', errorLogs[0]);
-  } else if (remainingQueue.length === 0) {
+  if (blockedCount > 0) {
+    safeStorage.setItem(
+      'ah-last-sync-error',
+      errorLogs.find(e => e.toLowerCase().includes('permission')) || `${blockedCount} record(s) blocked by permissions`
+    );
+  } else {
     safeStorage.removeItem('ah-last-sync-error');
   }
   notifySyncListeners();
@@ -1881,7 +1884,7 @@ export async function autoReconcileAllLocalToCloud(
 
     const totalBlocked = queueResult.blocked + khataBlockedCount;
     safeStorage.setItem('ah-last-sync-time', new Date().toISOString());
-    if (syncErrors === 0 && getStoredOfflineQueue().length === 0 && khataRemainingCount === 0 && totalBlocked === 0) {
+    if (syncErrors === 0 && totalBlocked === 0) {
       safeStorage.removeItem('ah-last-sync-error');
     }
 
@@ -3583,9 +3586,10 @@ export async function triggerManualSync(): Promise<{
     const totalProcessed = result.processed + reconcileRes.count;
 
     safeStorage.setItem('ah-last-sync-time', new Date().toISOString());
-    if (result.errors.length > 0 || result.blocked > 0) {
+    const totalBlocked = result.blocked + (reconcileRes.blockedCount || 0);
+    if (totalBlocked > 0) {
       safeStorage.setItem('ah-last-sync-error', result.errors[0] || 'Some records failed permission check');
-    } else if (result.remaining === 0) {
+    } else if (reconcileRes.synced) {
       safeStorage.removeItem('ah-last-sync-error');
     }
     notifySyncListeners();
@@ -3654,7 +3658,10 @@ export async function triggerFullResync(): Promise<{
       await fetchAddaFromFirestore(branchId, { forceFullResync: true });
     }
     safeStorage.setItem('ah-last-sync-time', new Date().toISOString());
-    if (queueRes.errors.length === 0 && queueRes.blocked === 0 && reconcileRes.synced) {
+    const totalFullBlocked = queueRes.blocked + (reconcileRes.blockedCount || 0);
+    if (totalFullBlocked > 0) {
+      safeStorage.setItem('ah-last-sync-error', queueRes.errors[0] || 'Some records failed permission check');
+    } else if (reconcileRes.synced) {
       safeStorage.removeItem('ah-last-sync-error');
     }
     notifySyncListeners();

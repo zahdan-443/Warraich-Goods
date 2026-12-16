@@ -94,7 +94,7 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     expect(branchUr).toContain('bg-emerald-50');
   });
 
-  it('turns headerRole SyncStatusBadge red when device is offline or sync has error while signed in', () => {
+  it('keeps headerRole SyncStatusBadge green when signed in (even offline or queued) and turns red only on online sync error or blocked items', () => {
     Object.defineProperty(globalThis, 'navigator', {
       configurable: true,
       value: {
@@ -111,8 +111,9 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
       })
     );
     expect(offlineSignedInHtml).toContain('Owner');
-    expect(offlineSignedInHtml).toContain('bg-red-50');
-    expect(offlineSignedInHtml).toContain('bg-red-500');
+    expect(offlineSignedInHtml).toContain('bg-emerald-50');
+    expect(offlineSignedInHtml).toContain('bg-emerald-500');
+    expect(offlineSignedInHtml).not.toContain('bg-red-500');
 
     Object.defineProperty(globalThis, 'navigator', {
       configurable: true,
@@ -121,6 +122,22 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
         userAgent: 'Vitest',
       },
     });
+    localStorage.setItem(
+      'ah-offline-queue-uid_owner',
+      JSON.stringify([{ id: '1', type: 'trip', data: {}, timestamp: '2026-12-16T00:00:00Z' }])
+    );
+    const queuedSignedInHtml = renderToStaticMarkup(
+      React.createElement(SyncStatusBadge, {
+        variant: 'headerRole',
+        lang: 'en',
+        userEmail: 'warraichgoods43@gmail.com',
+        isOwnerUser: true,
+      })
+    );
+    expect(queuedSignedInHtml).toContain('Owner');
+    expect(queuedSignedInHtml).toContain('bg-emerald-50');
+    expect(queuedSignedInHtml).toContain('bg-emerald-500');
+
     localStorage.setItem('ah-last-sync-error', 'Permission denied');
     const errorSignedInHtml = renderToStaticMarkup(
       React.createElement(SyncStatusBadge, {
@@ -295,5 +312,16 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     expect(textStepHtml).toContain('<textarea');
     expect(textStepHtml).toContain(longUrduName);
     expect(textStepHtml).not.toContain('maxLength="');
+    expect(textStepHtml).toContain('leading-[1.85]');
+
+    const capTs = fs.readFileSync(path.resolve(process.cwd(), 'capacitor.config.ts'), 'utf8');
+    const syncJs = fs.readFileSync(path.resolve(process.cwd(), 'scripts/sync-android-assets.js'), 'utf8');
+    const capJson = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/assets/capacitor.config.json'),
+      'utf8'
+    );
+    expect(capTs).toContain('captureInput: false');
+    expect(syncJs).toContain('captureInput: false');
+    expect(capJson).toContain('"captureInput": false');
   });
 });

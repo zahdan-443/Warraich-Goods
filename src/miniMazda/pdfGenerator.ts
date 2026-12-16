@@ -887,7 +887,22 @@ export async function generateBiltyPdfBlob(
       ctx.font = getMonoFont(700, 21.5);
       const phoneW = ctx.measureText(cleanPhone).width;
       const totalW = nameW + sepW + phoneW;
-      const scaleX = totalW > maxW ? Math.max(0.62, maxW / totalW) : 1;
+
+      if (totalW > maxW * 1.18) {
+        ctx.font = getCleanDataFont(700, 18.5);
+        drawCenteredFit(cleanName, centerX, yPos - 13, maxW, false);
+        ctx.font = getMonoFont(700, 18.5);
+        drawCenteredFit(cleanPhone, centerX, yPos + 13, maxW, true);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(lineLeft, yPos + 21);
+        ctx.lineTo(lineRight, yPos + 21);
+        ctx.stroke();
+        return;
+      }
+
+      const scaleX = totalW > maxW ? Math.max(0.72, maxW / totalW) : 1;
 
       ctx.save();
       ctx.translate(centerX, yPos);
