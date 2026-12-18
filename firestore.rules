@@ -277,17 +277,22 @@ service cloud.firestore {
       );
     }
 
-    // User-isolated collectionGroup lookup so each user loads all their Khata entries in 1 query
+    // User-isolated collectionGroup lookup so each user loads all their Khata entries in 1 query (and verified owner can read)
     match /{path=**}/entries/{entryId} {
-      allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
     }
 
     // Strict user data isolation: every user only has their own personal data, Khata, and backups
+    // Verified owner (isOwner) can read across UID/email paths and read/write their email-keyed doc
     match /usersData/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow write: if (isSignedIn() && request.auth.uid == userId) ||
+                      (isOwner() && userId.lower() == callerEmailLower());
 
       match /{subcollection=**} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+        allow write: if (isSignedIn() && request.auth.uid == userId) ||
+                        (isOwner() && userId.lower() == callerEmailLower());
       }
     }
 
@@ -318,8 +323,11 @@ service cloud.firestore {
 
     // User profile entries and user-isolated nested collections
     // (trips, vehicles, drivers, routes, fuel, personal Khata ledger, personal/legacy bilties)
+    // Verified owner (isOwner) can read across user/subcollection paths (excluding creator vault write rules) and read/write users/warraichgoods43@gmail.com
     match /users/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId && isNotSelfPromoting();
+      allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow write: if (isSignedIn() && request.auth.uid == userId && isNotSelfPromoting()) ||
+                      (isOwner() && userId.lower() == callerEmailLower());
 
       // Strictly App Creator-only freight attachments (<= 400 KB hard cap, 180-day TTL / legal hold)
       match /biltyAttachments/{attachmentId} {
@@ -339,7 +347,8 @@ service cloud.firestore {
       }
 
       match /{subcollection=**} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId && subcollection[0] != 'biltyAttachments';
+        allow read: if (isOwner() || (isSignedIn() && request.auth.uid == userId)) && subcollection[0] != 'biltyAttachments';
+        allow write: if ((isSignedIn() && request.auth.uid == userId) || (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments';
       }
     }
 

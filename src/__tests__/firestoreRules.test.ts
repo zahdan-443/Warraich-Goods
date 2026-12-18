@@ -74,11 +74,15 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain('match /adda_parties/{partyId}');
   });
 
-  it('should keep personal Khata isolated under users/{uid} and creator attachments strictly Creator-only', () => {
+  it('should keep personal Khata isolated under users/{uid}, allow single-source verified owner access, and keep creator attachments strictly Creator-only', () => {
     expect(rulesContent).toContain('match /biltyAttachments/{attachmentId}');
     expect(rulesContent).toContain('allow read, delete: if isOwner() && request.auth.uid == userId;');
     expect(rulesContent).toContain('request.resource.data.byteSize <= 409600');
     expect(rulesContent).toContain('subcollection[0] != \'biltyAttachments\'');
+    expect(rulesContent).not.toContain('match /users/warraichgoods43@gmail.com');
+    expect(rulesContent).toContain('isOwner() && userId.lower() == callerEmailLower()');
+    expect(rulesContent).toContain('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);');
+    expect(rulesContent).toContain('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);');
   });
 
   it('should explicitly deny top-level bilties collection and scope publicBiltyVerifications by branchId (#23)', () => {
