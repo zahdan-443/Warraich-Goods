@@ -29,7 +29,7 @@ const websiteCache = new Map<string, WebsiteCacheEntry>();
 const WEBSITE_CACHE_TTL_MS = 15 * 60 * 1000;
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY_MISSING');
   }
@@ -348,7 +348,7 @@ munshiRouter.get('/status', (_req: CreatorAuthRequest, res: Response) => {
   res.json({
     ok: true,
     creatorVerified: true,
-    aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    aiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
     allowedWebsites: OFFICIAL_WEBSITE_ALLOWLIST
   });
 });
@@ -629,20 +629,42 @@ munshiRouter.post('/chat', async (req: CreatorAuthRequest, res: Response) => {
       proposals
     });
   } catch (err: unknown) {
-    const rawMsg = err instanceof Error ? err.message : String(err);
+    const errObj = (err && typeof err === 'object' ? err : {}) as {
+      message?: unknown;
+      status?: unknown;
+      statusCode?: unknown;
+      body?: unknown;
+    };
+    const rawMsg = typeof errObj.message === 'string' ? errObj.message : String(err);
+    const statusNum = Number(errObj.status ?? errObj.statusCode ?? 0);
+    const bodyText = typeof errObj.body === 'string' ? errObj.body : '';
+    const combined = `${rawMsg} ${bodyText}`;
+
     if (rawMsg === 'GEMINI_API_KEY_MISSING') {
       return res.status(503).json({
         error: 'AI service key is not configured on the server yet. Offline mode remains available.',
         code: 'AI_KEY_MISSING'
       });
     }
-    if (rawMsg.includes('429') || rawMsg.includes('RESOURCE_EXHAUSTED')) {
+    if (
+      statusNum === 401 ||
+      statusNum === 403 ||
+      /UNAUTHENTICATED|PERMISSION_DENIED|API_KEY_INVALID|ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(combined)
+    ) {
+      console.warn('Munshi /api/munshi/chat auth error:', statusNum || 'auth', bodyText.slice(0, 300) || rawMsg);
+      return res.status(503).json({
+        error:
+          'Server Gemini API key is missing, invalid, or rejected (401/403). Check Settings > Secrets (and your Cloud Run GEMINI_API_KEY variable) and redeploy. Offline mode remains available.',
+        code: 'AI_KEY_INVALID'
+      });
+    }
+    if (statusNum === 429 || rawMsg.includes('429') || combined.includes('RESOURCE_EXHAUSTED')) {
       return res.status(429).json({
         error: 'AI quota limit reached. Check Settings > Secrets or retry later. Offline mode remains available.',
         code: 'RATE_LIMIT'
       });
     }
-    console.warn('Munshi /api/munshi/chat error:', rawMsg);
+    console.warn('Munshi /api/munshi/chat error:', statusNum || 'err', bodyText.slice(0, 300) || rawMsg);
     return res.status(502).json({
       error: rawMsg.slice(0, 200),
       code: 'UPSTREAM_ERROR'
