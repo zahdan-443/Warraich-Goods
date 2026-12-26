@@ -2,6 +2,12 @@
 
 All notable changes to the "Driver Dost" transport & logistics application will be documented in this file.
 
+## [1.3.5] - 2026-12-26
+### Added & Changed
+- **Munshi AI Gemini-Style Offline-First Redesign**: Rebuilt Munshi with a Gemini-style layout using Driver Dost colors, offline-first default routing (`offline_first` / `Offline Only` / `Online AI`), persistent synced AI Memory, offline-cached official website knowledge, full Driver Dost fleet & Khata read/write confirmation cards, live SSE streaming with Stop button, split Canvas editor, custom Personas (Gems), PDF/document Q&A, saved prompt templates, chat search, and edit/regenerate/copy/remember/read-aloud message actions.
+- **Meta & WhatsApp Removal in Munshi**: Removed the Meta Hub and all WhatsApp links/drafts inside Munshi while keeping WhatsApp features across the rest of Driver Dost intact.
+- **Version Bump**: Bumped app version across package, single-source constants, Android build fallback, service worker cache, legal HTML pages, defaults, docs, and tests to `1.3.5` (`versionCode 10305`).
+
 ## [1.3.4] - 2026-12-14
 ### Changed & Audited
 - **Palm Store APK Audit & Store-Flavor Hardening**: Hardened local and CI Android build scripts (`cap:sync`, `build:apk`, `build:apk:release`, `verify:store`, `.github/workflows/build-apk.yml`, `.github/workflows/ci.yml`) so store builds always enforce `VITE_STORE_BUILD=true`, rerun `sync-android-assets.js` after Capacitor sync, and pass `verify-khata-release.mjs` with zero Dashcam/OCR/web-only asset leaks and untouched `AndroidManifest.xml`.

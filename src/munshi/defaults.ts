@@ -171,7 +171,7 @@ export const DEFAULT_WEBSITE_SNAPSHOTS: MunshiWebsiteSnapshot[] = [
     url: WARRAICH_APP_SITE_URL,
     title: 'Driver Dost — Official Web App',
     text:
-      'Driver Dost (v1.3.1) by Warraich Goods Transport Company. Features: Trip Cost Calculator, Live Pakistan Fuel Prices & Logs, Vehicles & Drivers with document expiry alerts, Routes & Toll Calculator, GPS Navigation & Hazard Reports, Government Verification Hub (MTMIS / DLIMS / PSCA / QR), Digital Khata (Parties, Bills, Employees, Receiving Points, Daily Expenses, Reports), and Owner-only Bilty Generator. Refresh while online to sync full web page text.',
+      'Driver Dost (v1.3.5) by Warraich Goods Transport Company. Features: Trip Cost Calculator, Live Pakistan Fuel Prices & Logs, Vehicles & Drivers with document expiry alerts, Routes & Toll Calculator, GPS Navigation & Hazard Reports, Government Verification Hub (MTMIS / DLIMS / PSCA / QR), Digital Khata (Parties, Bills, Employees, Receiving Points, Daily Expenses, Reports), and Owner-only Bilty Generator. Refresh while online to sync full web page text.',
     fetchedAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z'
   }

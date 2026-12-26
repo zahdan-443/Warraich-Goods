@@ -25,7 +25,7 @@
 ## 6. Project Memory & Current Status Snapshot (Updated: 2026-11-26)
 
 ### Application & Deployment
-- **App Name / Version**: Driver Dost (`driver-dost` v`1.3.1`), Android `applicationId: com.warraichgoods.driverdost`.
+- **App Name / Version**: Driver Dost (`driver-dost` v`1.3.5`), Android `applicationId: com.warraichgoods.driverdost`.
 - **Tech Stack**: React 19, TypeScript, Vite 6, Tailwind CSS v4, Express (`server.ts`), Capacitor 8 (`store` and `full` flavors), Firebase v12 (Auth + Firestore with `memoryLocalCache`), `jsPDF`, `qrcode`, `jsQR`, `Leaflet`, `Tesseract.js`.
 - **Live URLs**:
   - Driver Dost Web App (this repo): `https://zahdan-443.github.io/Warraich-Goods/`
