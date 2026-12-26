@@ -41,6 +41,36 @@ export interface MunshiChatResponse {
   proposals: MunshiActionProposal[];
 }
 
+function resolveMunshiApiBase(): string {
+  const raw = String(import.meta.env.VITE_MUNSHI_API_BASE || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/i.test(parsed.hostname))
+    ) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return '';
+}
+
+function buildMunshiUrl(path: string): string {
+  const base = resolveMunshiApiBase();
+  return `${base}${path}`;
+}
+
+function formatHttpError(status: number, bodyError?: string): string {
+  if (bodyError) return bodyError;
+  if (status === 405) {
+    return 'Online AI server is not running on this static site (GitHub Pages/APK). Use the live server URL or configure VITE_MUNSHI_API_BASE to your deployed backend.';
+  }
+  return `Request failed (${status})`;
+}
+
 async function getIdToken(): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
@@ -66,7 +96,7 @@ async function fetchWithTimeout(
 export async function fetchMunshiStatus(): Promise<MunshiStatusResponse> {
   const token = await getIdToken();
   const res = await fetchWithTimeout(
-    '/api/munshi/status',
+    buildMunshiUrl('/api/munshi/status'),
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` }
@@ -75,7 +105,7 @@ export async function fetchMunshiStatus(): Promise<MunshiStatusResponse> {
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error || `Status ${res.status}`);
+    throw new Error(formatHttpError(res.status, (err as { error?: string }).error));
   }
   return (await res.json()) as MunshiStatusResponse;
 }
@@ -84,7 +114,7 @@ export async function fetchOfficialWebsite(url: string): Promise<MunshiWebsiteRe
   const token = await getIdToken();
   const params = new URLSearchParams({ url });
   const res = await fetchWithTimeout(
-    `/api/munshi/website?${params.toString()}`,
+    buildMunshiUrl(`/api/munshi/website?${params.toString()}`),
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` }
@@ -93,7 +123,7 @@ export async function fetchOfficialWebsite(url: string): Promise<MunshiWebsiteRe
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error || `Unable to read website (${res.status})`);
+    throw new Error(formatHttpError(res.status, (err as { error?: string }).error));
   }
   return (await res.json()) as MunshiWebsiteResponse;
 }
@@ -101,7 +131,7 @@ export async function fetchOfficialWebsite(url: string): Promise<MunshiWebsiteRe
 export async function sendMunshiChat(payload: MunshiChatRequest): Promise<MunshiChatResponse> {
   const token = await getIdToken();
   const res = await fetchWithTimeout(
-    '/api/munshi/chat',
+    buildMunshiUrl('/api/munshi/chat'),
     {
       method: 'POST',
       headers: {
@@ -115,7 +145,7 @@ export async function sendMunshiChat(payload: MunshiChatRequest): Promise<Munshi
 
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-    const err = new Error(body.error || `Request failed (${res.status})`);
+    const err = new Error(formatHttpError(res.status, body.error));
     (err as Error & { code?: string; status?: number }).code = body.code;
     (err as Error & { code?: string; status?: number }).status = res.status;
     throw err;
