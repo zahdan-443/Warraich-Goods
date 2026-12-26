@@ -2,9 +2,10 @@ import type { BiltyRecord, Driver, FuelLogItem, Language, RoutePreset, Trip, Veh
 
 export type MunshiDetectedLang = 'en' | 'ur' | 'roman_ur';
 
-export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google';
+export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'meta';
 export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings';
 export type MunshiGoogleSubTab = 'comms' | 'schedule' | 'files' | 'notes_learning' | 'business';
+export type MunshiMetaSubTab = 'inbox' | 'compose' | 'channels';
 
 export type MunshiOrderStatus =
   | 'new'
@@ -113,7 +114,12 @@ export type MunshiProposalType =
   | 'form_create'
   | 'meet_create'
   | 'chat_send'
-  | 'drive_trash';
+  | 'drive_trash'
+  | 'meta_fb_post'
+  | 'meta_messenger_reply'
+  | 'meta_ig_reply'
+  | 'meta_threads_post'
+  | 'meta_whatsapp_reply';
 
 export type MunshiProposalStatus = 'pending' | 'saved' | 'discarded' | 'error';
 

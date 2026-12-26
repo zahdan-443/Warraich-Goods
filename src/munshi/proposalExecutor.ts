@@ -23,6 +23,13 @@ import {
   upsertMunshiOrder,
   upsertMunshiTask
 } from './store';
+import {
+  publishFacebookPost,
+  publishThreadsPost,
+  replyInstagram,
+  replyMessengerMessage,
+  sendFreeWhatsAppReply
+} from './metaClient';
 import type { MunshiActionProposal } from './types';
 
 export interface ProposalExecutionContext {
@@ -370,6 +377,76 @@ export async function executeMunshiProposal(
       return {
         savedRefId: fileId,
         savedRefLabel: 'Moved Drive file to trash'
+      };
+    }
+
+    case 'meta_fb_post': {
+      const message = s('message');
+      if (!message) throw new Error('Post message is required.');
+      const res = await publishFacebookPost({ message, link: s('link') || undefined });
+      return {
+        savedRefId: res.url,
+        savedRefLabel: 'Published to Facebook Page ($0)'
+      };
+    }
+
+    case 'meta_messenger_reply': {
+      const recipientId = s('recipientId');
+      const message = s('message');
+      if (!recipientId || !message) throw new Error('Recipient ID and reply message are required.');
+      await replyMessengerMessage({
+        recipientId,
+        message,
+        customerWindowOpenAt: s('customerWindowOpenAt') || undefined
+      });
+      return {
+        savedRefId: recipientId,
+        savedRefLabel: 'Sent free Messenger reply (24h window)'
+      };
+    }
+
+    case 'meta_ig_reply': {
+      const targetId = s('targetId');
+      const message = s('message');
+      const kind = s('kind') === 'message' ? 'message' : 'comment';
+      if (!targetId || !message) throw new Error('Target ID and reply message are required.');
+      await replyInstagram({ kind, targetId, message });
+      return {
+        savedRefId: targetId,
+        savedRefLabel: kind === 'message' ? 'Sent Instagram DM reply ($0)' : 'Posted Instagram comment reply ($0)'
+      };
+    }
+
+    case 'meta_threads_post': {
+      const text = s('text') || s('message');
+      if (!text) throw new Error('Threads post text is required.');
+      const res = await publishThreadsPost({ text });
+      return {
+        savedRefId: res.url,
+        savedRefLabel: 'Published to Threads ($0)'
+      };
+    }
+
+    case 'meta_whatsapp_reply': {
+      const to = s('to') || s('phone');
+      const text = s('text') || s('message');
+      const customerWindowOpenAt = s('customerWindowOpenAt');
+      if (!to || !text) throw new Error('Recipient phone number and reply text are required.');
+      if (!customerWindowOpenAt) {
+        await copyText(text).catch(() => {});
+        throw new Error(
+          'No open 24h customer window provided. Reply copied to clipboard — use the free wa.me button to send from your phone at $0.'
+        );
+      }
+      const res = await sendFreeWhatsAppReply({
+        to,
+        text,
+        customerWindowOpenAt,
+        replyToMessageId: s('replyToMessageId') || undefined
+      });
+      return {
+        savedRefId: res.id || 'whatsapp_free',
+        savedRefLabel: `Sent free WhatsApp reply (${res.whatsappMonthlyFree.count}/${res.whatsappMonthlyFree.limit} this month)`
       };
     }
   }

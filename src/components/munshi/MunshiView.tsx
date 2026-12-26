@@ -69,6 +69,7 @@ import type {
   MunshiChatThread,
   MunshiDeskSubTab,
   MunshiGoogleSubTab,
+  MunshiMetaSubTab,
   MunshiNote,
   MunshiOrder,
   MunshiOrderStatus,
@@ -78,6 +79,7 @@ import type {
 import { ConfirmationCard } from './ConfirmationCard';
 import { DeskPanels } from './DeskPanels';
 import { GoogleHubPanel } from './GoogleHubPanel';
+import { MetaHubPanel } from './MetaHubPanel';
 
 export interface MunshiViewProps {
   lang: Language;
@@ -192,6 +194,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const [section, setSection] = useState<MunshiWorkspaceSection>(initialSection);
   const [deskTab, setDeskTab] = useState<MunshiDeskSubTab>('orders');
   const [googleTab, setGoogleTab] = useState<MunshiGoogleSubTab>('business');
+  const [metaTab, setMetaTab] = useState<MunshiMetaSubTab>('inbox');
 
   const [threads, setThreads] = useState<MunshiChatThread[]>(() => loadMunshiThreads());
   const [activeThreadId, setActiveThreadId] = useState<string>(() => {
@@ -608,7 +611,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
         {([
           { id: 'chat', label: isUr ? 'چیٹ' : 'Chat' },
           { id: 'desk', label: isUr ? 'ڈیسک' : 'Desk' },
-          { id: 'google', label: isUr ? 'گوگل حب' : 'Google Hub' }
+          { id: 'google', label: isUr ? 'گوگل حب' : 'Google Hub' },
+          { id: 'meta', label: isUr ? 'میٹا حب' : 'Meta Hub' }
         ] as Array<{ id: MunshiWorkspaceSection; label: string }>).map((tab) => {
           const active = section === tab.id;
           return (
@@ -1082,6 +1086,18 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
             onAskMunshiWithPrompt={(prompt, opts) => {
               setSection('chat');
               void handleSend(prompt, opts);
+            }}
+          />
+        )}
+
+        {section === 'meta' && (
+          <MetaHubPanel
+            lang={lang}
+            subTab={metaTab}
+            onSubTabChange={setMetaTab}
+            onAskMunshiWithPrompt={(prompt) => {
+              setSection('chat');
+              void handleSend(prompt);
             }}
           />
         )}

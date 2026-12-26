@@ -217,6 +217,37 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
   drive_trash: [
     { key: 'fileId', labelEn: 'Drive File ID', labelUr: 'فائل ID', required: true, fullWidth: true },
     { key: 'fileName', labelEn: 'File Name (confirm carefully)', labelUr: 'فائل کا نام', fullWidth: true }
+  ],
+  meta_fb_post: [
+    { key: 'message', labelEn: 'Facebook Page Post', labelUr: 'فیس بک پوسٹ', type: 'textarea', required: true, fullWidth: true },
+    { key: 'link', labelEn: 'Optional https:// Link', labelUr: 'لنک (اختیاری)', fullWidth: true }
+  ],
+  meta_messenger_reply: [
+    { key: 'recipientId', labelEn: 'Messenger Recipient ID', labelUr: 'وصول کنندہ ID', required: true, fullWidth: true },
+    { key: 'customerWindowOpenAt', labelEn: '24h Window Open Time (ISO)', labelUr: '24 گھنٹے ونڈو وقت', fullWidth: true },
+    { key: 'message', labelEn: 'Free Reply Message', labelUr: 'مفت جواب', type: 'textarea', required: true, fullWidth: true }
+  ],
+  meta_ig_reply: [
+    {
+      key: 'kind',
+      labelEn: 'Reply Type',
+      labelUr: 'قسم',
+      type: 'select',
+      options: [
+        { value: 'comment', label: 'Comment Reply ($0)' },
+        { value: 'message', label: 'Direct Message ($0)' }
+      ]
+    },
+    { key: 'targetId', labelEn: 'Comment or User ID', labelUr: 'ٹارگٹ ID', required: true },
+    { key: 'message', labelEn: 'Reply Text', labelUr: 'جواب', type: 'textarea', required: true, fullWidth: true }
+  ],
+  meta_threads_post: [
+    { key: 'text', labelEn: 'Threads Post (max 500 chars)', labelUr: 'تھریڈز پوسٹ', type: 'textarea', required: true, fullWidth: true }
+  ],
+  meta_whatsapp_reply: [
+    { key: 'to', labelEn: 'WhatsApp Number (923...)', labelUr: 'واٹس ایپ نمبر', required: true },
+    { key: 'customerWindowOpenAt', labelEn: 'Customer Last Message (ISO)', labelUr: 'آخری کسٹمر پیغام وقت', required: true },
+    { key: 'text', labelEn: 'Free Service Reply ($0)', labelUr: 'مفت جواب ($0)', type: 'textarea', required: true, fullWidth: true }
   ]
 };
 
@@ -253,7 +284,12 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
   const [copied, setCopied] = useState(false);
 
   const specs = FIELD_SPECS[proposal.type] || [];
-  const isSensitiveAction = proposal.type === 'gmail_send' || proposal.type === 'chat_send' || proposal.type === 'drive_trash';
+  const isMetaAction = proposal.type.startsWith('meta_');
+  const isSensitiveAction =
+    proposal.type === 'gmail_send' ||
+    proposal.type === 'chat_send' ||
+    proposal.type === 'drive_trash' ||
+    isMetaAction;
 
   const handleFieldChange = (key: string, value: string | number | boolean) => {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -332,6 +368,17 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
               <span>{isUr ? 'گوگل بزنس پروفائل کھولیں' : 'Open Business Profile'}</span>
             </a>
           )}
+          {proposal.type === 'meta_whatsapp_reply' && (
+            <a
+              href={buildWhatsAppHref(String(fields.to || ''), String(fields.text || ''))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-emerald-600"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>{isUr ? 'واٹس ایپ کھولیں' : 'Open wa.me'}</span>
+            </a>
+          )}
           {isUrl && (
             <a
               href={proposal.savedRefId}
@@ -340,7 +387,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
               className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-[#193d5f]"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isUr ? 'گوگل ایپ میں کھولیں' : 'Open in Google'}</span>
+              <span>{isUr ? 'کھولیں' : proposal.type.startsWith('meta_') ? 'Open on Meta' : 'Open in Google'}</span>
             </a>
           )}
         </div>
@@ -372,6 +419,13 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
               {isUr
                 ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی — ہیڈ آفس (head)'
                 : 'Anchored to: Warraich Goods Transport Company — Head Office (head)'}
+            </p>
+          )}
+          {proposal.type === 'meta_whatsapp_reply' && (
+            <p className="text-[11px] text-[#5e714c] dark:text-emerald-400 mt-0.5 font-medium">
+              {isUr
+                ? '$0 حفاظتی حد: صرف 24 گھنٹے کے اندر کسٹمر کا مفت جواب — پیڈ ٹیمپلیٹس بلاک ہیں۔'
+                : '$0 Cost Guard: Free-form replies only inside an open 24h chat window. Paid templates are blocked.'}
             </p>
           )}
         </div>
@@ -487,13 +541,19 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
           <span>
             {busy
               ? isUr ? 'محفوظ ہو رہا ہے...' : 'Working...'
-              : proposal.type === 'gmail_send' || proposal.type === 'chat_send'
-                ? isUr ? 'تصدیق اور بھیجیں' : 'Confirm & Send'
-                : proposal.type === 'drive_trash'
-                  ? isUr ? 'تصدیق اور ٹریش کریں' : 'Confirm Move to Trash'
-                  : proposal.type === 'whatsapp_draft' || proposal.type === 'gbp_review_reply'
-                    ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
-                    : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
+              : proposal.type === 'gmail_send' ||
+                  proposal.type === 'chat_send' ||
+                  proposal.type === 'meta_messenger_reply' ||
+                  proposal.type === 'meta_ig_reply' ||
+                  proposal.type === 'meta_whatsapp_reply'
+                ? isUr ? 'تصدیق اور بھیجیں' : 'Confirm & Send ($0)'
+                : proposal.type === 'meta_fb_post' || proposal.type === 'meta_threads_post'
+                  ? isUr ? 'تصدیق اور شائع کریں' : 'Confirm & Publish ($0)'
+                  : proposal.type === 'drive_trash'
+                    ? isUr ? 'تصدیق اور ٹریش کریں' : 'Confirm Move to Trash'
+                    : proposal.type === 'whatsapp_draft' || proposal.type === 'gbp_review_reply'
+                      ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
+                      : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
           </span>
         </button>
 

@@ -41,7 +41,7 @@ export interface MunshiChatResponse {
   proposals: MunshiActionProposal[];
 }
 
-function resolveMunshiApiBase(): string {
+export function resolveMunshiApiBase(): string {
   const raw = String(import.meta.env.VITE_MUNSHI_API_BASE || '').trim().replace(/\/+$/, '');
   if (!raw) return '';
   try {
@@ -58,12 +58,12 @@ function resolveMunshiApiBase(): string {
   return '';
 }
 
-function buildMunshiUrl(path: string): string {
+export function buildMunshiUrl(path: string): string {
   const base = resolveMunshiApiBase();
   return `${base}${path}`;
 }
 
-function formatHttpError(status: number, bodyError?: string): string {
+export function formatHttpError(status: number, bodyError?: string): string {
   if (bodyError) return bodyError;
   if (status === 405) {
     return 'Online AI server is not running on this static site (GitHub Pages/APK). Use the live server URL or configure VITE_MUNSHI_API_BASE to your deployed backend.';
@@ -71,13 +71,15 @@ function formatHttpError(status: number, bodyError?: string): string {
   return `Request failed (${status})`;
 }
 
-async function getIdToken(): Promise<string> {
+export async function getMunshiIdToken(): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('SIGN_IN_REQUIRED');
   }
   return user.getIdToken();
 }
+
+const getIdToken = getMunshiIdToken;
 
 async function fetchWithTimeout(
   url: string,
