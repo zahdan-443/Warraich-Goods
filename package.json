@@ -9,8 +9,8 @@
   },
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && node scripts/transform-css-compat.js && node scripts/sync-android-assets.js",
-    "build:web": "npm run build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && node scripts/transform-css-compat.js && node scripts/sync-android-assets.js && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build:web": "npm run build",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
