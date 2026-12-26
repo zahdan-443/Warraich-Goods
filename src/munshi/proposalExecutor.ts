@@ -1,5 +1,11 @@
-import type { BiltyRecord } from '../types';
+import type { BiltyRecord, Driver, KhataExpenseCategory, Vehicle } from '../types';
 import { DEFAULT_HEAD_OFFICE_BRANCH } from '../utils/branchContext';
+import { saveOrUpdateDailyExpense } from '../utils/khataModulesStorage';
+import {
+  getLedgerAccounts,
+  saveOrUpdateLedgerAccount,
+  saveOrUpdateLedgerEntry
+} from '../utils/ledgerStorage';
 import {
   appendGoogleSheetRow,
   createCalendarEvent,
@@ -19,22 +25,20 @@ import {
   createMunshiId,
   getNextOrderNo,
   loadMunshiOrders,
+  upsertMunshiMemory,
   upsertMunshiNote,
   upsertMunshiOrder,
   upsertMunshiTask
 } from './store';
-import {
-  publishFacebookPost,
-  publishThreadsPost,
-  replyInstagram,
-  replyMessengerMessage,
-  sendFreeWhatsAppReply
-} from './metaClient';
-import type { MunshiActionProposal } from './types';
+import type { MunshiActionProposal, MunshiMemoryCategory } from './types';
 
 export interface ProposalExecutionContext {
   onCreateHeadOfficeBilty: (record: Omit<BiltyRecord, 'id'>) => Promise<{ biltyNo: string; id?: number } | void>;
   getNextHeadOfficeBiltyNo: () => string;
+  onAddVehicle?: (vehicle: Omit<Vehicle, 'id'>) => void;
+  onAddDriver?: (driver: Omit<Driver, 'id'>) => void;
+  onAddFuelLog?: (diesel?: number, petrol?: number, cng?: number) => void;
+  onRefreshKhata?: () => void;
 }
 
 export interface ProposalExecutionResult {
@@ -99,7 +103,6 @@ export async function executeMunshiProposal(
         paymentType: s('paymentType') === 'Paid' ? 'Paid' : 'To-Pay',
         language: s('language') === 'ur' ? 'ur' : 'en',
         remarks: s('remarks'),
-        // Strictly anchored to main branch Warraich Goods Transport Company — Head Office
         branch: DEFAULT_HEAD_OFFICE_BRANCH.id,
         branchId: DEFAULT_HEAD_OFFICE_BRANCH.id,
         branchNameEn: DEFAULT_HEAD_OFFICE_BRANCH.nameEn,
@@ -112,7 +115,7 @@ export async function executeMunshiProposal(
       };
 
       const saved = await ctx.onCreateHeadOfficeBilty(record);
-      const finalNo = (saved && typeof saved === 'object' && saved.biltyNo) ? saved.biltyNo : biltyNo;
+      const finalNo = saved && typeof saved === 'object' && saved.biltyNo ? saved.biltyNo : biltyNo;
       return {
         savedRefId: finalNo,
         savedRefLabel: `Bilty ${finalNo} saved to Head Office`
@@ -149,16 +152,14 @@ export async function executeMunshiProposal(
       });
       return {
         savedRefId: saved.id,
-        savedRefLabel: `Order ${saved.orderNo} saved`
+        savedRefLabel: `Order ${saved.orderNo} saved offline & queued for sync`
       };
     }
 
     case 'task':
     case 'reminder': {
       const title = s('title');
-      if (!title) {
-        throw new Error('Title is required.');
-      }
+      if (!title) throw new Error('Title is required.');
       const isReminder = proposal.type === 'reminder';
       const saved = upsertMunshiTask({
         id: createMunshiId('tsk'),
@@ -180,7 +181,7 @@ export async function executeMunshiProposal(
       });
       return {
         savedRefId: saved.id,
-        savedRefLabel: isReminder ? 'Reminder saved' : 'Task saved'
+        savedRefLabel: isReminder ? 'Reminder saved offline & queued for sync' : 'Task saved offline & queued for sync'
       };
     }
 
@@ -208,13 +209,137 @@ export async function executeMunshiProposal(
       };
     }
 
-    case 'whatsapp_draft': {
-      const message = s('message');
-      if (!message) throw new Error('Message text is required.');
-      await copyText(message).catch(() => {});
+    case 'memory': {
+      const fact = s('fact');
+      if (!fact) throw new Error('Memory text is required.');
+      const validCats: MunshiMemoryCategory[] = ['preferences', 'business', 'parties', 'routes', 'company'];
+      const cat = (validCats.includes(s('category') as MunshiMemoryCategory) ? s('category') : 'business') as MunshiMemoryCategory;
+      const saved = upsertMunshiMemory({
+        id: createMunshiId('mem'),
+        fact,
+        category: cat,
+        active: true,
+        source: 'chat',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
       return {
-        savedRefId: 'whatsapp',
-        savedRefLabel: 'Copied draft (send manually in WhatsApp)'
+        savedRefId: saved.id,
+        savedRefLabel: 'Saved to AI Memory (offline & cloud synced)'
+      };
+    }
+
+    case 'expense': {
+      const amount = Math.max(0, n('amount', 0));
+      if (amount <= 0) throw new Error('Enter a valid expense amount.');
+      const validCats: KhataExpenseCategory[] = ['fuel', 'toll', 'meals', 'repair', 'parking', 'fine', 'other'];
+      const category = (validCats.includes(s('category') as KhataExpenseCategory)
+        ? s('category')
+        : 'other') as KhataExpenseCategory;
+      const saved = saveOrUpdateDailyExpense({
+        date: s('date', todayIso),
+        category,
+        amount,
+        vehicleNo: s('vehicleNo').toUpperCase() || undefined,
+        notes: s('notes')
+      });
+      ctx.onRefreshKhata?.();
+      return {
+        savedRefId: saved.id,
+        savedRefLabel: `Expense PKR ${amount.toLocaleString()} (${category}) saved to Khata & Cashbook`
+      };
+    }
+
+    case 'party_entry': {
+      const partyName = s('partyName');
+      const amount = Math.max(0, n('amount', 0));
+      if (!partyName) throw new Error('Party name is required.');
+      if (amount <= 0) throw new Error('Amount must be greater than zero.');
+      const entryType = s('entryType') === 'got' ? 'got' : 'gave';
+      const existingParties = getLedgerAccounts('party');
+      let account = existingParties.find(
+        (a) => a.name.trim().toLowerCase() === partyName.toLowerCase()
+      );
+      if (!account) {
+        account = saveOrUpdateLedgerAccount({
+          kind: 'party',
+          name: partyName,
+          phone: s('partyPhone') || undefined,
+          openingAmount: 0,
+          openingDirection: 'get',
+          source: 'manual'
+        });
+      }
+      const entry = saveOrUpdateLedgerEntry({
+        accountId: account.id,
+        type: entryType,
+        amount,
+        date: s('date', todayIso),
+        note: s('note', 'Added via Munshi'),
+        source: 'manual'
+      });
+      ctx.onRefreshKhata?.();
+      return {
+        savedRefId: entry.id,
+        savedRefLabel: `${partyName}: PKR ${amount.toLocaleString()} (${entryType === 'got' ? 'Received' : 'Given'}) saved to Khata`
+      };
+    }
+
+    case 'fuel_log': {
+      if (!ctx.onAddFuelLog) {
+        throw new Error('Fuel log handler is not available right now.');
+      }
+      const diesel = n('diesel', 0) || undefined;
+      const petrol = n('petrol', 0) || undefined;
+      const cng = n('cng', 0) || undefined;
+      if (!diesel && !petrol && !cng) {
+        throw new Error('Enter at least one fuel price (Diesel, Petrol, or CNG).');
+      }
+      ctx.onAddFuelLog(diesel, petrol, cng);
+      return {
+        savedRefId: 'fuel_log',
+        savedRefLabel: 'Fuel prices saved to Fuel Log'
+      };
+    }
+
+    case 'vehicle': {
+      if (!ctx.onAddVehicle) {
+        throw new Error('Vehicle handler is not available right now.');
+      }
+      const reg = s('reg').toUpperCase();
+      if (!reg) throw new Error('Vehicle registration number is required.');
+      ctx.onAddVehicle({
+        reg,
+        model: s('model', 'Truck'),
+        capacity: Math.max(0, n('capacity', 0)),
+        mileage: Math.max(0, n('mileage', 4)),
+        owner: s('owner', 'Warraich Goods')
+      });
+      return {
+        savedRefId: reg,
+        savedRefLabel: `Vehicle ${reg} added to Fleet`
+      };
+    }
+
+    case 'driver': {
+      if (!ctx.onAddDriver) {
+        throw new Error('Driver handler is not available right now.');
+      }
+      const name = s('name');
+      if (!name) throw new Error('Driver name is required.');
+      const rawLic = s('lictype', 'HTV');
+      const lictype: Driver['lictype'] =
+        rawLic === 'LTV' || rawLic === 'PSV' || rawLic === 'HTV' || rawLic === 'M/Car' ? rawLic : 'HTV';
+      ctx.onAddDriver({
+        name,
+        phone: s('phone'),
+        cnic: '',
+        license: s('license'),
+        lictype
+      });
+      return {
+        savedRefId: name,
+        savedRefLabel: `Driver ${name} added to Fleet`
       };
     }
 
@@ -234,10 +359,7 @@ export async function executeMunshiProposal(
       const body = s('body');
       if (!to || !subject) throw new Error('Recipient email and subject are required.');
       const res = await createGmailDraft(to, subject, body);
-      return {
-        savedRefId: res.id,
-        savedRefLabel: 'Gmail draft created'
-      };
+      return { savedRefId: res.id, savedRefLabel: 'Gmail draft created' };
     }
 
     case 'gmail_send': {
@@ -246,10 +368,7 @@ export async function executeMunshiProposal(
       const body = s('body');
       if (!to || !subject) throw new Error('Recipient email and subject are required.');
       const res = await sendGmailMessage(to, subject, body);
-      return {
-        savedRefId: res.id,
-        savedRefLabel: 'Email sent via Gmail'
-      };
+      return { savedRefId: res.id, savedRefLabel: 'Email sent via Gmail' };
     }
 
     case 'calendar_event': {
@@ -263,10 +382,7 @@ export async function executeMunshiProposal(
         location: s('location') || undefined,
         description: s('description') || undefined
       });
-      return {
-        savedRefId: res.htmlLink || res.id,
-        savedRefLabel: 'Calendar event created'
-      };
+      return { savedRefId: res.htmlLink || res.id, savedRefLabel: 'Calendar event created' };
     }
 
     case 'task_sync': {
@@ -277,10 +393,7 @@ export async function executeMunshiProposal(
         notes: s('notes') || undefined,
         dueIso: s('dueAt') || s('due') || undefined
       });
-      return {
-        savedRefId: res.id,
-        savedRefLabel: 'Added to Google Tasks'
-      };
+      return { savedRefId: res.id, savedRefLabel: 'Added to Google Tasks' };
     }
 
     case 'contact_create': {
@@ -292,20 +405,14 @@ export async function executeMunshiProposal(
         email: s('email') || undefined,
         organization: s('organization') || undefined
       });
-      return {
-        savedRefId: res.resourceName,
-        savedRefLabel: 'Saved to Google Contacts'
-      };
+      return { savedRefId: res.resourceName, savedRefLabel: 'Saved to Google Contacts' };
     }
 
     case 'doc_create': {
       const title = s('title');
       if (!title) throw new Error('Document title is required.');
       const res = await createGoogleDoc(title, s('content') || s('body'));
-      return {
-        savedRefId: res.url,
-        savedRefLabel: 'Google Doc created'
-      };
+      return { savedRefId: res.url, savedRefLabel: 'Google Doc created' };
     }
 
     case 'sheet_create': {
@@ -314,10 +421,7 @@ export async function executeMunshiProposal(
       const rawHeaders = s('headers');
       const rows = rawHeaders ? [rawHeaders.split(',').map((h) => h.trim()).filter(Boolean)] : [];
       const res = await createGoogleSheet(title, rows);
-      return {
-        savedRefId: res.spreadsheetUrl,
-        savedRefLabel: 'Google Sheet created'
-      };
+      return { savedRefId: res.spreadsheetUrl, savedRefLabel: 'Google Sheet created' };
     }
 
     case 'sheet_append': {
@@ -335,20 +439,14 @@ export async function executeMunshiProposal(
       const title = s('title');
       if (!title) throw new Error('Presentation title is required.');
       const res = await createGoogleSlide(title);
-      return {
-        savedRefId: res.url,
-        savedRefLabel: 'Google Slides deck created'
-      };
+      return { savedRefId: res.url, savedRefLabel: 'Google Slides deck created' };
     }
 
     case 'form_create': {
       const title = s('title');
       if (!title) throw new Error('Form title is required.');
       const res = await createGoogleForm(title);
-      return {
-        savedRefId: res.editUrl,
-        savedRefLabel: 'Google Form created'
-      };
+      return { savedRefId: res.editUrl, savedRefLabel: 'Google Form created' };
     }
 
     case 'meet_create': {
@@ -364,90 +462,14 @@ export async function executeMunshiProposal(
       const text = s('text') || s('message');
       if (!spaceName || !text) throw new Error('Chat space and message are required.');
       const res = await sendChatMessage(spaceName, text);
-      return {
-        savedRefId: res.name,
-        savedRefLabel: 'Message posted to Google Chat'
-      };
+      return { savedRefId: res.name, savedRefLabel: 'Message posted to Google Chat' };
     }
 
     case 'drive_trash': {
       const fileId = s('fileId');
       if (!fileId) throw new Error('Drive file ID is required.');
       await trashDriveFile(fileId);
-      return {
-        savedRefId: fileId,
-        savedRefLabel: 'Moved Drive file to trash'
-      };
-    }
-
-    case 'meta_fb_post': {
-      const message = s('message');
-      if (!message) throw new Error('Post message is required.');
-      const res = await publishFacebookPost({ message, link: s('link') || undefined });
-      return {
-        savedRefId: res.url,
-        savedRefLabel: 'Published to Facebook Page ($0)'
-      };
-    }
-
-    case 'meta_messenger_reply': {
-      const recipientId = s('recipientId');
-      const message = s('message');
-      if (!recipientId || !message) throw new Error('Recipient ID and reply message are required.');
-      await replyMessengerMessage({
-        recipientId,
-        message,
-        customerWindowOpenAt: s('customerWindowOpenAt') || undefined
-      });
-      return {
-        savedRefId: recipientId,
-        savedRefLabel: 'Sent free Messenger reply (24h window)'
-      };
-    }
-
-    case 'meta_ig_reply': {
-      const targetId = s('targetId');
-      const message = s('message');
-      const kind = s('kind') === 'message' ? 'message' : 'comment';
-      if (!targetId || !message) throw new Error('Target ID and reply message are required.');
-      await replyInstagram({ kind, targetId, message });
-      return {
-        savedRefId: targetId,
-        savedRefLabel: kind === 'message' ? 'Sent Instagram DM reply ($0)' : 'Posted Instagram comment reply ($0)'
-      };
-    }
-
-    case 'meta_threads_post': {
-      const text = s('text') || s('message');
-      if (!text) throw new Error('Threads post text is required.');
-      const res = await publishThreadsPost({ text });
-      return {
-        savedRefId: res.url,
-        savedRefLabel: 'Published to Threads ($0)'
-      };
-    }
-
-    case 'meta_whatsapp_reply': {
-      const to = s('to') || s('phone');
-      const text = s('text') || s('message');
-      const customerWindowOpenAt = s('customerWindowOpenAt');
-      if (!to || !text) throw new Error('Recipient phone number and reply text are required.');
-      if (!customerWindowOpenAt) {
-        await copyText(text).catch(() => {});
-        throw new Error(
-          'No open 24h customer window provided. Reply copied to clipboard — use the free wa.me button to send from your phone at $0.'
-        );
-      }
-      const res = await sendFreeWhatsAppReply({
-        to,
-        text,
-        customerWindowOpenAt,
-        replyToMessageId: s('replyToMessageId') || undefined
-      });
-      return {
-        savedRefId: res.id || 'whatsapp_free',
-        savedRefLabel: `Sent free WhatsApp reply (${res.whatsappMonthlyFree.count}/${res.whatsappMonthlyFree.limit} this month)`
-      };
+      return { savedRefId: fileId, savedRefLabel: 'Moved Drive file to trash' };
     }
   }
 }

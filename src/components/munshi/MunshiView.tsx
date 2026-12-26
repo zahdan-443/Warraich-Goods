@@ -1,24 +1,51 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Camera,
-  ExternalLink,
+  Bookmark,
+  Brain,
+  Check,
+  Copy,
+  FilePlus2,
+  FileText,
   Globe,
+  HardDrive,
+  Image as ImageIcon,
+  LayoutPanelLeft,
   MapPin,
+  Maximize2,
+  Menu,
   Mic,
   MicOff,
+  NotebookPen,
+  PanelLeftClose,
+  Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
   Send,
+  Sparkles,
+  Square,
+  Trash2,
   Volume2,
   VolumeX,
+  WifiOff,
   X
 } from 'lucide-react';
 import type { BiltyRecord, Driver, FuelLogItem, Language, RoutePreset, Trip, Vehicle } from '../../types';
 import { isOwnerEmail } from '../../utils/authUtils';
-import { sendMunshiChat } from '../../munshi/apiClient';
+import {
+  fetchOfficialWebsite,
+  sendMunshiChatStream
+} from '../../munshi/apiClient';
+import {
+  classifyAttachmentFile,
+  WARRAICH_APP_SITE_URL,
+  WARRAICH_COMPANY_SITE_URL
+} from '../../munshi/defaults';
 import {
   clearMunshiWorkspaceToken,
   connectMunshiWorkspace,
+  createGoogleDoc,
   createGoogleTask,
   getWorkspaceTokenEmail,
   isWorkspaceConnected
@@ -38,48 +65,82 @@ import {
   type SpeechSessionHandle
 } from '../../munshi/speech';
 import {
+  buildKhataSnapshotFromLocalStores,
   buildMunshiContextSnapshot,
   createMunshiId,
+  deleteMunshiCanvasDoc,
+  deleteMunshiGem,
+  deleteMunshiMemory,
   deleteMunshiNote,
   deleteMunshiOrder,
+  deleteMunshiPrompt,
   deleteMunshiTask,
+  deleteMunshiThread,
   exportMunshiBackupJson,
   getLastMunshiSyncTime,
+  getMunshiRoutingMode,
   getNextOrderNo,
   loadMunshiBriefings,
+  loadMunshiCanvasDocs,
+  loadMunshiGems,
+  loadMunshiMemories,
   loadMunshiMessages,
   loadMunshiNotes,
   loadMunshiOrders,
+  loadMunshiPrompts,
   loadMunshiTasks,
   loadMunshiThreads,
+  loadMunshiWebsiteSnapshots,
   loadOutbox,
+  setMunshiRoutingMode as persistRoutingMode,
   syncMunshiWithCloud,
+  truncateMunshiMessagesFrom,
   upsertMunshiBriefing,
+  upsertMunshiCanvasDoc,
+  upsertMunshiGem,
+  upsertMunshiMemory,
   upsertMunshiMessage,
   upsertMunshiNote,
   upsertMunshiOrder,
+  upsertMunshiPrompt,
   upsertMunshiTask,
-  upsertMunshiThread
+  upsertMunshiThread,
+  upsertMunshiWebsiteSnapshot
 } from '../../munshi/store';
 import type {
   BuildContextInput,
   MunshiActionProposal,
+  MunshiAttachmentPayload,
   MunshiBriefing,
+  MunshiCanvasDoc,
   MunshiChatMessage,
   MunshiChatThread,
   MunshiDeskSubTab,
+  MunshiGem,
+  MunshiGemIcon,
   MunshiGoogleSubTab,
-  MunshiMetaSubTab,
+  MunshiMemory,
+  MunshiMemoryCategory,
   MunshiNote,
   MunshiOrder,
   MunshiOrderStatus,
+  MunshiPromptTemplate,
+  MunshiRoutingMode,
   MunshiTask,
+  MunshiWebsiteSnapshot,
   MunshiWorkspaceSection
 } from '../../munshi/types';
+import { CanvasEditorPanel } from './CanvasEditorPanel';
 import { ConfirmationCard } from './ConfirmationCard';
 import { DeskPanels } from './DeskPanels';
 import { GoogleHubPanel } from './GoogleHubPanel';
-import { MetaHubPanel } from './MetaHubPanel';
+import {
+  GemsPanel,
+  MemoryPanel,
+  PromptsPanel,
+  WebsiteKnowledgePanel
+} from './MunshiLibraryPanels';
+import { SafeMarkdown } from './SafeMarkdown';
 
 export interface MunshiViewProps {
   lang: Language;
@@ -92,84 +153,66 @@ export interface MunshiViewProps {
   fuelLogs: FuelLogItem[];
   onCreateHeadOfficeBilty: (record: Omit<BiltyRecord, 'id'>) => Promise<{ biltyNo: string; id?: number } | void>;
   getNextHeadOfficeBiltyNo: () => string;
+  onAddVehicle?: (vehicle: Omit<Vehicle, 'id'>) => void;
+  onAddDriver?: (driver: Omit<Driver, 'id'>) => void;
+  onAddFuelLog?: (diesel?: number, petrol?: number, cng?: number) => void;
   onOpenPrintableBilty?: (biltyNo: string) => void;
   compactMode?: boolean;
   onExpandFull?: () => void;
   initialSection?: MunshiWorkspaceSection;
 }
 
-const STARTER_PROMPTS: Array<{ labelEn: string; labelUr: string; prompt: string; maps?: boolean }> = [
+const STARTER_CARDS: Array<{ labelEn: string; labelUr: string; prompt: string; canvas?: boolean; maps?: boolean }> = [
   {
     labelEn: 'Daily briefing',
     labelUr: 'آج کا خلاصہ',
-    prompt: 'Give me today’s Warraich Goods Head Office briefing with open orders, tasks, and latest diesel rate.'
+    prompt: 'Give me today’s Warraich Goods Head Office briefing with open orders, due reminders, party balances, and latest diesel rate.'
   },
   {
-    labelEn: 'New bilty draft',
-    labelUr: 'نئی بلٹی ڈرافٹ',
-    prompt: 'Create a bilty draft from Samundri to Lahore for 20 bags cotton, freight Rs 25,000.'
+    labelEn: 'Party & Khata check',
+    labelUr: 'کھاتہ اور پارٹی بقایا',
+    prompt: 'Show all party balances and unpaid bills from Khata.'
   },
   {
-    labelEn: 'Past rate check',
-    labelUr: 'پرانا کرایہ ریٹ',
-    prompt: 'What is our historical freight rate from Samundri to Karachi?'
+    labelEn: 'Draft Urdu notice',
+    labelUr: 'اردو نوٹس لکھیں',
+    prompt: 'Draft a polite official Urdu notice for regular parties from Warraich Goods Transport Company Samundri Head Office about booking timings and contact numbers.',
+    canvas: true
   },
   {
-    labelEn: 'Maps lookup',
-    labelUr: 'گوگل میپس تلاش',
-    prompt: 'Warraich Goods Transport Company Samundri Okara Bypass',
-    maps: true
-  },
-  {
-    labelEn: 'New reminder',
-    labelUr: 'یاددہانی لگائیں',
-    prompt: 'Kal subah 10 baje Faisalabad party ko call karne ka reminder lagao.'
+    labelEn: 'Add expense or reminder',
+    labelUr: 'خرچہ یا یاددہانی',
+    prompt: 'Add daily expense Rs 3500 fuel for today.'
   }
 ];
 
-async function compressImageToBase64(file: File): Promise<{ mimeType: string; data: string; preview: string }> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
+function fileToBase64NoPrefix(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Could not read image.'));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Could not read selected file.'));
     reader.readAsDataURL(file);
   });
+}
 
-  if (typeof document === 'undefined') {
-    const [, raw = ''] = dataUrl.split(',');
-    return { mimeType: file.type || 'image/jpeg', data: raw, preview: dataUrl };
-  }
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const maxDim = 1280;
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        const scale = maxDim / Math.max(width, height);
-        width = Math.round(width * scale);
-        height = Math.round(height * scale);
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.78);
-        const [, raw = ''] = compressed.split(',');
-        resolve({ mimeType: 'image/jpeg', data: raw, preview: compressed });
-        return;
-      }
-      const [, raw = ''] = dataUrl.split(',');
-      resolve({ mimeType: file.type || 'image/jpeg', data: raw, preview: dataUrl });
-    };
-    img.onerror = () => {
-      const [, raw = ''] = dataUrl.split(',');
-      resolve({ mimeType: file.type || 'image/jpeg', data: raw, preview: dataUrl });
-    };
-    img.src = dataUrl;
+function readFileAsText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read text file.'));
+    reader.readAsText(file);
   });
+}
+
+function getSourceLabel(tag?: MunshiChatMessage['sourceTag'], mode?: MunshiChatMessage['mode']): string {
+  if (tag === 'memory') return 'Memory';
+  if (tag === 'website_cache') return 'Website Cache';
+  if (tag === 'online' || mode === 'online') return 'Live AI';
+  return 'Offline';
 }
 
 export const MunshiView: React.FC<MunshiViewProps> = ({
@@ -183,6 +226,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   fuelLogs,
   onCreateHeadOfficeBilty,
   getNextHeadOfficeBiltyNo,
+  onAddVehicle,
+  onAddDriver,
+  onAddFuelLog,
   onOpenPrintableBilty,
   compactMode = false,
   onExpandFull,
@@ -191,115 +237,155 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const isUr = lang === 'ur';
   const authorized = isOwnerEmail(userEmail);
 
+  // Navigation & layout state
   const [section, setSection] = useState<MunshiWorkspaceSection>(initialSection);
   const [deskTab, setDeskTab] = useState<MunshiDeskSubTab>('orders');
-  const [googleTab, setGoogleTab] = useState<MunshiGoogleSubTab>('business');
-  const [metaTab, setMetaTab] = useState<MunshiMetaSubTab>('inbox');
+  const [googleTab, setGoogleTab] = useState<MunshiGoogleSubTab>('comms');
+  const [sidebarOpen, setSidebarOpen] = useState(!compactMode && typeof window !== 'undefined' ? window.innerWidth >= 1024 : false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
 
+  // Core data stores (offline-first localStorage/IDB + cloud LWW outbox)
   const [threads, setThreads] = useState<MunshiChatThread[]>(() => loadMunshiThreads());
-  const [activeThreadId, setActiveThreadId] = useState<string>(() => {
-    const existing = loadMunshiThreads();
-    if (existing[0]) return existing[0].id;
-    const now = new Date().toISOString();
-    const first = upsertMunshiThread({
-      id: createMunshiId('thr'),
-      title: 'Head Office Chat',
-      lastMessageAt: now,
-      createdAt: now,
-      updatedAt: now
-    });
-    return first.id;
-  });
-  const [messages, setMessages] = useState<MunshiChatMessage[]>(() => loadMunshiMessages(activeThreadId));
+  const [activeThreadId, setActiveThreadId] = useState<string>(() => loadMunshiThreads()[0]?.id || '');
+  const [allMessages, setAllMessages] = useState<MunshiChatMessage[]>(() => loadMunshiMessages());
   const [orders, setOrders] = useState<MunshiOrder[]>(() => loadMunshiOrders());
   const [tasks, setTasks] = useState<MunshiTask[]>(() => loadMunshiTasks());
   const [notes, setNotes] = useState<MunshiNote[]>(() => loadMunshiNotes());
   const [briefings, setBriefings] = useState<MunshiBriefing[]>(() => loadMunshiBriefings());
-  const [outboxCount, setOutboxCount] = useState<number>(() => loadOutbox().length);
-  const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => getLastMunshiSyncTime());
+  const [memories, setMemories] = useState<MunshiMemory[]>(() => loadMunshiMemories());
+  const [gems, setGems] = useState<MunshiGem[]>(() => loadMunshiGems());
+  const [prompts, setPrompts] = useState<MunshiPromptTemplate[]>(() => loadMunshiPrompts());
+  const [canvasDocs, setCanvasDocs] = useState<MunshiCanvasDoc[]>(() => loadMunshiCanvasDocs());
+  const [activeCanvasId, setActiveCanvasId] = useState<string>(() => loadMunshiCanvasDocs()[0]?.id || '');
+  const [websiteSnapshots, setWebsiteSnapshots] = useState<MunshiWebsiteSnapshot[]>(() => loadMunshiWebsiteSnapshots());
+  const [khataVersion, setKhataVersion] = useState(0);
 
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine !== false
-  );
-  const [syncing, setSyncing] = useState(false);
-
-  // Composer state
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  // Composer & mode state
+  const [routingMode, setRoutingModeState] = useState<MunshiRoutingMode>(() => getMunshiRoutingMode());
+  const [activeGemId, setActiveGemId] = useState<string>('gem_general');
+  const [inputText, setInputText] = useState('');
+  const [threadSearch, setThreadSearch] = useState('');
   const [webSearch, setWebSearch] = useState(false);
   const [mapsMode, setMapsMode] = useState(false);
-  const [voiceSpeak, setVoiceSpeak] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [attachedImage, setAttachedImage] = useState<{ mimeType: string; data: string; preview: string } | null>(null);
+  const [includeWebsite, setIncludeWebsite] = useState(false);
+  const [canvasMode, setCanvasMode] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [pendingAttachment, setPendingAttachment] = useState<MunshiAttachmentPayload | null>(null);
+  const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
 
-  // Google Workspace OAuth session state (in-memory only)
+  // Streaming & editing state
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState('');
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Voice & sync state
+  const [listening, setListening] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const speechRef = useRef<SpeechSessionHandle | null>(null);
+  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [syncing, setSyncing] = useState(false);
+  const [pendingOutbox, setPendingOutbox] = useState<number>(() => loadOutbox().length);
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => getLastMunshiSyncTime());
+  const [websiteRefreshing, setWebsiteRefreshing] = useState(false);
+  const [websiteStatusMsg, setWebsiteStatusMsg] = useState<string | null>(null);
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => isWorkspaceConnected());
   const [googleEmail, setGoogleEmail] = useState<string | null>(() => getWorkspaceTokenEmail());
-  const [googleConnecting, setGoogleConnecting] = useState(false);
-  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const speechRef = useRef<SpeechSessionHandle | null>(null);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  // Refs
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+  const userScrolledUpRef = useRef(false);
 
-  const refreshLocalState = (threadId = activeThreadId) => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800);
+  };
+
+  const refreshLocalState = () => {
     setThreads(loadMunshiThreads());
-    setMessages(loadMunshiMessages(threadId));
+    setAllMessages(loadMunshiMessages());
     setOrders(loadMunshiOrders());
     setTasks(loadMunshiTasks());
     setNotes(loadMunshiNotes());
     setBriefings(loadMunshiBriefings());
-    setOutboxCount(loadOutbox().length);
+    setMemories(loadMunshiMemories());
+    setGems(loadMunshiGems());
+    setPrompts(loadMunshiPrompts());
+    setCanvasDocs(loadMunshiCanvasDocs());
+    setWebsiteSnapshots(loadMunshiWebsiteSnapshots());
+    setPendingOutbox(loadOutbox().length);
     setLastSyncTime(getLastMunshiSyncTime());
+    setGoogleConnected(isWorkspaceConnected());
+    setGoogleEmail(getWorkspaceTokenEmail());
   };
 
   useEffect(() => {
-    setMessages(loadMunshiMessages(activeThreadId));
-  }, [activeThreadId]);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, sending]);
-
-  useEffect(() => {
-    const handleOnline = () => {
+    const onOnline = () => {
       setIsOnline(true);
-      void runSync();
+      void handleSyncNow(true);
     };
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       speechRef.current?.stop();
       stopSpeaking();
+      abortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-generate morning / evening briefing once per slot
-  useEffect(() => {
-    if (!authorized) return;
-    const hour = new Date().getHours();
-    const slot: 'morning' | 'evening' | null = hour >= 6 && hour < 12 ? 'morning' : hour >= 18 ? 'evening' : null;
-    if (!slot) return;
-    const today = new Date().toISOString().slice(0, 10);
-    const id = `brief_${today}_${slot}`;
-    if (!loadMunshiBriefings().some((b) => b.id === id)) {
-      const b = generateLocalBriefing(
-        { uiLang: lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, googleConnected },
-        slot
-      );
-      upsertMunshiBriefing(b);
-      setBriefings(loadMunshiBriefings());
-      setOutboxCount(loadOutbox().length);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authorized]);
+  const messages = useMemo(
+    () =>
+      activeThreadId
+        ? allMessages.filter((m) => m.threadId === activeThreadId && !m._deleted)
+        : [],
+    [allMessages, activeThreadId]
+  );
 
-  const contextInput: BuildContextInput = useMemo(
+  // Smart auto-scroll during live streaming
+  useEffect(() => {
+    if (userScrolledUpRef.current) return;
+    const el = chatScrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages.length, streamingText, activeThreadId]);
+
+  const activeGem = useMemo(
+    () => gems.find((g) => g.id === activeGemId) || gems[0],
+    [gems, activeGemId]
+  );
+
+  const activeCanvasDoc = useMemo(
+    () => canvasDocs.find((d) => d.id === activeCanvasId) || null,
+    [canvasDocs, activeCanvasId]
+  );
+
+  // Live thread search across titles & message contents
+  const filteredThreads = useMemo(() => {
+    const q = threadSearch.trim().toLowerCase();
+    if (!q) return threads;
+    return threads.filter((t) => {
+      if (t.title.toLowerCase().includes(q)) return true;
+      return allMessages.some((m) => m.threadId === t.id && !m._deleted && m.text.toLowerCase().includes(q));
+    });
+  }, [threads, allMessages, threadSearch]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const khataSummary = useMemo(() => buildKhataSnapshotFromLocalStores(), [khataVersion, bilties.length, orders.length]);
+
+  const buildInput: BuildContextInput = useMemo(
     () => ({
       uiLang: lang,
       bilties,
@@ -311,239 +397,538 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       orders,
       tasks,
       notes,
+      memories,
+      websiteSnapshots,
+      khataSummary,
       googleConnected
     }),
-    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, googleConnected]
+    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, memories, websiteSnapshots, khataSummary, googleConnected]
   );
 
   if (!authorized) {
     return (
-      <div className="p-6 max-w-md mx-auto text-center space-y-2">
-        <h2 className="text-base font-bold text-[#0f2942] dark:text-slate-100">Access Restricted</h2>
-        <p className="text-xs text-[#6c6d58] dark:text-slate-400">
-          Munshi AI is exclusively available to the authorized Creator account.
+      <div className="max-w-lg mx-auto py-16 px-6 text-center space-y-2">
+        <p className="text-sm font-bold text-[#0f2942] dark:text-slate-100">
+          {isUr ? 'یہ فیچر صرف ایپ مالک کے لیے ہے' : 'Owner-Only Workspace'}
+        </p>
+        <p className="text-xs text-[#6f705c] dark:text-slate-400">
+          {isUr
+            ? 'منشی AI تک رسائی صرف مجاز اکاؤنٹ کو حاصل ہے۔'
+            : 'Munshi AI is strictly restricted to the authorized app owner.'}
         </p>
       </div>
     );
   }
 
-  const runSync = async () => {
+  const handleSetRoutingMode = (mode: MunshiRoutingMode) => {
+    setRoutingModeState(mode);
+    persistRoutingMode(mode);
+    showToast(
+      mode === 'offline_first'
+        ? isUr ? 'موڈ: پہلے آف لائن' : 'Mode: Offline First (Auto)'
+        : mode === 'offline_only'
+          ? isUr ? 'موڈ: صرف آف لائن' : 'Mode: Offline Only'
+          : isUr ? 'موڈ: لائیو AI ترجیح' : 'Mode: Prefer Live AI'
+    );
+  };
+
+  const handleSyncNow = async (silent = false) => {
     if (syncing) return;
     setSyncing(true);
     try {
-      await syncMunshiWithCloud();
+      const res = await syncMunshiWithCloud();
       refreshLocalState();
+      if (!silent) {
+        if (res.ok) {
+          showToast(isUr ? `سنک مکمل (↑${res.pushed} ↓${res.pulled})` : `Synced (↑${res.pushed} ↓${res.pulled})`);
+        } else {
+          showToast(res.error || (isUr ? 'سنک معطل رہا (آف لائن)' : 'Sync deferred while offline.'));
+        }
+      }
     } finally {
       setSyncing(false);
     }
   };
 
-  const handleConnectGoogle = async () => {
-    setGoogleConnecting(true);
-    setGoogleAuthError(null);
+  const handleRefreshWebsites = async () => {
+    if (!isOnline) {
+      setWebsiteStatusMsg(isUr ? 'ریفریش کے لیے انٹرنیٹ کنیکٹ کریں۔' : 'Reconnect to refresh official websites.');
+      return;
+    }
+    setWebsiteRefreshing(true);
+    setWebsiteStatusMsg(null);
+    let updatedCount = 0;
     try {
-      const res = await connectMunshiWorkspace();
-      setGoogleConnected(true);
-      setGoogleEmail(res.email);
+      const targets: Array<{ id: 'company' | 'app'; url: string }> = [
+        { id: 'company', url: WARRAICH_COMPANY_SITE_URL },
+        { id: 'app', url: WARRAICH_APP_SITE_URL }
+      ];
+      for (const target of targets) {
+        const res = await fetchOfficialWebsite(target.url, true);
+        upsertMunshiWebsiteSnapshot({
+          id: target.id,
+          url: res.url,
+          title: res.title,
+          text: res.text,
+          fetchedAt: res.fetchedAt,
+          updatedAt: new Date().toISOString()
+        });
+        updatedCount += 1;
+      }
+      refreshLocalState();
+      setWebsiteStatusMsg(isUr ? `${updatedCount} ویب سائٹس آف لائن کیش میں تازہ ہو گئیں۔` : `Refreshed & cached ${updatedCount} official websites for offline use.`);
+      void handleSyncNow(true);
     } catch (err) {
-      setGoogleConnected(false);
-      setGoogleEmail(null);
-      setGoogleAuthError(err instanceof Error ? err.message : 'Unable to connect Google Workspace.');
+      setWebsiteStatusMsg(err instanceof Error ? err.message : 'Unable to refresh websites.');
     } finally {
-      setGoogleConnecting(false);
+      setWebsiteRefreshing(false);
     }
   };
 
-  const handleDisconnectGoogle = () => {
-    clearMunshiWorkspaceToken();
-    setGoogleConnected(false);
-    setGoogleEmail(null);
+  const handleNewChat = (gem?: MunshiGem) => {
+    abortRef.current?.abort();
+    setIsStreaming(false);
+    setStreamingMsgId(null);
+    setStreamingText('');
+    setActiveThreadId('');
+    setEditingMsgId(null);
+    setSection('chat');
+    if (gem) {
+      setActiveGemId(gem.id);
+      if (gem.defaultCanvas) setCanvasMode(true);
+      if (gem.defaultWeb) {
+        setWebSearch(true);
+        setMapsMode(false);
+      }
+      if (gem.defaultMaps) {
+        setMapsMode(true);
+        setWebSearch(false);
+      }
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+    composerRef.current?.focus();
   };
 
-  const handleStartNewThread = () => {
+  const ensureThread = (firstText: string): MunshiChatThread => {
+    const existing = threads.find((t) => t.id === activeThreadId);
+    if (existing) return existing;
     const now = new Date().toISOString();
-    const t = upsertMunshiThread({
+    const created: MunshiChatThread = {
       id: createMunshiId('thr'),
-      title: `Chat ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`,
+      title: firstText.trim().slice(0, 48) || (isUr ? 'نئی گفتگو' : 'New Chat'),
+      gemId: activeGemId,
       lastMessageAt: now,
       createdAt: now,
       updatedAt: now
-    });
-    setActiveThreadId(t.id);
-    refreshLocalState(t.id);
+    };
+    upsertMunshiThread(created);
+    setActiveThreadId(created.id);
+    return created;
   };
 
-  const handleSend = async (
-    overrideText?: string,
-    opts?: { mapsMode?: boolean; includeWebsite?: boolean }
-  ) => {
-    const text = (overrideText ?? draft).trim();
-    const img = attachedImage;
-    if (!text && !img) return;
-    if (sending) return;
+  const handleStopStream = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (streamingMsgId) {
+      const partial = streamingText.trim();
+      const targetMsg = loadMunshiMessages(activeThreadId, false).find((m) => m.id === streamingMsgId);
+      if (targetMsg) {
+        upsertMunshiMessage({
+          ...targetMsg,
+          text: partial || (isUr ? 'جواب روک دیا گیا۔' : 'Response stopped.'),
+          stopped: true
+        });
+      }
+    }
+    setIsStreaming(false);
+    setStreamingMsgId(null);
+    setStreamingText('');
+    refreshLocalState();
+    showToast(isUr ? 'روک دیا گیا' : 'Generation stopped');
+  };
 
-    setSection('chat');
-    if (overrideText === undefined) setDraft('');
-    setAttachedImage(null);
-    setSending(true);
-
-    const detectedLang = detectMunshiLang(text);
+  const openTextInCanvas = (title: string, content: string, language?: 'en' | 'ur', threadId?: string): MunshiCanvasDoc => {
     const now = new Date().toISOString();
-    const useMaps = Boolean(opts?.mapsMode ?? mapsMode);
-
-    const userMsg = upsertMunshiMessage({
-      id: createMunshiId('msg'),
-      threadId: activeThreadId,
-      role: 'user',
-      text: text || (isUr ? 'تصویر سے بلٹی/آرڈر کی تفصیلات نکالیں۔' : 'Extract details from attached photo.'),
-      detectedLang,
-      mode: isOnline ? 'online' : 'offline',
-      imagePreview: img?.preview,
+    const docItem: MunshiCanvasDoc = {
+      id: createMunshiId('cnv'),
+      title: title.slice(0, 80) || (isUr ? 'نیا ڈرافٹ' : 'Untitled Draft'),
+      content,
+      language: language || (detectMunshiLang(content) === 'ur' ? 'ur' : 'en'),
+      threadId,
       createdAt: now,
       updatedAt: now
-    });
+    };
+    upsertMunshiCanvasDoc(docItem);
+    setCanvasDocs(loadMunshiCanvasDocs());
+    setActiveCanvasId(docItem.id);
+    setCanvasOpen(true);
+    return docItem;
+  };
 
-    const currentThread = threads.find((t) => t.id === activeThreadId);
-    if (currentThread) {
-      upsertMunshiThread({
-        ...currentThread,
-        title: currentThread.title === 'Head Office Chat' && text ? text.slice(0, 36) : currentThread.title,
-        lastMessageAt: now
-      });
+  const handleFileSelected = async (file: File | undefined) => {
+    setAttachMenuOpen(false);
+    if (!file) return;
+    const check = classifyAttachmentFile(file.name, file.type, file.size);
+    if (!check.ok) {
+      showToast((check as { ok: false; error: string }).error);
+      return;
     }
-
-    const updatedMsgs = [...messages, userMsg];
-    setMessages(updatedMsgs);
-
     try {
-      let assistantText = '';
-      let lane: MunshiChatMessage['lane'] = 'offline';
-      let mode: 'online' | 'offline' = 'offline';
-      let sources: MunshiChatMessage['sources'] = [];
-      let proposals: MunshiActionProposal[] = [];
-
-      if (isOnline) {
-        try {
-          const snapshot = buildMunshiContextSnapshot(contextInput);
-          const apiRes = await sendMunshiChat({
-            message: text,
-            history: updatedMsgs.slice(-8).map((m) => ({ role: m.role, text: m.text })),
-            context: snapshot,
-            webSearch: webSearch && !useMaps,
-            mapsMode: useMaps,
-            includeWebsite: opts?.includeWebsite,
-            image: img ? { mimeType: img.mimeType, data: img.data } : undefined
-          });
-          assistantText = apiRes.reply;
-          lane = apiRes.lane;
-          mode = 'online';
-          sources = apiRes.sources;
-          proposals = apiRes.proposals || [];
-        } catch (err) {
-          const offlineFallback = runOfflineMunshiEngine(text, contextInput);
-          const note = err instanceof Error ? err.message : 'Online AI unavailable';
-          assistantText = `${offlineFallback.reply}\n\n(Switched to offline engine: ${note})`;
-          lane = 'offline';
-          mode = 'offline';
-          proposals = offlineFallback.proposals;
-        }
+      if (check.kind === 'text') {
+        const textContent = await readFileAsText(file);
+        setPendingAttachment({
+          name: file.name,
+          mimeType: check.normalizedMime,
+          size: file.size,
+          kind: 'text',
+          textContent: textContent.slice(0, 32000)
+        });
+        setPendingImagePreview(null);
       } else {
-        const offlineRes = runOfflineMunshiEngine(text, contextInput);
-        assistantText = offlineRes.reply;
-        lane = 'offline';
-        mode = 'offline';
-        proposals = offlineRes.proposals;
+        const base64 = await fileToBase64NoPrefix(file);
+        setPendingAttachment({
+          name: file.name,
+          mimeType: check.normalizedMime,
+          size: file.size,
+          kind: check.kind,
+          data: base64
+        });
+        if (check.kind === 'image') {
+          setPendingImagePreview(`data:${check.normalizedMime};base64,${base64}`);
+        } else {
+          setPendingImagePreview(null);
+        }
       }
-
-      const replyTime = new Date().toISOString();
-      const assistantMsg = upsertMunshiMessage({
-        id: createMunshiId('msg'),
-        threadId: activeThreadId,
-        role: 'assistant',
-        text: assistantText,
-        detectedLang: detectMunshiLang(assistantText),
-        mode,
-        lane,
-        sources,
-        proposals,
-        createdAt: replyTime,
-        updatedAt: replyTime
-      });
-
-      setMessages((prev) => [...prev, assistantMsg]);
-      setThreads(loadMunshiThreads());
-      setOutboxCount(loadOutbox().length);
-
-      if (voiceSpeak) {
-        speakText(assistantText, detectMunshiLang(assistantText));
-      }
-      if (isOnline) {
-        void runSync();
-      }
-    } finally {
-      setSending(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to attach file.');
     }
   };
 
-  const updateProposalInMessages = (
-    messageId: string,
-    proposalId: string,
-    patch: Partial<MunshiActionProposal>
+  const runAssistantReply = async (
+    thread: MunshiChatThread,
+    promptText: string,
+    historyMsgs: MunshiChatMessage[],
+    opts?: {
+      attachment?: MunshiAttachmentPayload | null;
+      forceCanvas?: boolean;
+    }
   ) => {
-    const targetMsg = messages.find((m) => m.id === messageId);
-    if (!targetMsg || !targetMsg.proposals) return;
-    const nextProposals = targetMsg.proposals.map((p) => (p.id === proposalId ? { ...p, ...patch } : p));
-    const saved = upsertMunshiMessage({ ...targetMsg, proposals: nextProposals });
-    setMessages((prev) => prev.map((m) => (m.id === saved.id ? saved : m)));
-    setOutboxCount(loadOutbox().length);
+    const attachment = opts?.attachment ?? null;
+    const wantCanvas = Boolean(opts?.forceCanvas || canvasMode);
+    const hasMedia = Boolean(attachment);
+    const wantsOnlineFeature = hasMedia || webSearch || mapsMode || wantCanvas;
+    const detectedLang = detectMunshiLang(promptText);
+
+    // 1. Offline-First Decision (ZERO quota & instant local response!)
+    const offlineEval = runOfflineMunshiEngine(promptText, buildInput);
+    const shouldRunOffline =
+      routingMode === 'offline_only' ||
+      !isOnline ||
+      (routingMode === 'offline_first' && !wantsOnlineFeature && offlineEval.confident);
+
+    if (shouldRunOffline) {
+      const now = new Date().toISOString();
+      const assistantMsg: MunshiChatMessage = {
+        id: createMunshiId('msg'),
+        threadId: thread.id,
+        role: 'assistant',
+        text: offlineEval.reply,
+        detectedLang: offlineEval.detectedLang,
+        mode: 'offline',
+        sourceTag: offlineEval.sourceTag,
+        lane: 'offline',
+        gemId: activeGemId,
+        proposals: offlineEval.proposals,
+        createdAt: now,
+        updatedAt: now
+      };
+      upsertMunshiMessage(assistantMsg);
+      upsertMunshiThread({ ...thread, lastMessageAt: now });
+      refreshLocalState();
+      if (autoSpeak && isSpeechSynthesisSupported()) {
+        setSpeakingMsgId(assistantMsg.id);
+        speakText(assistantMsg.text, assistantMsg.detectedLang, () => setSpeakingMsgId(null));
+      }
+      return;
+    }
+
+    // 2. Online Live SSE Streaming (free-tier gemini-helium + AbortController Stop)
+    const now = new Date().toISOString();
+    const draftMsgId = createMunshiId('msg');
+    const draftMsg: MunshiChatMessage = {
+      id: draftMsgId,
+      threadId: thread.id,
+      role: 'assistant',
+      text: '',
+      detectedLang,
+      mode: 'online',
+      sourceTag: 'online',
+      lane: mapsMode ? 'maps' : includeWebsite ? 'website' : 'chat',
+      gemId: activeGemId,
+      streaming: true,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    upsertMunshiMessage(draftMsg);
+    refreshLocalState();
+    setIsStreaming(true);
+    setStreamingMsgId(draftMsgId);
+    setStreamingText('');
+    userScrolledUpRef.current = false;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const contextSnapshot = buildMunshiContextSnapshot(buildInput);
+      const historyPayload = historyMsgs.slice(-10).map((m) => ({
+        role: m.role,
+        text: m.text.slice(0, 700)
+      }));
+
+      let accText = '';
+      const result = await sendMunshiChatStream(
+        {
+          message: promptText,
+          history: historyPayload,
+          context: contextSnapshot,
+          webSearch: webSearch && !mapsMode,
+          mapsMode: mapsMode && !hasMedia,
+          includeWebsite: includeWebsite && !mapsMode,
+          canvasMode: wantCanvas,
+          gemInstruction: activeGem?.instruction,
+          attachment: attachment || undefined
+        },
+        {
+          signal: controller.signal,
+          onDelta: (delta) => {
+            accText += delta;
+            setStreamingText(accText);
+          }
+        }
+      );
+
+      let linkedCanvasId: string | undefined;
+      if (wantCanvas && result.text.trim()) {
+        const createdCanvas = openTextInCanvas(
+          promptText.slice(0, 56) || 'Draft',
+          result.text.trim(),
+          result.detectedLang === 'ur' ? 'ur' : 'en',
+          thread.id
+        );
+        linkedCanvasId = createdCanvas.id;
+      }
+
+      const finalMsg: MunshiChatMessage = {
+        ...draftMsg,
+        text: result.text || accText,
+        detectedLang: result.detectedLang,
+        lane: result.lane,
+        sources: result.sources,
+        proposals: result.proposals,
+        canvasDocId: linkedCanvasId,
+        streaming: false
+      };
+      upsertMunshiMessage(finalMsg);
+      upsertMunshiThread({ ...thread, lastMessageAt: new Date().toISOString() });
+      refreshLocalState();
+      void handleSyncNow(true);
+
+      if (autoSpeak && isSpeechSynthesisSupported() && finalMsg.text) {
+        setSpeakingMsgId(finalMsg.id);
+        speakText(finalMsg.text, finalMsg.detectedLang, () => setSpeakingMsgId(null));
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      // Graceful offline fallback on network/API failure
+      const errMessage = err instanceof Error ? err.message : 'Unable to reach live AI.';
+      const fallbackMsg: MunshiChatMessage = {
+        ...draftMsg,
+        text: `${offlineEval.reply}\n\n_(Live AI unavailable: ${errMessage})_`,
+        detectedLang: offlineEval.detectedLang,
+        mode: 'offline',
+        sourceTag: offlineEval.sourceTag,
+        lane: 'offline',
+        proposals: offlineEval.proposals,
+        streaming: false
+      };
+      upsertMunshiMessage(fallbackMsg);
+      upsertMunshiThread({ ...thread, lastMessageAt: new Date().toISOString() });
+      refreshLocalState();
+    } finally {
+      abortRef.current = null;
+      setIsStreaming(false);
+      setStreamingMsgId(null);
+      setStreamingText('');
+    }
+  };
+
+  const handleSendMessage = async (overrideText?: string, opts?: { forceCanvas?: boolean }) => {
+    if (isStreaming) return;
+    const text = String(overrideText ?? inputText).trim();
+    const attachment = pendingAttachment;
+    if (!text && !attachment) return;
+
+    const effectiveText = text || (attachment ? `Analyze attached file: ${attachment.name}` : '');
+    const thread = ensureThread(effectiveText);
+    const priorMsgs = loadMunshiMessages(thread.id, false);
+    const now = new Date().toISOString();
+
+    const userMsg: MunshiChatMessage = {
+      id: createMunshiId('msg'),
+      threadId: thread.id,
+      role: 'user',
+      text: effectiveText,
+      detectedLang: detectMunshiLang(effectiveText),
+      mode: isOnline && routingMode !== 'offline_only' ? 'online' : 'offline',
+      gemId: activeGemId,
+      imagePreview: pendingImagePreview || undefined,
+      attachment: attachment
+        ? { name: attachment.name, mimeType: attachment.mimeType, size: attachment.size, kind: attachment.kind }
+        : undefined,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    upsertMunshiMessage(userMsg);
+    upsertMunshiThread({ ...thread, lastMessageAt: now });
+    setInputText('');
+    setPendingAttachment(null);
+    setPendingImagePreview(null);
+    setSection('chat');
+    refreshLocalState();
+
+    await runAssistantReply(thread, effectiveText, priorMsgs, {
+      attachment,
+      forceCanvas: opts?.forceCanvas
+    });
+  };
+
+  const handleEditAndResubmit = async (msg: MunshiChatMessage) => {
+    const newText = editingDraft.trim();
+    if (!newText || isStreaming) return;
+    const thread = threads.find((t) => t.id === msg.threadId);
+    if (!thread) return;
+
+    setEditingMsgId(null);
+    setEditingDraft('');
+    const priorMsgs = truncateMunshiMessagesFrom(thread.id, msg.id);
+    const now = new Date().toISOString();
+    const updatedUser: MunshiChatMessage = {
+      id: createMunshiId('msg'),
+      threadId: thread.id,
+      role: 'user',
+      text: newText,
+      detectedLang: detectMunshiLang(newText),
+      mode: msg.mode,
+      gemId: activeGemId,
+      createdAt: now,
+      updatedAt: now
+    };
+    upsertMunshiMessage(updatedUser);
+    upsertMunshiThread({ ...thread, lastMessageAt: now });
+    refreshLocalState();
+    await runAssistantReply(thread, newText, priorMsgs);
+  };
+
+  const handleRegenerate = async (assistantMsg: MunshiChatMessage) => {
+    if (isStreaming) return;
+    const thread = threads.find((t) => t.id === assistantMsg.threadId);
+    if (!thread) return;
+    const currentMsgs = loadMunshiMessages(thread.id, false);
+    const idx = currentMsgs.findIndex((m) => m.id === assistantMsg.id);
+    if (idx <= 0) return;
+    const prevUser = [...currentMsgs.slice(0, idx)].reverse().find((m) => m.role === 'user');
+    if (!prevUser) return;
+
+    const priorMsgs = truncateMunshiMessagesFrom(thread.id, assistantMsg.id);
+    refreshLocalState();
+    await runAssistantReply(thread, prevUser.text, priorMsgs.slice(0, -1));
   };
 
   const handleConfirmProposal = async (
-    messageId: string,
+    msgId: string,
     proposal: MunshiActionProposal,
     editedFields: Record<string, string | number | boolean>
   ) => {
-    const res = await executeMunshiProposal(proposal, editedFields, {
+    const result = await executeMunshiProposal(proposal, editedFields, {
       onCreateHeadOfficeBilty,
-      getNextHeadOfficeBiltyNo
+      getNextHeadOfficeBiltyNo,
+      onAddVehicle,
+      onAddDriver,
+      onAddFuelLog,
+      onRefreshKhata: () => setKhataVersion((v) => v + 1)
     });
-    updateProposalInMessages(messageId, proposal.id, {
-      status: 'saved',
-      fields: editedFields,
-      savedRefId: res.savedRefId,
-      savedRefLabel: res.savedRefLabel,
-      errorMessage: undefined
-    });
+
+    const msg = loadMunshiMessages(activeThreadId, false).find((m) => m.id === msgId);
+    if (msg && msg.proposals) {
+      upsertMunshiMessage({
+        ...msg,
+        proposals: msg.proposals.map((p) =>
+          p.id === proposal.id
+            ? {
+                ...p,
+                fields: editedFields,
+                status: 'saved',
+                savedRefId: result.savedRefId,
+                savedRefLabel: result.savedRefLabel,
+                errorMessage: undefined
+              }
+            : p
+        )
+      });
+    }
     refreshLocalState();
-    if (isOnline) void runSync();
+    showToast(result.savedRefLabel || (isUr ? 'محفوظ ہو گیا' : 'Saved offline & queued for sync'));
+    void handleSyncNow(true);
   };
 
-  const handleToggleVoiceInput = () => {
+  const handleDiscardProposal = (msgId: string, proposalId: string) => {
+    const msg = loadMunshiMessages(activeThreadId, false).find((m) => m.id === msgId);
+    if (msg && msg.proposals) {
+      upsertMunshiMessage({
+        ...msg,
+        proposals: msg.proposals.map((p) => (p.id === proposalId ? { ...p, status: 'discarded' } : p))
+      });
+      refreshLocalState();
+    }
+  };
+
+  const handleToggleMic = () => {
+    if (!isSpeechRecognitionSupported()) {
+      showToast(isUr ? 'اس ڈیوائس پر وائس ٹائپنگ دستیاب نہیں۔' : 'Voice dictation is not supported in this browser.');
+      return;
+    }
     if (listening) {
       speechRef.current?.stop();
       setListening(false);
       return;
     }
-    setVoiceError(null);
-    const handle = startSpeechRecognition({
+    setListening(true);
+    speechRef.current = startSpeechRecognition({
       lang: lang === 'ur' ? 'ur-PK' : 'en-PK',
-      onInterim: (t) => setDraft(t),
-      onFinal: (t) => setDraft(t),
-      onError: (msg) => setVoiceError(msg),
+      onFinal: (text) => setInputText((prev) => (prev ? `${prev} ${text}` : text)),
+      onError: (err) => {
+        setListening(false);
+        showToast(err);
+      },
       onEnd: () => setListening(false)
     });
-    if (handle) {
-      speechRef.current = handle;
-      setListening(true);
-    }
   };
 
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const compressed = await compressImageToBase64(file);
-    setAttachedImage(compressed);
+  const handleConnectGoogle = async () => {
+    try {
+      await connectMunshiWorkspace();
+      refreshLocalState();
+      showToast('Google Workspace connected.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Google sign-in cancelled.');
+    }
   };
 
   const handleExportBackup = () => {
@@ -555,553 +940,1201 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     a.download = `munshi-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast(isUr ? 'بیک اپ ڈاؤن لوڈ ہو گیا۔' : 'JSON backup exported.');
   };
 
-  return (
-    <div
-      dir={isUr ? 'rtl' : 'ltr'}
-      className={`flex flex-col w-full ${
-        compactMode ? 'h-full' : 'flex-1 max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4'
-      }`}
-    >
-      {/* Top Workspace Header */}
-      <div className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#ecece0] dark:border-[#2a2e38] ${compactMode ? 'px-3 pt-2' : ''}`}>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-[#0f2942] dark:text-slate-100 leading-tight">
-              {isUr ? 'منشی — ذاتی AI اسسٹنٹ' : 'Munshi AI'}
-            </h2>
-            <span className="text-[11px] font-medium text-[#6f705c] dark:text-slate-400">
-              {isOnline ? (isUr ? 'آن لائن' : 'Online') : (isUr ? 'آف لائن' : 'Offline')}
-              {outboxCount > 0 ? ` · ${outboxCount} pending` : ''}
-            </span>
-          </div>
-          <p className="text-[11px] text-[#5e714c] dark:text-emerald-400 truncate mt-0.5">
-            {isUr
-              ? 'وڑائچ گڈز ٹرانسپورٹ کمپنی — ہیڈ آفس (سمندری)'
-              : 'Warraich Goods Transport Company — Head Office (Samundri)'}
-          </p>
-        </div>
+  const pinnedPrompts = prompts.filter((p) => p.pinned).slice(0, 4);
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void runSync()}
-            disabled={syncing}
-            title="Sync with cloud"
-            className="min-h-[38px] px-2.5 rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1a1c22] text-xs font-semibold text-[#3b3c2d] dark:text-slate-200 flex items-center gap-1 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-            {!compactMode && <span>{isUr ? 'سنک' : 'Sync'}</span>}
-          </button>
-          {compactMode && onExpandFull && (
-            <button
-              type="button"
-              onClick={onExpandFull}
-              className="min-h-[38px] px-3 rounded-xl bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              {isUr ? 'پورا کھولیں' : 'Expand'}
-            </button>
-          )}
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#f8f5ec] dark:bg-[#14161c] border-e border-[#e4e1cf] dark:border-[#2a2e38] w-[268px] max-w-[85vw]">
+      {/* Sidebar Header */}
+      <div className="flex items-center justify-between px-3 pt-3 pb-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <span className="text-sm font-bold text-[#0f2942] dark:text-slate-100 truncate">
+            {isUr ? 'منشی AI' : 'Munshi'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Collapse sidebar"
+          className="p-2 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#ece8da] dark:hover:bg-[#222530] cursor-pointer"
+        >
+          <PanelLeftClose className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* New Chat Button */}
+      <div className="px-3 pb-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => handleNewChat()}
+          className="w-full min-h-[42px] px-3 rounded-xl bg-white dark:bg-[#1c1f27] border border-[#e4e1cf] dark:border-[#2d313b] text-xs font-semibold text-[#0f2942] dark:text-slate-100 flex items-center gap-2 hover:border-[#5e714c] dark:hover:border-emerald-500 cursor-pointer"
+        >
+          <Plus className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+          <span>{isUr ? 'نئی گفتگو' : 'New chat'}</span>
+        </button>
+      </div>
+
+      {/* Live Search */}
+      <div className="px-3 pb-2 shrink-0">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[#8e8e75] absolute start-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            value={threadSearch}
+            onChange={(e) => setThreadSearch(e.target.value)}
+            placeholder={isUr ? 'گفتگو تلاش کریں...' : 'Search chats...'}
+            className="w-full min-h-[36px] rounded-lg bg-[#efece1] dark:bg-[#1b1e26] ps-8 pe-2.5 text-xs text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none focus:ring-1 focus:ring-[#5e714c]"
+          />
         </div>
       </div>
 
-      {/* Section tabs: Chat | Desk | Google Hub */}
-      <div className={`flex items-center gap-1 border-b border-[#ecece0] dark:border-[#2a2e38] ${compactMode ? 'px-3' : ''}`}>
+      {/* Primary Workspace Links */}
+      <div className="px-2 pb-2 space-y-0.5 shrink-0 border-b border-[#e4e1cf] dark:border-[#2a2e38]">
         {([
-          { id: 'chat', label: isUr ? 'چیٹ' : 'Chat' },
-          { id: 'desk', label: isUr ? 'ڈیسک' : 'Desk' },
-          { id: 'google', label: isUr ? 'گوگل حب' : 'Google Hub' },
-          { id: 'meta', label: isUr ? 'میٹا حب' : 'Meta Hub' }
-        ] as Array<{ id: MunshiWorkspaceSection; label: string }>).map((tab) => {
-          const active = section === tab.id;
+          { id: 'memory', label: isUr ? `AI میموری (${memories.filter((m) => m.active).length})` : `Memory · ${memories.filter((m) => m.active).length}`, Icon: Brain },
+          { id: 'gems', label: isUr ? `جیمز / پرسونا (${gems.length})` : `Gems · ${gems.length}`, Icon: Sparkles },
+          { id: 'prompts', label: isUr ? `پرامپٹ لائبریری (${prompts.length})` : `Saved Prompts · ${prompts.length}`, Icon: Bookmark },
+          { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} ord`, Icon: NotebookPen },
+          { id: 'website', label: isUr ? 'ویب سائٹ کیش' : 'Website Cache', Icon: Globe },
+          { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive }
+        ] as Array<{ id: MunshiWorkspaceSection; label: string; Icon: React.FC<{ className?: string }> }>).map((item) => {
+          const active = section === item.id;
           return (
             <button
-              key={tab.id}
+              key={item.id}
               type="button"
-              onClick={() => setSection(tab.id)}
-              className={`min-h-[44px] px-4 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              onClick={() => {
+                setSection(item.id);
+                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                  setSidebarOpen(false);
+                }
+              }}
+              className={`w-full min-h-[38px] px-2.5 rounded-lg text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                 active
-                  ? 'border-[#0f2942] dark:border-emerald-400 text-[#0f2942] dark:text-emerald-300'
-                  : 'border-transparent text-[#6f705c] dark:text-slate-400'
+                  ? 'bg-[#e9e4d3] dark:bg-[#232833] text-[#0f2942] dark:text-emerald-300 font-semibold'
+                  : 'text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
               }`}
             >
-              {tab.label}
+              <item.Icon className="w-4 h-4 shrink-0 opacity-85" />
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* BODY */}
-      <div className={`flex-1 min-h-0 ${compactMode ? 'overflow-y-auto px-3 py-3' : 'pt-4'}`}>
-        {section === 'chat' && (
-          <div className={compactMode ? 'flex flex-col h-full min-h-[300px]' : 'grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 items-start'}>
-            {/* Desktop Thread Rail */}
-            {!compactMode && (
-              <aside className="hidden lg:flex flex-col gap-2 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-3">
+      {/* Scrollable Recent Chats */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 space-y-0.5">
+        <div className="px-2.5 pb-1 text-[11px] font-semibold text-[#7c7d67] dark:text-slate-500">
+          {isUr ? 'حالیہ گفتگو' : 'Recent'}
+        </div>
+        {filteredThreads.length === 0 ? (
+          <p className="px-2.5 py-4 text-[11px] text-[#8e8e75]">
+            {threadSearch ? (isUr ? 'کوئی نتیجہ نہیں ملا' : 'No matching chats') : (isUr ? 'ابھی کوئی گفتگو نہیں' : 'No conversations yet')}
+          </p>
+        ) : (
+          filteredThreads.map((thr) => {
+            const active = section === 'chat' && thr.id === activeThreadId;
+            return (
+              <div
+                key={thr.id}
+                className={`group flex items-center gap-1 rounded-lg px-2 py-1 min-h-[38px] ${
+                  active
+                    ? 'bg-[#e9e4d3] dark:bg-[#232833] text-[#0f2942] dark:text-slate-100'
+                    : 'text-[#3b3c2d] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={handleStartNewThread}
-                  className="min-h-[40px] px-3 rounded-xl bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => {
+                    setActiveThreadId(thr.id);
+                    if (thr.gemId) setActiveGemId(thr.gemId);
+                    setSection('chat');
+                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      setSidebarOpen(false);
+                    }
+                  }}
+                  className="flex-1 min-w-0 text-start text-xs truncate cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isUr ? 'نئی چیٹ' : 'New Chat'}</span>
+                  {thr.title}
                 </button>
-                <div className="space-y-1 max-h-[60vh] overflow-y-auto">
-                  {threads.map((thr) => (
-                    <button
-                      key={thr.id}
-                      type="button"
-                      onClick={() => setActiveThreadId(thr.id)}
-                      className={`w-full text-start px-3 py-2 rounded-xl text-xs truncate cursor-pointer transition-colors ${
-                        thr.id === activeThreadId
-                          ? 'bg-[#f0eee3] dark:bg-[#252a36] font-bold text-[#0f2942] dark:text-emerald-300'
-                          : 'text-[#5b5c47] dark:text-slate-300 hover:bg-[#f7f5ee] dark:hover:bg-[#20242e]'
-                      }`}
-                    >
-                      {thr.title}
-                    </button>
-                  ))}
-                </div>
-              </aside>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteMunshiThread(thr.id);
+                    if (activeThreadId === thr.id) setActiveThreadId('');
+                    refreshLocalState();
+                  }}
+                  aria-label="Delete chat"
+                  className="opacity-60 group-hover:opacity-100 p-1 rounded text-[#8e8e75] hover:text-rose-600 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Sync footer */}
+      <div className="p-2.5 border-t border-[#e4e1cf] dark:border-[#2a2e38] shrink-0 flex items-center justify-between gap-2 text-[11px] text-[#6f705c] dark:text-slate-400">
+        <span className="truncate tabular-nums">
+          {!isOnline
+            ? isUr ? 'آف لائن' : 'Offline'
+            : pendingOutbox > 0
+              ? `${pendingOutbox} pending`
+              : isUr ? 'سنک شدہ' : 'Synced'}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={() => void handleSyncNow(false)}
+            aria-label="Sync now"
+            className="p-1.5 rounded-lg hover:bg-[#ece8da] dark:hover:bg-[#222530] cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            title="Export JSON Backup"
+            className="px-2 py-1 rounded-lg hover:bg-[#ece8da] dark:hover:bg-[#222530] font-semibold cursor-pointer"
+          >
+            JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      className={`relative flex w-full overflow-hidden bg-[#fdfbf7] dark:bg-[#0f1115] ${
+        compactMode
+          ? 'h-full'
+          : 'h-[calc(100dvh-4.25rem)] max-h-[calc(100dvh-4.25rem)] rounded-2xl border border-[#e4e1cf] dark:border-[#2a2e38]'
+      }`}
+    >
+      {/* Desktop persistent collapsible rail */}
+      {!compactMode && sidebarOpen && (
+        <aside className="hidden lg:flex h-full shrink-0">
+          {sidebarContent}
+        </aside>
+      )}
+
+      {/* Mobile slide-over drawer */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className={`${compactMode ? 'flex' : 'flex lg:hidden'} fixed inset-0 z-50 bg-black/40`}
+        >
+          <div onClick={(e) => e.stopPropagation()} className="h-full">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+
+      {/* Center Column */}
+      <div className="flex-1 min-w-0 flex flex-col h-full">
+        {/* Compact Top Bar */}
+        <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#ecece0] dark:border-[#232732] bg-[#fdfbf7]/95 dark:bg-[#0f1115]/95 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label="Toggle sidebar"
+              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#0f2942] dark:text-slate-100 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[#0f2942] dark:text-slate-100 truncate">
+                <span>
+                  {section === 'chat'
+                    ? isUr ? activeGem?.nameUr || 'منشی AI' : activeGem?.name || 'Munshi'
+                    : section === 'memory'
+                      ? isUr ? 'AI میموری' : 'AI Memory'
+                      : section === 'gems'
+                        ? isUr ? 'جیمز' : 'Gems'
+                        : section === 'prompts'
+                          ? isUr ? 'محفوظ پرامپٹس' : 'Saved Prompts'
+                          : section === 'desk'
+                            ? isUr ? 'ہیڈ آفس ڈیسک' : 'Desk'
+                            : section === 'website'
+                              ? isUr ? 'ویب سائٹ علم' : 'Website Cache'
+                              : 'Google Hub'}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 truncate tabular-nums">
+                {routingMode === 'offline_first'
+                  ? 'Offline First'
+                  : routingMode === 'offline_only'
+                    ? 'Offline Only'
+                    : 'Online AI'}
+                {!isOnline ? ' · No internet' : ''}
+                {section === 'chat' && memories.filter((m) => m.active).length > 0
+                  ? ` · ${memories.filter((m) => m.active).length} mem`
+                  : ''}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {section !== 'chat' && (
+              <button
+                type="button"
+                onClick={() => setSection('chat')}
+                className="min-h-[38px] px-2.5 rounded-xl text-xs font-semibold text-[#0f2942] dark:text-emerald-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+              >
+                {isUr ? 'چیٹ' : 'Chat'}
+              </button>
             )}
+            <button
+              type="button"
+              onClick={() => setCanvasOpen((v) => !v)}
+              title={isUr ? 'کینوس ایڈیٹر' : 'Toggle Canvas Editor'}
+              className={`min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
+                canvasOpen
+                  ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
+                  : 'text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
+              }`}
+            >
+              <LayoutPanelLeft className="w-4 h-4" />
+            </button>
+            {compactMode && onExpandFull && (
+              <button
+                type="button"
+                onClick={onExpandFull}
+                aria-label="Open full Munshi workspace"
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </header>
 
-            {/* Chat Column */}
-            <div className="flex flex-col min-w-0 flex-1 space-y-3">
-              {/* Starter prompts when empty */}
-              {messages.length === 0 && (
-                <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 sm:p-5 space-y-3">
-                  <p className="text-sm font-bold text-[#0f2942] dark:text-slate-100">
-                    {isUr
-                      ? 'السلام علیکم زاہدان صاحب! آج میں آپ کی کیا مدد کروں؟'
-                      : 'Assalam-o-Alaikum Zahdan! How can I help run Head Office today?'}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {STARTER_PROMPTS.map((sp) => (
-                      <button
-                        key={sp.labelEn}
-                        type="button"
-                        onClick={() => void handleSend(sp.prompt, { mapsMode: sp.maps })}
-                        className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] text-xs font-medium text-[#2f3023] dark:text-slate-200 hover:border-[#8b9d77] cursor-pointer"
-                      >
-                        {isUr ? sp.labelUr : sp.labelEn}
-                      </button>
-                    ))}
+        {/* Inline toast */}
+        {toast && (
+          <div className="mx-auto mt-2 px-3.5 py-1.5 rounded-full bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-medium shadow-sm shrink-0">
+            {toast}
+          </div>
+        )}
+
+        {/* Main Content Switcher */}
+        {section === 'chat' ? (
+          <>
+            {/* Centered Reading Stream */}
+            <div
+              ref={chatScrollRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+                userScrolledUpRef.current = !nearBottom;
+              }}
+              className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4"
+            >
+              <div className="max-w-3xl mx-auto space-y-5 pb-4">
+                {messages.length === 0 ? (
+                  /* Clean Gemini-style Zero-State Hero */
+                  <div className="pt-6 sm:pt-12 space-y-6">
+                    <div className="space-y-2 text-center">
+                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0f2942] dark:text-slate-100">
+                        {isUr ? 'السلام علیکم، زاہدان' : 'Salam, Zahdan'}
+                      </h1>
+                      <p className="text-sm text-[#6f705c] dark:text-slate-400">
+                        {isUr
+                          ? 'آف لائن پہلے · AI میموری · ڈرائیور دوست کھاتہ و فلیٹ · کینوس'
+                          : 'Offline-first assistant with Memory, Khata & Fleet actions, Website Cache, and Canvas.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {STARTER_CARDS.map((card) => (
+                        <button
+                          key={card.labelEn}
+                          type="button"
+                          onClick={() => void handleSendMessage(card.prompt, { forceCanvas: card.canvas })}
+                          className="text-start p-3.5 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] hover:border-[#5e714c] dark:hover:border-emerald-500 transition-colors cursor-pointer space-y-1 min-h-[74px]"
+                        >
+                          <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
+                            {isUr ? card.labelUr : card.labelEn}
+                          </div>
+                          <div className="text-xs text-[#6f705c] dark:text-slate-400 line-clamp-2">
+                            {card.prompt}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {pinnedPrompts.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-semibold text-[#7c7d67] dark:text-slate-500 px-1">
+                          {isUr ? 'پن کیے گئے پرامپٹس' : 'Pinned Prompts'}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {pinnedPrompts.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setInputText(p.prompt);
+                                composerRef.current?.focus();
+                              }}
+                              className="min-h-[38px] px-3 rounded-xl border border-[#e4e1cf] dark:border-[#2d313b] bg-[#f8f5ec] dark:bg-[#171a22] text-xs font-medium text-[#3b3c2d] dark:text-slate-200 hover:border-[#5e714c] cursor-pointer"
+                            >
+                              {p.title}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                ) : (
+                  messages.map((msg) => {
+                    const isUser = msg.role === 'user';
+                    const isLiveThis = isStreaming && msg.id === streamingMsgId;
+                    const displayText = isLiveThis ? streamingText : msg.text;
+                    const isRtl = msg.detectedLang === 'ur' || /[\u0600-\u06FF]/.test(displayText);
 
-              {/* Messages */}
-              <div className="space-y-3 pb-2">
-                {messages.map((msg) => {
-                  const isUser = msg.role === 'user';
-                  const msgIsUrdu = msg.detectedLang === 'ur';
-                  return (
-                    <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
-                      <div
-                        dir={msgIsUrdu ? 'rtl' : 'ltr'}
-                        className={`max-w-[92%] sm:max-w-[84%] rounded-2xl px-4 py-3 text-xs sm:text-sm whitespace-pre-wrap break-words ${
-                          msgIsUrdu ? 'font-serif leading-[2.05]' : 'font-sans leading-relaxed'
-                        } ${
-                          isUser
-                            ? 'bg-[#0f2942] text-white dark:bg-emerald-800'
-                            : 'bg-white dark:bg-[#1a1c22] border border-[#e4e1cf] dark:border-[#2d313b] text-[#24251c] dark:text-slate-100'
-                        }`}
-                      >
-                        {msg.imagePreview && (
-                          <img
-                            src={msg.imagePreview}
-                            alt="Attached freight document"
-                            className="max-h-48 rounded-xl mb-2 object-contain border border-white/20"
+                    if (isUser) {
+                      return (
+                        <div key={msg.id} className="flex flex-col items-end gap-1 group">
+                          {editingMsgId === msg.id ? (
+                            <div className="w-full max-w-xl rounded-2xl border border-[#5e714c] dark:border-emerald-500 bg-white dark:bg-[#1a1c22] p-3 space-y-2">
+                              <textarea
+                                rows={3}
+                                value={editingDraft}
+                                onChange={(e) => setEditingDraft(e.target.value)}
+                                className="w-full rounded-xl bg-[#fdfbf7] dark:bg-[#14171e] border border-[#e4e1cf] dark:border-[#343946] p-2.5 text-xs text-[#26271d] dark:text-slate-100"
+                              />
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsgId(null);
+                                    setEditingDraft('');
+                                  }}
+                                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold text-[#6f705c] cursor-pointer"
+                                >
+                                  {isUr ? 'منسوخ' : 'Cancel'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleEditAndResubmit(msg)}
+                                  className="min-h-[36px] px-3.5 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  {isUr ? 'اپڈیٹ اور بھیجیں' : 'Save & Send'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="max-w-[88%] sm:max-w-[80%] rounded-3xl rounded-te-md bg-[#0f2942] dark:bg-[#1f3b32] text-white px-4 py-2.5 text-[14px] leading-relaxed space-y-2">
+                                {msg.imagePreview && (
+                                  <img
+                                    src={msg.imagePreview}
+                                    alt="Attached preview"
+                                    className="max-h-48 rounded-xl object-cover"
+                                  />
+                                )}
+                                {msg.attachment && !msg.imagePreview && (
+                                  <div className="inline-flex items-center gap-1.5 text-xs opacity-90 bg-white/10 rounded-lg px-2.5 py-1">
+                                    <FileText className="w-3.5 h-3.5" />
+                                    <span className="truncate max-w-[200px]">{msg.attachment.name}</span>
+                                  </div>
+                                )}
+                                <p dir={isRtl ? 'rtl' : 'ltr'} className="whitespace-pre-wrap break-words">
+                                  {msg.text}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1 px-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsgId(msg.id);
+                                    setEditingDraft(msg.text);
+                                  }}
+                                  title={isUr ? 'ترمیم کریں' : 'Edit & resubmit'}
+                                  className="p-1.5 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard?.writeText(msg.text);
+                                    setCopiedMsgId(msg.id);
+                                    setTimeout(() => setCopiedMsgId(null), 1500);
+                                  }}
+                                  title={isUr ? 'کاپی' : 'Copy'}
+                                  className="p-1.5 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                >
+                                  {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // Assistant turn
+                    return (
+                      <div key={msg.id} className="space-y-1.5 group">
+                        <div className="flex items-center gap-2 text-[11px] text-[#7c7d67] dark:text-slate-400">
+                          <Sparkles className="w-3.5 h-3.5 text-[#5e714c] dark:text-emerald-400 shrink-0" />
+                          <span className="font-semibold text-[#0f2942] dark:text-slate-200">Munshi</span>
+                          <span>· {getSourceLabel(msg.sourceTag, msg.mode)}</span>
+                          {msg.stopped && <span>· Stopped</span>}
+                        </div>
+
+                        <div className="ps-5 sm:ps-6 space-y-2">
+                          <SafeMarkdown
+                            content={displayText || (isLiveThis ? '' : '')}
+                            isRtl={isRtl}
+                            streaming={isLiveThis}
                           />
-                        )}
-                        <div>{msg.text}</div>
 
-                        {!isUser && msg.sources && msg.sources.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-[#ecece0] dark:border-[#2a2e38] space-y-1.5">
-                            {msg.sources.map((src, i) => (
-                              <div key={`${src.url}_${i}`} className="text-[11px] space-y-0.5">
+                          {/* Grounded Sources */}
+                          {msg.sources && msg.sources.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {msg.sources.map((src, idx) => (
                                 <a
+                                  key={`${src.url}_${idx}`}
                                   href={src.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-semibold text-[#0f2942] dark:text-emerald-400 no-underline hover:underline break-all"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] text-[11px] text-[#0f2942] dark:text-emerald-300 no-underline hover:border-[#5e714c]"
                                 >
-                                  {src.kind === 'maps' ? <MapPin className="w-3 h-3 shrink-0" /> : <Globe className="w-3 h-3 shrink-0" />}
-                                  <span>{src.title || src.url}</span>
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                  {src.kind === 'maps' ? <MapPin className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+                                  <span className="truncate max-w-[180px]">{src.title || src.url}</span>
                                 </a>
-                                {src.reviewSnippets && src.reviewSnippets.length > 0 && (
-                                  <p className="text-[#5e5f4b] dark:text-slate-400 ps-4 italic">
-                                    &ldquo;{src.reviewSnippets[0]}&rdquo;
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                              ))}
+                            </div>
+                          )}
 
-                      {!isUser && (
-                        <div className="flex items-center gap-2 px-1 mt-1 text-[10px] text-[#7c7d67] dark:text-slate-400">
-                          <span>{msg.mode === 'offline' ? 'Offline' : msg.lane === 'maps' ? 'Maps' : 'Online'}</span>
-                          {isSpeechSynthesisSupported() && (
-                            <button
-                              type="button"
-                              onClick={() => speakText(msg.text, msg.detectedLang)}
-                              className="inline-flex items-center gap-0.5 hover:text-[#0f2942] dark:hover:text-emerald-300 cursor-pointer"
-                            >
-                              <Volume2 className="w-3 h-3" /> Read
-                            </button>
+                          {/* Editable Action Confirmation Cards */}
+                          {msg.proposals && msg.proposals.length > 0 && (
+                            <div className="space-y-2">
+                              {msg.proposals.map((prop) => (
+                                <ConfirmationCard
+                                  key={prop.id}
+                                  proposal={prop}
+                                  lang={lang}
+                                  googleConnected={googleConnected}
+                                  onConfirm={(p, fields) => handleConfirmProposal(msg.id, p, fields)}
+                                  onDiscard={(pid) => handleDiscardProposal(msg.id, pid)}
+                                  onOpenPrintableBilty={onOpenPrintableBilty}
+                                  onRequestGoogleConnect={() => setSection('google')}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Assistant Action Bar */}
+                          {!isLiveThis && displayText && (
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[#6f705c] dark:text-slate-400">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(displayText);
+                                  setCopiedMsgId(msg.id);
+                                  setTimeout(() => setCopiedMsgId(null), 1500);
+                                }}
+                                title={isUr ? 'کاپی کریں' : 'Copy'}
+                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                              >
+                                {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                <span>{copiedMsgId === msg.id ? (isUr ? 'کاپی' : 'Copied') : (isUr ? 'کاپی' : 'Copy')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleRegenerate(msg)}
+                                title={isUr ? 'دوبارہ جواب' : 'Regenerate'}
+                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>{isUr ? 'دوبارہ' : 'Regenerate'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openTextInCanvas(
+                                    displayText.split('\n')[0].replace(/^#+\s*/, '').slice(0, 56) || 'Draft',
+                                    displayText,
+                                    isRtl ? 'ur' : 'en',
+                                    msg.threadId
+                                  )
+                                }
+                                title={isUr ? 'کینوس میں کھولیں' : 'Open in Canvas'}
+                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                              >
+                                <FilePlus2 className="w-3.5 h-3.5" />
+                                <span>{isUr ? 'کینوس' : 'Canvas'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  upsertMunshiMemory({
+                                    id: createMunshiId('mem'),
+                                    fact: displayText.replace(/\s+/g, ' ').slice(0, 320),
+                                    category: 'business',
+                                    active: true,
+                                    source: 'chat',
+                                    createdAt: new Date().toISOString(),
+                                    updatedAt: new Date().toISOString()
+                                  });
+                                  refreshLocalState();
+                                  showToast(isUr ? 'AI میموری میں محفوظ ہو گیا' : 'Saved to AI Memory');
+                                }}
+                                title={isUr ? 'میموری میں محفوظ کریں' : 'Save to AI Memory'}
+                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                              >
+                                <Brain className="w-3.5 h-3.5" />
+                                <span>{isUr ? 'یاد رکھیں' : 'Remember'}</span>
+                              </button>
+                              {isSpeechSynthesisSupported() && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (speakingMsgId === msg.id) {
+                                      stopSpeaking();
+                                      setSpeakingMsgId(null);
+                                    } else {
+                                      setSpeakingMsgId(msg.id);
+                                      speakText(displayText, msg.detectedLang, () => setSpeakingMsgId(null));
+                                    }
+                                  }}
+                                  title={isUr ? 'پڑھ کر سنائیں' : 'Read aloud'}
+                                  className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                >
+                                  {speakingMsgId === msg.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
-                      )}
-
-                      {!isUser && msg.proposals && msg.proposals.length > 0 && (
-                        <div className="w-full max-w-[96%] sm:max-w-[88%]">
-                          {msg.proposals.map((prop) => (
-                            <ConfirmationCard
-                              key={prop.id}
-                              proposal={prop}
-                              lang={lang}
-                              googleConnected={googleConnected}
-                              onConfirm={(p, edited) => handleConfirmProposal(msg.id, p, edited)}
-                              onDiscard={(pid) => updateProposalInMessages(msg.id, pid, { status: 'discarded' })}
-                              onOpenPrintableBilty={onOpenPrintableBilty}
-                              onRequestGoogleConnect={() => {
-                                setSection('google');
-                                setGoogleTab('comms');
-                              }}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {sending && (
-                  <div className="text-xs text-[#6f705c] dark:text-slate-400 px-2">
-                    {isUr ? 'منشی سوچ رہا ہے...' : 'Munshi is preparing your answer...'}
-                  </div>
+                      </div>
+                    );
+                  })
                 )}
-                <div ref={endRef} />
               </div>
+            </div>
 
-              {/* Composer */}
-              <div className="sticky bottom-0 bg-[#fdfbf7]/95 dark:bg-[#0f1115]/95 backdrop-blur-sm pt-2 pb-1 space-y-2">
-                {attachedImage && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1a1c22] p-2 w-fit">
-                    <img src={attachedImage.preview} alt="Preview" className="w-12 h-12 rounded-lg object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setAttachedImage(null)}
-                      aria-label="Remove image"
-                      className="p-1 text-[#7c7d67] hover:text-rose-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-                {voiceError && <p className="text-[11px] text-rose-600 px-1">{voiceError}</p>}
-
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWebSearch((v) => !v);
-                      if (!webSearch) setMapsMode(false);
-                    }}
-                    className={`min-h-[32px] px-2.5 rounded-lg border font-semibold cursor-pointer flex items-center gap-1 ${
-                      webSearch
-                        ? 'bg-[#0f2942] text-white border-[#0f2942]'
-                        : 'bg-white dark:bg-[#1a1c22] border-[#ddd9c6] dark:border-[#343946] text-[#5b5c47] dark:text-slate-300'
-                    }`}
-                  >
-                    <Globe className="w-3 h-3" /> Web
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMapsMode((v) => !v);
-                      if (!mapsMode) setWebSearch(false);
-                    }}
-                    className={`min-h-[32px] px-2.5 rounded-lg border font-semibold cursor-pointer flex items-center gap-1 ${
-                      mapsMode
-                        ? 'bg-[#0f2942] text-white border-[#0f2942]'
-                        : 'bg-white dark:bg-[#1a1c22] border-[#ddd9c6] dark:border-[#343946] text-[#5b5c47] dark:text-slate-300'
-                    }`}
-                  >
-                    <MapPin className="w-3 h-3" /> Maps
-                  </button>
-                  {isSpeechSynthesisSupported() && (
+            {/* Floating Rounded Composer */}
+            <div className="px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+0.65rem)] pt-1.5 bg-[#fdfbf7] dark:bg-[#0f1115] shrink-0">
+              <div className="max-w-3xl mx-auto space-y-2">
+                {/* Attachment preview chip */}
+                {pendingAttachment && (
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] px-3 py-1.5 text-xs text-[#0f2942] dark:text-slate-100">
+                    {pendingImagePreview ? (
+                      <img src={pendingImagePreview} alt="" className="w-7 h-7 rounded object-cover" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                    )}
+                    <span className="truncate max-w-[180px]">{pendingAttachment.name}</span>
+                    <span className="text-[11px] text-[#7c7d67] tabular-nums">
+                      {Math.round(pendingAttachment.size / 1024)} KB
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
-                        if (voiceSpeak) stopSpeaking();
-                        setVoiceSpeak((v) => !v);
+                        setPendingAttachment(null);
+                        setPendingImagePreview(null);
                       }}
-                      className={`min-h-[32px] px-2.5 rounded-lg border font-semibold cursor-pointer flex items-center gap-1 ${
-                        voiceSpeak
-                          ? 'bg-[#5e714c] text-white border-[#5e714c]'
-                          : 'bg-white dark:bg-[#1a1c22] border-[#ddd9c6] dark:border-[#343946] text-[#5b5c47] dark:text-slate-300'
-                      }`}
+                      className="p-0.5 text-[#8e8e75] hover:text-rose-600 cursor-pointer"
                     >
-                      {voiceSpeak ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />} Voice
+                      <X className="w-3.5 h-3.5" />
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                <div className="flex items-end gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => void handlePhotoSelect(e)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Attach photo"
-                    className="min-h-[46px] min-w-[46px] rounded-2xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1a1c22] flex items-center justify-center text-[#5b5c47] dark:text-slate-200 cursor-pointer shrink-0"
-                  >
-                    <Camera className="w-4 h-4" />
-                  </button>
-                  {isSpeechRecognitionSupported() && (
-                    <button
-                      type="button"
-                      onClick={handleToggleVoiceInput}
-                      aria-label={listening ? 'Stop dictation' : 'Start voice dictation'}
-                      className={`min-h-[46px] min-w-[46px] rounded-2xl border flex items-center justify-center cursor-pointer shrink-0 ${
-                        listening
-                          ? 'bg-rose-600 border-rose-600 text-white'
-                          : 'border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1a1c22] text-[#5b5c47] dark:text-slate-200'
-                      }`}
-                    >
-                      {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    </button>
+                <div className="relative rounded-3xl border border-[#dcd8c4] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] px-3 pt-2.5 pb-2 focus-within:border-[#5e714c] dark:focus-within:border-emerald-500 transition-colors">
+                  {/* Attach Menu */}
+                  {attachMenuOpen && (
+                    <div className="absolute bottom-full start-2 mb-2 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] shadow-lg p-1.5 z-20 min-w-[200px] space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#26271d] dark:text-slate-100 flex items-center gap-2.5 hover:bg-[#f4f1e6] dark:hover:bg-[#232732] cursor-pointer"
+                      >
+                        <ImageIcon className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                        <span>{isUr ? 'تصویر / بلٹی فوٹو' : 'Photo (JPG / PNG)'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => docInputRef.current?.click()}
+                        className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#26271d] dark:text-slate-100 flex items-center gap-2.5 hover:bg-[#f4f1e6] dark:hover:bg-[#232732] cursor-pointer"
+                      >
+                        <FileText className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                        <span>{isUr ? 'PDF یا ڈاکومنٹ (6MB)' : 'PDF / TXT / CSV (6 MB)'}</span>
+                      </button>
+                    </div>
                   )}
+
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleFileSelected(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  <input
+                    ref={docInputRef}
+                    type="file"
+                    accept="application/pdf,text/plain,text/csv,text/markdown,application/json,.pdf,.txt,.csv,.md,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleFileSelected(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+
                   <textarea
+                    ref={composerRef}
                     rows={1}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
-                        void handleSend();
+                        void handleSendMessage();
                       }
                     }}
                     placeholder={
                       isUr
-                        ? 'اردو، رومن اردو یا انگلش میں لکھیں...'
-                        : 'Ask in English, Urdu, or Roman Urdu...'
+                        ? 'منشی سے پوچھیں... (آف لائن پہلے)'
+                        : 'Ask Munshi… (works offline first)'
                     }
-                    className="flex-1 min-h-[46px] max-h-28 rounded-2xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1a1c22] px-3.5 py-3 text-xs sm:text-sm text-[#24251c] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#8b9d77] resize-none"
+                    className="w-full resize-none bg-transparent text-[14px] text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none max-h-32 px-1 py-0.5 leading-relaxed"
                   />
-                  <button
-                    type="button"
-                    disabled={sending || (!draft.trim() && !attachedImage)}
-                    onClick={() => void handleSend()}
-                    aria-label="Send message"
-                    className="min-h-[46px] min-w-[46px] rounded-2xl bg-[#0f2942] dark:bg-emerald-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-50 shrink-0"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
+
+                  {/* Bottom Toolbar inside Composer */}
+                  <div className="flex items-center justify-between gap-2 pt-1.5">
+                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                      <button
+                        type="button"
+                        onClick={() => setAttachMenuOpen((v) => !v)}
+                        aria-label="Attach image or PDF document"
+                        className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#4a4b38] dark:text-slate-300 hover:bg-[#f0ede2] dark:hover:bg-[#252935] cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+
+                      {/* Offline-First Routing Mode Cycle */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSetRoutingMode(
+                            routingMode === 'offline_first'
+                              ? 'offline_only'
+                              : routingMode === 'offline_only'
+                                ? 'online_prefer'
+                                : 'offline_first'
+                          )
+                        }
+                        title="Switch Offline-First / Offline Only / Online AI"
+                        className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
+                          routingMode === 'offline_only'
+                            ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300'
+                            : routingMode === 'offline_first'
+                              ? 'bg-[#efeadd] dark:bg-[#232732] text-[#0f2942] dark:text-emerald-300'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                        }`}
+                      >
+                        {routingMode === 'offline_only' && <WifiOff className="w-3 h-3" />}
+                        <span>
+                          {routingMode === 'offline_first'
+                            ? 'Offline First'
+                            : routingMode === 'offline_only'
+                              ? 'Offline'
+                              : 'Online AI'}
+                        </span>
+                      </button>
+
+                      {/* Gem selector */}
+                      <select
+                        value={activeGemId}
+                        onChange={(e) => setActiveGemId(e.target.value)}
+                        aria-label="Select Munshi Gem persona"
+                        className="max-w-[116px] min-h-[32px] rounded-full bg-transparent hover:bg-[#f0ede2] dark:hover:bg-[#252935] px-2 text-[11px] font-medium text-[#4a4b38] dark:text-slate-300 cursor-pointer truncate focus:outline-none"
+                      >
+                        {gems.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {isUr ? g.nameUr || g.name : g.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWebSearch((v) => {
+                            if (!v) setMapsMode(false);
+                            return !v;
+                          });
+                        }}
+                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
+                          webSearch
+                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        <Globe className="w-3 h-3" />
+                        <span>Web</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMapsMode((v) => {
+                            if (!v) setWebSearch(false);
+                            return !v;
+                          });
+                        }}
+                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
+                          mapsMode
+                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        <MapPin className="w-3 h-3" />
+                        <span>Maps</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCanvasMode((v) => !v)}
+                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
+                          canvasMode
+                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        <LayoutPanelLeft className="w-3 h-3" />
+                        <span>Canvas</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIncludeWebsite((v) => !v)}
+                        title="Include official Warraich Goods website context"
+                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0 ${
+                          includeWebsite
+                            ? 'bg-[#5e714c] dark:bg-emerald-700 text-white'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        Site
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setAutoSpeak((v) => !v)}
+                        aria-label="Toggle voice replies"
+                        className={`min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center cursor-pointer ${
+                          autoSpeak
+                            ? 'bg-[#efeadd] dark:bg-[#232732] text-[#0f2942] dark:text-emerald-300'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleToggleMic}
+                        aria-label="Voice dictation"
+                        className={`min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center cursor-pointer ${
+                          listening
+                            ? 'bg-rose-600 text-white'
+                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
+                        }`}
+                      >
+                        {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                      </button>
+
+                      {isStreaming ? (
+                        <button
+                          type="button"
+                          onClick={handleStopStream}
+                          aria-label="Stop generating"
+                          className="min-w-[38px] min-h-[38px] rounded-full bg-rose-700 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!inputText.trim() && !pendingAttachment}
+                          onClick={() => void handleSendMessage()}
+                          aria-label="Send message"
+                          className="min-w-[38px] min-h-[38px] rounded-full bg-[#0f2942] dark:bg-emerald-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        >
+                          <Send className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
+          </>
+        ) : (
+          /* Secondary Sections (Memory, Gems, Prompts, Desk, Website Cache, Google Hub) */
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4">
+            <div className="max-w-3xl mx-auto pb-8">
+              {section === 'memory' && (
+                <MemoryPanel
+                  lang={lang}
+                  memories={memories}
+                  onAddMemory={(fact, category: MunshiMemoryCategory) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiMemory({
+                      id: createMunshiId('mem'),
+                      fact,
+                      category,
+                      active: true,
+                      source: 'manual',
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                    showToast(isUr ? 'میموری محفوظ ہو گئی' : 'Memory saved offline & queued for sync');
+                  }}
+                  onToggleMemory={(id) => {
+                    const m = memories.find((x) => x.id === id);
+                    if (!m) return;
+                    upsertMunshiMemory({ ...m, active: !m.active });
+                    refreshLocalState();
+                  }}
+                  onDeleteMemory={(id) => {
+                    deleteMunshiMemory(id);
+                    refreshLocalState();
+                  }}
+                />
+              )}
+
+              {section === 'gems' && (
+                <GemsPanel
+                  lang={lang}
+                  gems={gems}
+                  activeGemId={activeGemId}
+                  onStartWithGem={(gem) => handleNewChat(gem)}
+                  onSaveGem={(draft) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiGem({
+                      id: createMunshiId('gem'),
+                      name: draft.name,
+                      nameUr: draft.nameUr,
+                      description: draft.description,
+                      descriptionUr: draft.description,
+                      instruction: draft.instruction,
+                      icon: draft.icon as MunshiGemIcon,
+                      defaultCanvas: draft.defaultCanvas,
+                      defaultWeb: draft.defaultWeb,
+                      defaultMaps: draft.defaultMaps,
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                    showToast(isUr ? 'جیم محفوظ ہو گیا' : 'Custom Gem saved');
+                  }}
+                  onDeleteGem={(id) => {
+                    deleteMunshiGem(id);
+                    if (activeGemId === id) setActiveGemId('gem_general');
+                    refreshLocalState();
+                  }}
+                />
+              )}
+
+              {section === 'prompts' && (
+                <PromptsPanel
+                  lang={lang}
+                  prompts={prompts}
+                  onUsePrompt={(tpl) => {
+                    setInputText(tpl.prompt);
+                    if (tpl.gemId) setActiveGemId(tpl.gemId);
+                    setSection('chat');
+                    window.setTimeout(() => composerRef.current?.focus(), 60);
+                  }}
+                  onAddPrompt={(draft) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiPrompt({
+                      id: createMunshiId('prm'),
+                      title: draft.title,
+                      prompt: draft.prompt,
+                      category: draft.category,
+                      pinned: draft.pinned,
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                    showToast(isUr ? 'پرامپٹ محفوظ ہو گیا' : 'Prompt template saved');
+                  }}
+                  onTogglePin={(id) => {
+                    const p = prompts.find((x) => x.id === id);
+                    if (!p) return;
+                    upsertMunshiPrompt({ ...p, pinned: !p.pinned });
+                    refreshLocalState();
+                  }}
+                  onDeletePrompt={(id) => {
+                    deleteMunshiPrompt(id);
+                    refreshLocalState();
+                  }}
+                />
+              )}
+
+              {section === 'website' && (
+                <WebsiteKnowledgePanel
+                  lang={lang}
+                  snapshots={websiteSnapshots}
+                  refreshing={websiteRefreshing}
+                  statusMsg={websiteStatusMsg}
+                  onRefreshAll={() => void handleRefreshWebsites()}
+                />
+              )}
+
+              {section === 'desk' && (
+                <DeskPanels
+                  lang={lang}
+                  subTab={deskTab}
+                  onSubTabChange={setDeskTab}
+                  orders={orders}
+                  tasks={tasks}
+                  notes={notes}
+                  briefings={briefings}
+                  pendingOutboxCount={pendingOutbox}
+                  lastSyncTime={lastSyncTime}
+                  syncing={syncing}
+                  googleConnected={googleConnected}
+                  onSyncNow={() => void handleSyncNow(false)}
+                  onExportBackup={handleExportBackup}
+                  onGenerateBriefing={() => {
+                    const b = generateLocalBriefing(buildInput, 'manual');
+                    upsertMunshiBriefing(b);
+                    refreshLocalState();
+                  }}
+                  onAddOrder={(draft) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiOrder({
+                      id: createMunshiId('ord'),
+                      branchId: 'head',
+                      orderNo: getNextOrderNo(orders),
+                      partyName: draft.partyName,
+                      partyPhone: draft.partyPhone,
+                      origin: draft.origin,
+                      destination: draft.destination,
+                      goodsDescription: draft.goodsDescription,
+                      weight: '',
+                      qty: '1',
+                      vehicleNo: '',
+                      driverName: '',
+                      estimatedFreight: draft.estimatedFreight,
+                      advance: 0,
+                      pickupDate: draft.pickupDate,
+                      status: 'new',
+                      notes: '',
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                  }}
+                  onUpdateOrderStatus={(orderId, status: MunshiOrderStatus) => {
+                    const target = orders.find((o) => o.id === orderId);
+                    if (!target) return;
+                    upsertMunshiOrder({ ...target, status });
+                    refreshLocalState();
+                  }}
+                  onDeleteOrder={(id) => {
+                    deleteMunshiOrder(id);
+                    refreshLocalState();
+                  }}
+                  onConvertOrderToBilty={async (order) => {
+                    const saved = await onCreateHeadOfficeBilty({
+                      biltyNo: getNextHeadOfficeBiltyNo(),
+                      date: order.pickupDate,
+                      sendingCity: order.origin,
+                      receivingCity: order.destination,
+                      senderName: order.partyName,
+                      senderMobile: order.partyPhone,
+                      senderCnic: '',
+                      receiverName: '',
+                      receiverMobile: '',
+                      itemDescription: order.goodsDescription || 'General Goods',
+                      qty: order.qty || '1',
+                      weight: order.weight || '',
+                      vehicleNo: order.vehicleNo || '',
+                      driverName: order.driverName || '',
+                      mobileNo: '',
+                      total: order.estimatedFreight,
+                      advance: order.advance,
+                      payable: Math.max(0, order.estimatedFreight - order.advance),
+                      paymentType: 'To-Pay',
+                      language: lang === 'ur' ? 'ur' : 'en',
+                      remarks: order.notes,
+                      branch: 'head',
+                      branchId: 'head',
+                      createdAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString()
+                    });
+                    const biltyNo = saved && typeof saved === 'object' ? saved.biltyNo : '';
+                    upsertMunshiOrder({ ...order, linkedBiltyNo: biltyNo, status: 'dispatched' });
+                    refreshLocalState();
+                  }}
+                  onAddTask={(draft) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiTask({
+                      id: createMunshiId('tsk'),
+                      title: draft.title,
+                      category: draft.category,
+                      priority: draft.priority,
+                      isReminder: draft.isReminder,
+                      dueAt: draft.dueAt || undefined,
+                      status: 'open',
+                      notes: '',
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                  }}
+                  onToggleTaskDone={(id) => {
+                    const t = tasks.find((x) => x.id === id);
+                    if (!t) return;
+                    upsertMunshiTask({ ...t, status: t.status === 'done' ? 'open' : 'done' });
+                    refreshLocalState();
+                  }}
+                  onDeleteTask={(id) => {
+                    deleteMunshiTask(id);
+                    refreshLocalState();
+                  }}
+                  onSyncTaskToGoogle={async (task) => {
+                    const res = await createGoogleTask({
+                      title: task.title,
+                      notes: task.notes,
+                      dueIso: task.dueAt
+                    });
+                    upsertMunshiTask({ ...task, googleTaskId: res.id });
+                    refreshLocalState();
+                  }}
+                  onAddNote={(draft) => {
+                    const now = new Date().toISOString();
+                    upsertMunshiNote({
+                      id: createMunshiId('note'),
+                      title: draft.title,
+                      content: draft.content,
+                      category: draft.category,
+                      pinned: draft.pinned,
+                      tags: draft.tags,
+                      createdAt: now,
+                      updatedAt: now
+                    });
+                    refreshLocalState();
+                  }}
+                  onToggleNotePin={(id) => {
+                    const n = notes.find((x) => x.id === id);
+                    if (!n) return;
+                    upsertMunshiNote({ ...n, pinned: !n.pinned });
+                    refreshLocalState();
+                  }}
+                  onDeleteNote={(id) => {
+                    deleteMunshiNote(id);
+                    refreshLocalState();
+                  }}
+                  bilties={bilties}
+                />
+              )}
+
+              {section === 'google' && (
+                <GoogleHubPanel
+                  lang={lang}
+                  subTab={googleTab}
+                  onSubTabChange={setGoogleTab}
+                  googleConnected={googleConnected}
+                  googleEmail={googleEmail}
+                  connecting={false}
+                  authError={null}
+                  onConnect={() => void handleConnectGoogle()}
+                  onDisconnect={() => {
+                    clearMunshiWorkspaceToken();
+                    refreshLocalState();
+                  }}
+                  onAskMunshiWithPrompt={(prompt, opts) => {
+                    setSection('chat');
+                    if (opts?.mapsMode) setMapsMode(true);
+                    if (opts?.includeWebsite) setIncludeWebsite(true);
+                    void handleSendMessage(prompt);
+                  }}
+                />
+              )}
+            </div>
           </div>
         )}
+      </div>
 
-        {section === 'desk' && (
-          <DeskPanels
+      {/* Right-Side Canvas Editor (Split Panel on desktop, full sheet on mobile) */}
+      {canvasOpen && (
+        <aside
+          className={`${
+            compactMode
+              ? 'fixed inset-0 z-50'
+              : 'fixed inset-0 z-50 lg:static lg:inset-auto lg:z-auto lg:w-[380px] xl:w-[440px]'
+          } h-full shrink-0`}
+        >
+          <CanvasEditorPanel
             lang={lang}
-            subTab={deskTab}
-            onSubTabChange={setDeskTab}
-            orders={orders}
-            tasks={tasks}
-            notes={notes}
-            briefings={briefings}
-            pendingOutboxCount={outboxCount}
-            lastSyncTime={lastSyncTime}
-            syncing={syncing}
+            docs={canvasDocs}
+            activeDoc={activeCanvasDoc}
             googleConnected={googleConnected}
-            onSyncNow={() => void runSync()}
-            onExportBackup={handleExportBackup}
-            onGenerateBriefing={() => {
-              const b = generateLocalBriefing(contextInput, 'manual');
-              upsertMunshiBriefing(b);
-              refreshLocalState();
+            onSelectDoc={(id) => setActiveCanvasId(id)}
+            onNewDoc={() => openTextInCanvas(isUr ? 'نیا ڈرافٹ' : 'Untitled Draft', '', lang === 'ur' ? 'ur' : 'en', activeThreadId || undefined)}
+            onChangeDoc={(updated) => {
+              upsertMunshiCanvasDoc(updated);
+              setCanvasDocs(loadMunshiCanvasDocs());
             }}
-            onAddOrder={(input) => {
-              const now = new Date().toISOString();
-              upsertMunshiOrder({
-                id: createMunshiId('ord'),
-                branchId: 'head',
-                orderNo: getNextOrderNo(loadMunshiOrders(true)),
-                partyName: input.partyName,
-                partyPhone: input.partyPhone,
-                origin: input.origin,
-                destination: input.destination,
-                goodsDescription: input.goodsDescription,
-                weight: '',
-                qty: '1',
-                vehicleNo: '',
-                driverName: '',
-                estimatedFreight: input.estimatedFreight,
-                advance: 0,
-                pickupDate: input.pickupDate,
-                status: 'new',
-                notes: '',
-                createdAt: now,
-                updatedAt: now
-              });
-              refreshLocalState();
-              if (isOnline) void runSync();
+            onDeleteDoc={(id) => {
+              deleteMunshiCanvasDoc(id);
+              const nextDocs = loadMunshiCanvasDocs();
+              setCanvasDocs(nextDocs);
+              setActiveCanvasId(nextDocs[0]?.id || '');
             }}
-            onUpdateOrderStatus={(id, status: MunshiOrderStatus) => {
-              const target = orders.find((o) => o.id === id);
-              if (!target) return;
-              upsertMunshiOrder({ ...target, status });
-              refreshLocalState();
-              if (isOnline) void runSync();
+            onRefineWithMunshi={(instruction, doc) => {
+              setCanvasOpen(false);
+              setSection('chat');
+              void handleSendMessage(`${instruction}\n\n---\n${doc.content}`, { forceCanvas: true });
             }}
-            onDeleteOrder={(id) => {
-              deleteMunshiOrder(id);
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
-            onConvertOrderToBilty={async (order) => {
-              const res = await executeMunshiProposal(
-                {
-                  id: `conv_${order.id}`,
-                  type: 'bilty',
-                  title: 'Convert Order',
-                  fields: {},
-                  status: 'pending'
-                },
-                {
-                  branchId: 'head',
-                  date: order.pickupDate || new Date().toISOString().slice(0, 10),
-                  sendingCity: order.origin,
-                  receivingCity: order.destination,
-                  senderName: order.partyName,
-                  senderMobile: order.partyPhone,
-                  itemDescription: order.goodsDescription || 'General Goods',
-                  weight: order.weight,
-                  qty: order.qty || '1',
-                  vehicleNo: order.vehicleNo,
-                  driverName: order.driverName,
-                  total: order.estimatedFreight,
-                  advance: order.advance,
-                  paymentType: 'To-Pay',
-                  language: lang === 'ur' ? 'ur' : 'en'
-                },
-                { onCreateHeadOfficeBilty, getNextHeadOfficeBiltyNo }
-              );
-              upsertMunshiOrder({ ...order, linkedBiltyNo: res.savedRefId, status: 'dispatched' });
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
-            onAddTask={(input) => {
-              const now = new Date().toISOString();
-              upsertMunshiTask({
-                id: createMunshiId('tsk'),
-                title: input.title,
-                isReminder: input.isReminder,
-                dueAt: input.dueAt || undefined,
-                priority: input.priority,
-                category: input.category,
-                status: 'open',
-                notes: '',
-                createdAt: now,
-                updatedAt: now
-              });
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
-            onToggleTaskDone={(id) => {
-              const target = tasks.find((t) => t.id === id);
-              if (!target) return;
-              upsertMunshiTask({ ...target, status: target.status === 'done' ? 'open' : 'done' });
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
-            onDeleteTask={(id) => {
-              deleteMunshiTask(id);
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
-            onSyncTaskToGoogle={async (task) => {
-              const created = await createGoogleTask({
-                title: task.title,
-                notes: task.notes,
-                dueIso: task.dueAt
-              });
-              upsertMunshiTask({ ...task, googleTaskId: created.id });
-              refreshLocalState();
-            }}
-            onAddNote={(input) => {
+            onSaveToNotes={(doc) => {
               const now = new Date().toISOString();
               upsertMunshiNote({
                 id: createMunshiId('note'),
-                title: input.title,
-                content: input.content,
-                category: input.category,
-                pinned: input.pinned,
-                tags: input.tags,
+                title: doc.title,
+                content: doc.content,
+                category: 'business',
+                tags: ['canvas'],
+                pinned: false,
                 createdAt: now,
                 updatedAt: now
               });
               refreshLocalState();
-              if (isOnline) void runSync();
             }}
-            onToggleNotePin={(id) => {
-              const target = notes.find((n) => n.id === id);
-              if (!target) return;
-              upsertMunshiNote({ ...target, pinned: !target.pinned });
-              refreshLocalState();
-              if (isOnline) void runSync();
+            onExportToGoogleDoc={async (doc) => {
+              const res = await createGoogleDoc(doc.title, doc.content);
+              showToast(`Google Doc ready: ${res.url ? 'Created' : 'OK'}`);
             }}
-            onDeleteNote={(id) => {
-              deleteMunshiNote(id);
-              refreshLocalState();
-              if (isOnline) void runSync();
-            }}
+            onClose={() => setCanvasOpen(false)}
           />
-        )}
-
-        {section === 'google' && (
-          <GoogleHubPanel
-            lang={lang}
-            subTab={googleTab}
-            onSubTabChange={setGoogleTab}
-            googleConnected={googleConnected}
-            googleEmail={googleEmail}
-            connecting={googleConnecting}
-            authError={googleAuthError}
-            onConnect={() => void handleConnectGoogle()}
-            onDisconnect={handleDisconnectGoogle}
-            onAskMunshiWithPrompt={(prompt, opts) => {
-              setSection('chat');
-              void handleSend(prompt, opts);
-            }}
-          />
-        )}
-
-        {section === 'meta' && (
-          <MetaHubPanel
-            lang={lang}
-            subTab={metaTab}
-            onSubTabChange={setMetaTab}
-            onAskMunshiWithPrompt={(prompt) => {
-              setSection('chat');
-              void handleSend(prompt);
-            }}
-          />
-        )}
-      </div>
+        </aside>
+      )}
     </div>
   );
 };

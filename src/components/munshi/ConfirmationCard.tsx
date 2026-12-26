@@ -5,7 +5,6 @@ import {
   ExternalLink,
   FileText,
   Mail,
-  MessageSquare,
   ShieldAlert,
   Trash2,
   X
@@ -147,13 +146,92 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
       ]
     },
     { key: 'tags', labelEn: 'Tags (comma separated)', labelUr: 'ٹیگز' },
-    { key: 'pinned', labelEn: 'Pin to Munshi Memory', labelUr: 'میموری میں پن کریں', type: 'checkbox', fullWidth: true },
+    { key: 'pinned', labelEn: 'Pin Note', labelUr: 'نوٹ پن کریں', type: 'checkbox', fullWidth: true },
     { key: 'content', labelEn: 'Content', labelUr: 'تفصیل', type: 'textarea', fullWidth: true }
   ],
-  whatsapp_draft: [
-    { key: 'recipientName', labelEn: 'Recipient', labelUr: 'وصول کنندہ' },
-    { key: 'phone', labelEn: 'Phone (03xx...)', labelUr: 'فون نمبر' },
-    { key: 'message', labelEn: 'Message', labelUr: 'پیغام', type: 'textarea', required: true, fullWidth: true }
+  memory: [
+    { key: 'fact', labelEn: 'Fact / Rule to Remember', labelUr: 'یاد رکھنے والی بات', type: 'textarea', required: true, fullWidth: true },
+    {
+      key: 'category',
+      labelEn: 'Category',
+      labelUr: 'زمرہ',
+      type: 'select',
+      fullWidth: true,
+      options: [
+        { value: 'business', label: 'Business Rule' },
+        { value: 'preferences', label: 'Owner Preference' },
+        { value: 'parties', label: 'Party Terms' },
+        { value: 'routes', label: 'Routes & Rates' },
+        { value: 'company', label: 'Company Info' }
+      ]
+    }
+  ],
+  expense: [
+    { key: 'date', labelEn: 'Date', labelUr: 'تاریخ', required: true },
+    {
+      key: 'category',
+      labelEn: 'Expense Category',
+      labelUr: 'خرچہ قسم',
+      type: 'select',
+      options: [
+        { value: 'fuel', label: 'Fuel' },
+        { value: 'toll', label: 'Toll' },
+        { value: 'meals', label: 'Meals' },
+        { value: 'repair', label: 'Repair' },
+        { value: 'parking', label: 'Parking' },
+        { value: 'fine', label: 'Fine / Challan' },
+        { value: 'other', label: 'Other' }
+      ]
+    },
+    { key: 'amount', labelEn: 'Amount (PKR)', labelUr: 'رقم', type: 'number', required: true },
+    { key: 'vehicleNo', labelEn: 'Vehicle No (optional)', labelUr: 'گاڑی نمبر' },
+    { key: 'notes', labelEn: 'Notes', labelUr: 'تفصیل', type: 'textarea', fullWidth: true }
+  ],
+  party_entry: [
+    { key: 'partyName', labelEn: 'Party Name', labelUr: 'پارٹی نام', required: true },
+    { key: 'partyPhone', labelEn: 'Phone (optional)', labelUr: 'فون' },
+    {
+      key: 'entryType',
+      labelEn: 'Entry Type',
+      labelUr: 'قسم',
+      type: 'select',
+      options: [
+        { value: 'got', label: 'Received (Got)' },
+        { value: 'gave', label: 'Given (Gave)' }
+      ]
+    },
+    { key: 'amount', labelEn: 'Amount (PKR)', labelUr: 'رقم', type: 'number', required: true },
+    { key: 'date', labelEn: 'Date', labelUr: 'تاریخ' },
+    { key: 'note', labelEn: 'Note', labelUr: 'تفصیل', fullWidth: true }
+  ],
+  fuel_log: [
+    { key: 'diesel', labelEn: 'Diesel (PKR/L)', labelUr: 'ڈیزل ریٹ', type: 'number' },
+    { key: 'petrol', labelEn: 'Petrol (PKR/L)', labelUr: 'پیٹرول ریٹ', type: 'number' },
+    { key: 'cng', labelEn: 'CNG (PKR/kg)', labelUr: 'سی این جی ریٹ', type: 'number' }
+  ],
+  vehicle: [
+    { key: 'reg', labelEn: 'Registration No', labelUr: 'رجسٹریشن نمبر', required: true },
+    { key: 'model', labelEn: 'Model / Type', labelUr: 'ماڈل' },
+    { key: 'capacity', labelEn: 'Capacity (tons)', labelUr: 'گنجائش', type: 'number' },
+    { key: 'mileage', labelEn: 'Avg Mileage (km/L)', labelUr: 'مائلیج', type: 'number' },
+    { key: 'owner', labelEn: 'Owner Name', labelUr: 'مالک', fullWidth: true }
+  ],
+  driver: [
+    { key: 'name', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام', required: true },
+    { key: 'phone', labelEn: 'Phone', labelUr: 'فون نمبر' },
+    {
+      key: 'lictype',
+      labelEn: 'License Type',
+      labelUr: 'لائسنس قسم',
+      type: 'select',
+      options: [
+        { value: 'HTV', label: 'HTV' },
+        { value: 'LTV', label: 'LTV' },
+        { value: 'PSV', label: 'PSV' },
+        { value: 'M/Car', label: 'M/Car' }
+      ]
+    },
+    { key: 'license', labelEn: 'License No', labelUr: 'لائسنس نمبر' }
   ],
   gbp_review_reply: [
     { key: 'reviewerName', labelEn: 'Reviewer', labelUr: 'گاہک کا نام' },
@@ -217,37 +295,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
   drive_trash: [
     { key: 'fileId', labelEn: 'Drive File ID', labelUr: 'فائل ID', required: true, fullWidth: true },
     { key: 'fileName', labelEn: 'File Name (confirm carefully)', labelUr: 'فائل کا نام', fullWidth: true }
-  ],
-  meta_fb_post: [
-    { key: 'message', labelEn: 'Facebook Page Post', labelUr: 'فیس بک پوسٹ', type: 'textarea', required: true, fullWidth: true },
-    { key: 'link', labelEn: 'Optional https:// Link', labelUr: 'لنک (اختیاری)', fullWidth: true }
-  ],
-  meta_messenger_reply: [
-    { key: 'recipientId', labelEn: 'Messenger Recipient ID', labelUr: 'وصول کنندہ ID', required: true, fullWidth: true },
-    { key: 'customerWindowOpenAt', labelEn: '24h Window Open Time (ISO)', labelUr: '24 گھنٹے ونڈو وقت', fullWidth: true },
-    { key: 'message', labelEn: 'Free Reply Message', labelUr: 'مفت جواب', type: 'textarea', required: true, fullWidth: true }
-  ],
-  meta_ig_reply: [
-    {
-      key: 'kind',
-      labelEn: 'Reply Type',
-      labelUr: 'قسم',
-      type: 'select',
-      options: [
-        { value: 'comment', label: 'Comment Reply ($0)' },
-        { value: 'message', label: 'Direct Message ($0)' }
-      ]
-    },
-    { key: 'targetId', labelEn: 'Comment or User ID', labelUr: 'ٹارگٹ ID', required: true },
-    { key: 'message', labelEn: 'Reply Text', labelUr: 'جواب', type: 'textarea', required: true, fullWidth: true }
-  ],
-  meta_threads_post: [
-    { key: 'text', labelEn: 'Threads Post (max 500 chars)', labelUr: 'تھریڈز پوسٹ', type: 'textarea', required: true, fullWidth: true }
-  ],
-  meta_whatsapp_reply: [
-    { key: 'to', labelEn: 'WhatsApp Number (923...)', labelUr: 'واٹس ایپ نمبر', required: true },
-    { key: 'customerWindowOpenAt', labelEn: 'Customer Last Message (ISO)', labelUr: 'آخری کسٹمر پیغام وقت', required: true },
-    { key: 'text', labelEn: 'Free Service Reply ($0)', labelUr: 'مفت جواب ($0)', type: 'textarea', required: true, fullWidth: true }
   ]
 };
 
@@ -259,13 +306,6 @@ interface ConfirmationCardProps {
   onDiscard: (proposalId: string) => void;
   onOpenPrintableBilty?: (biltyNo: string) => void;
   onRequestGoogleConnect?: () => void;
-}
-
-function buildWhatsAppHref(phone: string, message: string): string {
-  const digits = phone.replace(/[^0-9]/g, '');
-  const normalized = digits.startsWith('0') ? `92${digits.slice(1)}` : digits;
-  const textParam = encodeURIComponent(message);
-  return normalized ? `https://wa.me/${normalized}?text=${textParam}` : `https://wa.me/?text=${textParam}`;
 }
 
 export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
@@ -284,12 +324,10 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
   const [copied, setCopied] = useState(false);
 
   const specs = FIELD_SPECS[proposal.type] || [];
-  const isMetaAction = proposal.type.startsWith('meta_');
   const isSensitiveAction =
     proposal.type === 'gmail_send' ||
     proposal.type === 'chat_send' ||
-    proposal.type === 'drive_trash' ||
-    isMetaAction;
+    proposal.type === 'drive_trash';
 
   const handleFieldChange = (key: string, value: string | number | boolean) => {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -330,7 +368,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             <div className="text-xs font-bold">{proposal.savedRefLabel || proposal.title}</div>
             {proposal.type === 'bilty' && (
               <div className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                Warraich Goods Transport Company — Head Office (head)
+                Warraich Goods Transport Company · Head Office
               </div>
             )}
           </div>
@@ -340,43 +378,21 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenPrintableBilty(proposal.savedRefId!)}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#193d5f]"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#193d5f]"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>{isUr ? 'پرنٹ بلٹی کھولیں' : 'Open Printable Bilty'}</span>
             </button>
-          )}
-          {proposal.type === 'whatsapp_draft' && (
-            <a
-              href={buildWhatsAppHref(String(fields.phone || ''), String(fields.message || ''))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-emerald-600"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>{isUr ? 'واٹس ایپ کھولیں' : 'Open WhatsApp'}</span>
-            </a>
           )}
           {proposal.type === 'gbp_review_reply' && (
             <a
               href="https://business.google.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-[#193d5f]"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-[#193d5f]"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{isUr ? 'گوگل بزنس پروفائل کھولیں' : 'Open Business Profile'}</span>
-            </a>
-          )}
-          {proposal.type === 'meta_whatsapp_reply' && (
-            <a
-              href={buildWhatsAppHref(String(fields.to || ''), String(fields.text || ''))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-emerald-600"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>{isUr ? 'واٹس ایپ کھولیں' : 'Open wa.me'}</span>
             </a>
           )}
           {isUrl && (
@@ -384,10 +400,10 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
               href={proposal.savedRefId}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-[#193d5f]"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0f2942] text-white text-xs font-semibold flex items-center gap-1.5 no-underline hover:bg-[#193d5f]"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isUr ? 'کھولیں' : proposal.type.startsWith('meta_') ? 'Open on Meta' : 'Open in Google'}</span>
+              <span>{isUr ? 'کھولیں' : 'Open in Google'}</span>
             </a>
           )}
         </div>
@@ -396,7 +412,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
   }
 
   return (
-    <div className="mt-2.5 rounded-2xl border border-[#d6d4c0] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] p-3.5 space-y-3 shadow-2xs">
+    <div className="mt-2.5 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-3.5 space-y-3">
       <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#ecece0] dark:border-[#2a2e38]">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0f2942] dark:text-slate-100">
@@ -417,15 +433,8 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
           {proposal.type === 'bilty' && (
             <p className="text-[11px] text-[#5e714c] dark:text-emerald-400 mt-0.5 font-medium">
               {isUr
-                ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی — ہیڈ آفس (head)'
-                : 'Anchored to: Warraich Goods Transport Company — Head Office (head)'}
-            </p>
-          )}
-          {proposal.type === 'meta_whatsapp_reply' && (
-            <p className="text-[11px] text-[#5e714c] dark:text-emerald-400 mt-0.5 font-medium">
-              {isUr
-                ? '$0 حفاظتی حد: صرف 24 گھنٹے کے اندر کسٹمر کا مفت جواب — پیڈ ٹیمپلیٹس بلاک ہیں۔'
-                : '$0 Cost Guard: Free-form replies only inside an open 24h chat window. Paid templates are blocked.'}
+                ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی · ہیڈ آفس'
+                : 'Warraich Goods Transport Company · Head Office'}
             </p>
           )}
         </div>
@@ -433,7 +442,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
           type="button"
           onClick={() => onDiscard(proposal.id)}
           aria-label="Discard"
-          className="p-1.5 rounded-lg text-[#8e8e75] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer shrink-0"
+          className="p-2 rounded-lg text-[#8e8e75] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -450,7 +459,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             <button
               type="button"
               onClick={onRequestGoogleConnect}
-              className="px-2.5 py-1 rounded-lg bg-[#0f2942] text-white font-semibold shrink-0 cursor-pointer"
+              className="min-h-[36px] px-3 py-1 rounded-lg bg-[#0f2942] text-white font-semibold shrink-0 cursor-pointer"
             >
               {isUr ? 'کنیکٹ' : 'Connect'}
             </button>
@@ -488,13 +497,13 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
                   rows={3}
                   value={String(val)}
                   onChange={(e) => handleFieldChange(spec.key, e.target.value)}
-                  className="w-full rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1d212b] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#8b9d77] resize-y"
+                  className="w-full rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5e714c] dark:focus:ring-emerald-500 resize-y"
                 />
               ) : spec.type === 'select' ? (
                 <select
                   value={String(val)}
                   onChange={(e) => handleFieldChange(spec.key, e.target.value)}
-                  className="w-full min-h-[38px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1d212b] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#8b9d77]"
+                  className="w-full min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5e714c] dark:focus:ring-emerald-500"
                 >
                   {spec.options?.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -512,7 +521,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
                       spec.type === 'number' ? Number(e.target.value || 0) : e.target.value
                     )
                   }
-                  className="w-full min-h-[38px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1d212b] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#8b9d77]"
+                  className="w-full min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 py-2 text-xs text-[#26271d] dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#5e714c] dark:focus:ring-emerald-500"
                 />
               )}
             </div>
@@ -541,27 +550,21 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
           <span>
             {busy
               ? isUr ? 'محفوظ ہو رہا ہے...' : 'Working...'
-              : proposal.type === 'gmail_send' ||
-                  proposal.type === 'chat_send' ||
-                  proposal.type === 'meta_messenger_reply' ||
-                  proposal.type === 'meta_ig_reply' ||
-                  proposal.type === 'meta_whatsapp_reply'
-                ? isUr ? 'تصدیق اور بھیجیں' : 'Confirm & Send ($0)'
-                : proposal.type === 'meta_fb_post' || proposal.type === 'meta_threads_post'
-                  ? isUr ? 'تصدیق اور شائع کریں' : 'Confirm & Publish ($0)'
-                  : proposal.type === 'drive_trash'
-                    ? isUr ? 'تصدیق اور ٹریش کریں' : 'Confirm Move to Trash'
-                    : proposal.type === 'whatsapp_draft' || proposal.type === 'gbp_review_reply'
-                      ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
-                      : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
+              : proposal.type === 'gmail_send' || proposal.type === 'chat_send'
+                ? isUr ? 'تصدیق اور بھیجیں' : 'Confirm & Send'
+                : proposal.type === 'drive_trash'
+                  ? isUr ? 'تصدیق اور ٹریش کریں' : 'Confirm Move to Trash'
+                  : proposal.type === 'gbp_review_reply'
+                    ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
+                    : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
           </span>
         </button>
 
-        {(proposal.type === 'whatsapp_draft' || proposal.type === 'gbp_review_reply') && (
+        {proposal.type === 'gbp_review_reply' && (
           <button
             type="button"
             onClick={() => {
-              const txt = String(fields.message || fields.replyText || '');
+              const txt = String(fields.replyText || '');
               if (txt && navigator.clipboard?.writeText) {
                 void navigator.clipboard.writeText(txt).then(() => {
                   setCopied(true);
@@ -569,7 +572,7 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
                 });
               }
             }}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-white dark:bg-[#1d212b] text-xs font-semibold text-[#3b3c2d] dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3 py-2 rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] text-xs font-semibold text-[#3b3c2d] dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" />
             <span>{copied ? (isUr ? 'کاپی ہو گیا' : 'Copied') : (isUr ? 'کاپی' : 'Copy')}</span>

@@ -2,7 +2,6 @@ import express from 'express';
 import path from 'path';
 import dotenv from 'dotenv';
 import { munshiRouter } from './server/munshi/routes';
-import { metaRouter } from './server/munshi/metaRoutes';
 
 dotenv.config();
 
@@ -84,10 +83,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Zero-Cost Meta Hub routes (must mount before /api/munshi and express.json for raw webhook HMAC verification)
-app.use('/api/munshi/meta', metaRouter);
-
-// Creator-only Munshi AI routes (defines its own 8mb JSON parser for photo attachments)
+// Creator-only Munshi AI routes (defines its own 12mb JSON parser for photo & PDF attachments)
 app.use('/api/munshi', munshiRouter);
 
 // JSON parser for API routes

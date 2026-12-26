@@ -128,15 +128,21 @@ export function stopSpeaking(): void {
   }
 }
 
-export function speakText(text: string, lang: MunshiDetectedLang): void {
-  if (!isSpeechSynthesisSupported()) return;
+export function speakText(text: string, lang: MunshiDetectedLang, onEnd?: () => void): void {
+  if (!isSpeechSynthesisSupported()) {
+    onEnd?.();
+    return;
+  }
   stopSpeaking();
   const clean = String(text || '')
     .replace(/[#*_`>~]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 900);
-  if (!clean) return;
+  if (!clean) {
+    onEnd?.();
+    return;
+  }
 
   try {
     const utter = new SpeechSynthesisUtterance(clean);
@@ -150,8 +156,10 @@ export function speakText(text: string, lang: MunshiDetectedLang): void {
     if (match) {
       utter.voice = match;
     }
+    utter.onend = () => onEnd?.();
+    utter.onerror = () => onEnd?.();
     window.speechSynthesis.speak(utter);
   } catch {
-    // ignore
+    onEnd?.();
   }
 }

@@ -2592,6 +2592,9 @@ export default function App() {
                 const saved = handleAddBilty(record);
                 return { biltyNo: saved.biltyNo, id: saved.id };
               }}
+              onAddVehicle={handleAddVehicle}
+              onAddDriver={handleAddDriver}
+              onAddFuelLog={handleLogFuelPrice}
               onOpenPrintableBilty={() => {
                 setBiltySubTab('search');
                 handleNavigate('bilty', 'search');
@@ -2745,6 +2748,9 @@ export default function App() {
               const saved = handleAddBilty(record);
               return { biltyNo: saved.biltyNo, id: saved.id };
             }}
+            onAddVehicle={handleAddVehicle}
+            onAddDriver={handleAddDriver}
+            onAddFuelLog={handleLogFuelPrice}
             onOpenPrintableBilty={() => {
               setBiltySubTab('search');
               handleNavigate('bilty', 'search');

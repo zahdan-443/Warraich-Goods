@@ -8,6 +8,12 @@ import {
 } from '../munshi/offlineEngine';
 import { mergeRecordsLww } from '../munshi/store';
 import { MUNSHI_WORKSPACE_SCOPES } from '../munshi/googleWorkspace';
+import { parseSseEvents } from '../munshi/apiClient';
+import {
+  classifyAttachmentFile,
+  DEFAULT_WEBSITE_SNAPSHOTS,
+  MAX_MUNSHI_ATTACHMENT_BYTES
+} from '../munshi/defaults';
 import type { BuildContextInput } from '../munshi/types';
 
 function makeContext(overrides: Partial<BuildContextInput> = {}): BuildContextInput {
@@ -71,6 +77,46 @@ function makeContext(overrides: Partial<BuildContextInput> = {}): BuildContextIn
     orders: [],
     tasks: [],
     notes: [],
+    memories: [
+      {
+        id: 'mem_1',
+        fact: 'Al-Rehman Traders prefers To-Pay billing from Samundri.',
+        category: 'parties',
+        active: true,
+        source: 'manual',
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-11-20T10:00:00.000Z'
+      }
+    ],
+    websiteSnapshots: DEFAULT_WEBSITE_SNAPSHOTS,
+    khataSummary: {
+      totalReceivable: 185000,
+      totalPayable: 45000,
+      dailyExpensesTotalToday: 6500,
+      parties: [
+        { id: 'p1', name: 'Al-Rehman Traders', kind: 'party', balance: 185000, status: 'get' }
+      ],
+      recentBills: [
+        {
+          billNumber: 'WG-001',
+          partyName: 'Al-Rehman Traders',
+          total: 185000,
+          advance: 0,
+          balance: 185000,
+          status: 'unpaid',
+          date: '2026-11-20'
+        }
+      ],
+      recentExpenses: [
+        { date: '2026-11-20', category: 'fuel', amount: 6500, vehicleNo: 'LHR-1234', notes: 'Diesel' }
+      ],
+      employees: [
+        { name: 'Rashid Ahmed', role: 'Munshi', netBalance: 12000, status: 'payable' }
+      ],
+      receivingPoints: [
+        { name: 'Karachi Adda', city: 'Karachi', pendingBalance: 30000 }
+      ]
+    },
     googleConnected: false,
     ...overrides
   };
@@ -140,6 +186,7 @@ describe('Munshi Creator-Only AI Assistant', () => {
     const ctx = makeContext();
 
     const biltyRes = runOfflineMunshiEngine('Create bilty from Samundri to Lahore 20 bags Rs 25,000', ctx);
+    expect(biltyRes.confident).toBe(true);
     expect(biltyRes.proposals).toHaveLength(1);
     expect(biltyRes.proposals[0].type).toBe('bilty');
     expect(biltyRes.proposals[0].fields.branchId).toBe('head');
@@ -152,12 +199,108 @@ describe('Munshi Creator-Only AI Assistant', () => {
     const reviewRes = runOfflineMunshiEngine('Draft Google review reply for 5 star feedback', ctx);
     expect(reviewRes.proposals).toHaveLength(1);
     expect(reviewRes.proposals[0].type).toBe('gbp_review_reply');
+
+    const expenseRes = runOfflineMunshiEngine('Add fuel expense Rs 4,500 for LHR-1234', ctx);
+    expect(expenseRes.proposals).toHaveLength(1);
+    expect(expenseRes.proposals[0].type).toBe('expense');
+    expect(expenseRes.proposals[0].fields.category).toBe('fuel');
+    expect(expenseRes.proposals[0].fields.amount).toBe(4500);
+    expect(expenseRes.proposals[0].fields.vehicleNo).toBe('LHR-1234');
+
+    const partyRes = runOfflineMunshiEngine('Party Al-Rehman Traders got Rs 50,000', ctx);
+    expect(partyRes.proposals).toHaveLength(1);
+    expect(partyRes.proposals[0].type).toBe('party_entry');
+    expect(partyRes.proposals[0].fields.entryType).toBe('got');
+    expect(partyRes.proposals[0].fields.amount).toBe(50000);
+
+    const fuelRes = runOfflineMunshiEngine('Update fuel log diesel 278 petrol 265', ctx);
+    expect(fuelRes.proposals).toHaveLength(1);
+    expect(fuelRes.proposals[0].type).toBe('fuel_log');
+    expect(fuelRes.proposals[0].fields.diesel).toBe(278);
+
+    const vehRes = runOfflineMunshiEngine('Add new vehicle FSD-4455', ctx);
+    expect(vehRes.proposals).toHaveLength(1);
+    expect(vehRes.proposals[0].type).toBe('vehicle');
+    expect(vehRes.proposals[0].fields.reg).toBe('FSD-4455');
+
+    const drvRes = runOfflineMunshiEngine('Add driver Imtiaz 03005556677', ctx);
+    expect(drvRes.proposals).toHaveLength(1);
+    expect(drvRes.proposals[0].type).toBe('driver');
+    expect(drvRes.proposals[0].fields.phone).toBe('03005556677');
   });
 
-  it('generates offline Head Office daily briefing', () => {
+  it('supports offline AI Memory save/recall, Khata summaries, and cached website Q&A', () => {
+    const ctx = makeContext();
+
+    const saveMem = runOfflineMunshiEngine('Remember that Sindhu Mills pays on Fridays', ctx);
+    expect(saveMem.confident).toBe(true);
+    expect(saveMem.sourceTag).toBe('memory');
+    expect(saveMem.proposals).toHaveLength(1);
+    expect(saveMem.proposals[0].type).toBe('memory');
+
+    const recallMem = runOfflineMunshiEngine('What do you remember?', ctx);
+    expect(recallMem.confident).toBe(true);
+    expect(recallMem.sourceTag).toBe('memory');
+    expect(recallMem.reply).toContain('Al-Rehman Traders');
+
+    const khataRes = runOfflineMunshiEngine('Show Khata balance summary', ctx);
+    expect(khataRes.confident).toBe(true);
+    expect(khataRes.reply).toContain('185,000');
+    expect(khataRes.reply).toContain('WG-001');
+
+    const siteRes = runOfflineMunshiEngine('What is our official NTN and head office address?', ctx);
+    expect(siteRes.confident).toBe(true);
+    expect(siteRes.sourceTag).toBe('website_cache');
+    expect(siteRes.reply).toContain('7779394-1');
+  });
+
+  it('defers complex drafting prompts to online Gemini Canvas instead of swallowing offline', () => {
+    const ctx = makeContext();
+    const noticeRes = runOfflineMunshiEngine(
+      'Draft a polite official Urdu notice for regular parties from Warraich Goods Transport Company Samundri Head Office',
+      ctx
+    );
+    expect(noticeRes.confident).toBe(false);
+    expect(noticeRes.proposals).toHaveLength(0);
+  });
+
+  it('never generates removed Meta or WhatsApp proposal types offline', () => {
+    const ctx = makeContext();
+    const res = runOfflineMunshiEngine('Draft WhatsApp message for customer', ctx);
+    for (const p of res.proposals) {
+      expect(p.type).not.toMatch(/^(meta_|whatsapp_)/);
+    }
+  });
+
+  it('parses chunked SSE streaming events correctly', () => {
+    const first = parseSseEvents('data: {"type":"delta","text":"Salam "}\n\ndata: {"type":"del');
+    expect(first.events).toEqual([{ type: 'delta', text: 'Salam ' }]);
+
+    const second = parseSseEvents(
+      first.rest + 'ta","text":"Janab"}\n\ndata: {"type":"done"}\n\n'
+    );
+    expect(second.events).toEqual([
+      { type: 'delta', text: 'Janab' },
+      { type: 'done' }
+    ]);
+    expect(second.rest).toBe('');
+  });
+
+  it('validates multimodal photo, PDF, and text attachments within size limits', () => {
+    expect(classifyAttachmentFile('bilty.pdf', 'application/pdf', 1024)).toMatchObject({ ok: true, kind: 'pdf' });
+    expect(classifyAttachmentFile('slip.jpg', 'image/jpeg', 1024)).toMatchObject({ ok: true, kind: 'image' });
+    expect(classifyAttachmentFile('ledger.csv', 'text/csv', 512)).toMatchObject({ ok: true, kind: 'text' });
+    expect(classifyAttachmentFile('notes.md', '', 512)).toMatchObject({ ok: true, kind: 'text' });
+    expect(classifyAttachmentFile('huge.pdf', 'application/pdf', MAX_MUNSHI_ATTACHMENT_BYTES + 1).ok).toBe(false);
+    expect(classifyAttachmentFile('malware.exe', 'application/octet-stream', 100).ok).toBe(false);
+  });
+
+  it('generates offline Head Office daily briefing including Khata and Memory counts', () => {
     const briefing = generateLocalBriefing(makeContext(), 'morning');
     expect(briefing.summaryText).toContain('Warraich Goods Transport Company');
     expect(briefing.summaryText).toContain('270');
+    expect(briefing.summaryText).toContain('185,000');
+    expect(briefing.summaryText).toContain('Active AI Memories: 1');
   });
 
   it('merges synced records with LWW updatedAt and preserves tombstones', () => {

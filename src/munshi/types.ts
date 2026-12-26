@@ -2,10 +2,11 @@ import type { BiltyRecord, Driver, FuelLogItem, Language, RoutePreset, Trip, Veh
 
 export type MunshiDetectedLang = 'en' | 'ur' | 'roman_ur';
 
-export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'meta';
+export type MunshiRoutingMode = 'offline_first' | 'offline_only' | 'online_prefer';
+
+export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'memory' | 'gems' | 'prompts' | 'website';
 export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings';
 export type MunshiGoogleSubTab = 'comms' | 'schedule' | 'files' | 'notes_learning' | 'business';
-export type MunshiMetaSubTab = 'inbox' | 'compose' | 'channels';
 
 export type MunshiOrderStatus =
   | 'new'
@@ -73,6 +74,71 @@ export interface MunshiNote {
   _deleted?: boolean;
 }
 
+export type MunshiMemoryCategory = 'preferences' | 'business' | 'parties' | 'routes' | 'company';
+
+export interface MunshiMemory {
+  id: string;
+  fact: string;
+  category: MunshiMemoryCategory;
+  active: boolean;
+  source: 'manual' | 'chat';
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export type MunshiGemIcon = 'sparkles' | 'receipt' | 'file' | 'truck' | 'briefcase' | 'book';
+
+export interface MunshiGem {
+  id: string;
+  name: string;
+  nameUr: string;
+  description: string;
+  descriptionUr: string;
+  instruction: string;
+  icon: MunshiGemIcon;
+  defaultWeb?: boolean;
+  defaultMaps?: boolean;
+  defaultCanvas?: boolean;
+  isBuiltIn?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export interface MunshiPromptTemplate {
+  id: string;
+  title: string;
+  prompt: string;
+  category: 'operations' | 'khata' | 'drafting' | 'fleet' | 'general';
+  gemId?: string;
+  pinned?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export interface MunshiCanvasDoc {
+  id: string;
+  title: string;
+  content: string;
+  language: 'en' | 'ur';
+  threadId?: string;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export interface MunshiWebsiteSnapshot {
+  id: 'company' | 'app';
+  url: string;
+  title: string;
+  text: string;
+  fetchedAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
 export interface MunshiBriefing {
   id: string;
   date: string; // YYYY-MM-DD
@@ -94,13 +160,32 @@ export interface MunshiSourceLink {
   reviewSnippets?: string[];
 }
 
+export interface MunshiAttachmentMeta {
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: 'image' | 'pdf' | 'text';
+}
+
+export interface MunshiAttachmentPayload extends MunshiAttachmentMeta {
+  /** Base64 encoded payload without data: prefix (for image/pdf) */
+  data?: string;
+  /** UTF-8 decoded text content (for plain text/csv/md/json) */
+  textContent?: string;
+}
+
 export type MunshiProposalType =
   | 'bilty'
   | 'order'
   | 'task'
   | 'reminder'
   | 'note'
-  | 'whatsapp_draft'
+  | 'memory'
+  | 'expense'
+  | 'fuel_log'
+  | 'party_entry'
+  | 'vehicle'
+  | 'driver'
   | 'gbp_review_reply'
   | 'gmail_draft'
   | 'gmail_send'
@@ -114,12 +199,7 @@ export type MunshiProposalType =
   | 'form_create'
   | 'meet_create'
   | 'chat_send'
-  | 'drive_trash'
-  | 'meta_fb_post'
-  | 'meta_messenger_reply'
-  | 'meta_ig_reply'
-  | 'meta_threads_post'
-  | 'meta_whatsapp_reply';
+  | 'drive_trash';
 
 export type MunshiProposalStatus = 'pending' | 'saved' | 'discarded' | 'error';
 
@@ -136,6 +216,8 @@ export interface MunshiActionProposal {
   requiresGoogleAuth?: boolean;
 }
 
+export type MunshiMessageSourceTag = 'offline' | 'memory' | 'website_cache' | 'online';
+
 export interface MunshiChatMessage {
   id: string;
   threadId: string;
@@ -143,10 +225,16 @@ export interface MunshiChatMessage {
   text: string;
   detectedLang: MunshiDetectedLang;
   mode: 'online' | 'offline';
+  sourceTag?: MunshiMessageSourceTag;
   lane?: 'chat' | 'maps' | 'website' | 'offline';
+  gemId?: string;
   sources?: MunshiSourceLink[];
   proposals?: MunshiActionProposal[];
   imagePreview?: string;
+  attachment?: MunshiAttachmentMeta;
+  canvasDocId?: string;
+  streaming?: boolean;
+  stopped?: boolean;
   createdAt: string;
   updatedAt: string;
   _deleted?: boolean;
@@ -155,6 +243,7 @@ export interface MunshiChatMessage {
 export interface MunshiChatThread {
   id: string;
   title: string;
+  gemId?: string;
   lastMessageAt: string;
   createdAt: string;
   updatedAt: string;
@@ -163,7 +252,18 @@ export interface MunshiChatThread {
 
 export interface MunshiOutboxItem {
   id: string;
-  collection: 'threads' | 'messages' | 'orders' | 'tasks' | 'notes' | 'briefings';
+  collection:
+    | 'threads'
+    | 'messages'
+    | 'orders'
+    | 'tasks'
+    | 'notes'
+    | 'briefings'
+    | 'memories'
+    | 'gems'
+    | 'prompts'
+    | 'canvas'
+    | 'websites';
   docId: string;
   data: Record<string, unknown>;
   createdAt: string;
@@ -190,6 +290,59 @@ export interface MunshiRateEstimateResult {
     amount: number;
   }>;
   note: string;
+}
+
+export interface MunshiKhataPartySummary {
+  id: string;
+  name: string;
+  kind: 'party' | 'broker';
+  phone?: string;
+  balance: number;
+  status: 'get' | 'give' | 'settled';
+}
+
+export interface MunshiKhataBillSummary {
+  billNumber: string;
+  date: string;
+  partyName: string;
+  total: number;
+  advance: number;
+  balance: number;
+  status: string;
+}
+
+export interface MunshiKhataExpenseSummary {
+  date: string;
+  category: string;
+  amount: number;
+  vehicleNo?: string;
+  notes?: string;
+}
+
+export interface MunshiKhataEmployeeSummary {
+  name: string;
+  role: string;
+  phone?: string;
+  netBalance: number;
+  status: string;
+}
+
+export interface MunshiKhataReceivingSummary {
+  name: string;
+  city: string;
+  pendingBalance: number;
+  phone?: string;
+}
+
+export interface MunshiKhataSnapshot {
+  parties: MunshiKhataPartySummary[];
+  totalReceivable: number;
+  totalPayable: number;
+  recentBills: MunshiKhataBillSummary[];
+  recentExpenses: MunshiKhataExpenseSummary[];
+  dailyExpensesTotalToday: number;
+  employees: MunshiKhataEmployeeSummary[];
+  receivingPoints: MunshiKhataReceivingSummary[];
 }
 
 export interface MunshiContextSnapshot {
@@ -235,6 +388,9 @@ export interface MunshiContextSnapshot {
   vehicles: Array<{ reg: string; model: string; capacity: number; owner: string }>;
   drivers: Array<{ name: string; phone: string; lictype: string }>;
   pinnedNotes: Array<{ title: string; content: string; category: string }>;
+  memories: Array<{ fact: string; category: MunshiMemoryCategory }>;
+  websiteExcerpts: Array<{ title: string; url: string; fetchedAt: string; excerpt: string }>;
+  khataSummary?: MunshiKhataSnapshot;
   openOrders: Array<{
     orderNo: string;
     partyName: string;
@@ -266,5 +422,8 @@ export interface BuildContextInput {
   orders: MunshiOrder[];
   tasks: MunshiTask[];
   notes: MunshiNote[];
+  memories?: MunshiMemory[];
+  websiteSnapshots?: MunshiWebsiteSnapshot[];
+  khataSummary?: MunshiKhataSnapshot;
   googleConnected?: boolean;
 }

@@ -1,6 +1,7 @@
 import { auth } from '../utils/firebase';
 import type {
   MunshiActionProposal,
+  MunshiAttachmentPayload,
   MunshiContextSnapshot,
   MunshiDetectedLang,
   MunshiSourceLink
@@ -28,9 +29,12 @@ export interface MunshiChatRequest {
   webSearch?: boolean;
   mapsMode?: boolean;
   includeWebsite?: boolean;
+  canvasMode?: boolean;
+  gemInstruction?: string;
   latitude?: number;
   longitude?: number;
   image?: { mimeType: string; data: string };
+  attachment?: MunshiAttachmentPayload;
 }
 
 export interface MunshiChatResponse {
@@ -39,6 +43,43 @@ export interface MunshiChatResponse {
   lane: 'chat' | 'maps' | 'website';
   sources: MunshiSourceLink[];
   proposals: MunshiActionProposal[];
+}
+
+export type MunshiStreamEvent =
+  | { type: 'delta'; text: string }
+  | {
+      type: 'meta';
+      detectedLang: MunshiDetectedLang;
+      lane: 'chat' | 'maps' | 'website';
+      sources: MunshiSourceLink[];
+      proposals: MunshiActionProposal[];
+    }
+  | { type: 'done' }
+  | { type: 'error'; code?: string; error: string; status?: number };
+
+export function parseSseEvents(buffer: string): { events: MunshiStreamEvent[]; rest: string } {
+  const parts = buffer.split(/\r?\n\r?\n/);
+  const rest = parts.pop() ?? '';
+  const events: MunshiStreamEvent[] = [];
+
+  for (const block of parts) {
+    const line = block
+      .split(/\r?\n/)
+      .find((l) => l.startsWith('data:'));
+    if (!line) continue;
+    const rawJson = line.slice(5).trim();
+    if (!rawJson) continue;
+    try {
+      const parsed = JSON.parse(rawJson) as MunshiStreamEvent;
+      if (parsed && typeof parsed === 'object' && typeof parsed.type === 'string') {
+        events.push(parsed);
+      }
+    } catch {
+      // ignore malformed chunk
+    }
+  }
+
+  return { events, rest };
 }
 
 export function resolveMunshiApiBase(): string {
@@ -112,9 +153,10 @@ export async function fetchMunshiStatus(): Promise<MunshiStatusResponse> {
   return (await res.json()) as MunshiStatusResponse;
 }
 
-export async function fetchOfficialWebsite(url: string): Promise<MunshiWebsiteResponse> {
+export async function fetchOfficialWebsite(url: string, forceRefresh = false): Promise<MunshiWebsiteResponse> {
   const token = await getIdToken();
   const params = new URLSearchParams({ url });
+  if (forceRefresh) params.set('refresh', '1');
   const res = await fetchWithTimeout(
     buildMunshiUrl(`/api/munshi/website?${params.toString()}`),
     {
@@ -154,4 +196,112 @@ export async function sendMunshiChat(payload: MunshiChatRequest): Promise<Munshi
   }
 
   return (await res.json()) as MunshiChatResponse;
+}
+
+export interface StreamCallbacks {
+  onDelta: (text: string) => void;
+  onMeta?: (meta: {
+    detectedLang: MunshiDetectedLang;
+    lane: 'chat' | 'maps' | 'website';
+    sources: MunshiSourceLink[];
+    proposals: MunshiActionProposal[];
+  }) => void;
+  signal?: AbortSignal;
+}
+
+export async function sendMunshiChatStream(
+  payload: MunshiChatRequest,
+  callbacks: StreamCallbacks
+): Promise<{
+  text: string;
+  detectedLang: MunshiDetectedLang;
+  lane: 'chat' | 'maps' | 'website';
+  sources: MunshiSourceLink[];
+  proposals: MunshiActionProposal[];
+}> {
+  const token = await getIdToken();
+  const res = await fetch(buildMunshiUrl('/api/munshi/chat/stream'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify(payload),
+    signal: callbacks.signal
+  });
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    const err = new Error(formatHttpError(res.status, body.error));
+    (err as Error & { code?: string; status?: number }).code = body.code;
+    (err as Error & { code?: string; status?: number }).status = res.status;
+    throw err;
+  }
+
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const fallback = await sendMunshiChat(payload);
+    callbacks.onDelta(fallback.reply);
+    callbacks.onMeta?.(fallback);
+    return {
+      text: fallback.reply,
+      detectedLang: fallback.detectedLang,
+      lane: fallback.lane,
+      sources: fallback.sources,
+      proposals: fallback.proposals
+    };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+  let meta: {
+    detectedLang: MunshiDetectedLang;
+    lane: 'chat' | 'maps' | 'website';
+    sources: MunshiSourceLink[];
+    proposals: MunshiActionProposal[];
+  } = {
+    detectedLang: 'en',
+    lane: payload.includeWebsite ? 'website' : 'chat',
+    sources: [],
+    proposals: []
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = parseSseEvents(buffer);
+      buffer = parsed.rest;
+      for (const ev of parsed.events) {
+        if (ev.type === 'delta') {
+          fullText += ev.text;
+          callbacks.onDelta(ev.text);
+        } else if (ev.type === 'meta') {
+          meta = {
+            detectedLang: ev.detectedLang,
+            lane: ev.lane,
+            sources: ev.sources || [],
+            proposals: ev.proposals || []
+          };
+          callbacks.onMeta?.(meta);
+        } else if (ev.type === 'error') {
+          const err = new Error(ev.error || 'AI stream error');
+          (err as Error & { code?: string; status?: number }).code = ev.code;
+          (err as Error & { code?: string; status?: number }).status = ev.status;
+          throw err;
+        }
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore
+    }
+  }
+
+  return { text: fullText, ...meta };
 }

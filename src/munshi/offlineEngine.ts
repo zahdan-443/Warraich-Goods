@@ -3,6 +3,7 @@ import type {
   MunshiActionProposal,
   MunshiBriefing,
   MunshiDetectedLang,
+  MunshiMessageSourceTag,
   MunshiNote,
   MunshiOrder,
   MunshiTask
@@ -32,7 +33,7 @@ function extractPhone(text: string): string {
 }
 
 function extractAmount(text: string): number {
-  const m = text.match(/(?:rs\.?|pkr|rupees|روپے|کرایہ|kiraya|rate|fare|freight)\s*[:=-]?\s*([0-9][0-9,]{2,})/i);
+  const m = text.match(/(?:rs\.?|pkr|rupees|روپے|کرایہ|kiraya|rate|fare|freight|amount|kharcha|خرچہ)\s*[:=-]?\s*([0-9][0-9,]{1,})/i);
   if (m) return Number(m[1].replace(/,/g, '')) || 0;
   const kMatch = text.match(/\b(\d+(?:\.\d+)?)\s*k\b/i);
   if (kMatch) return Math.round(Number(kMatch[1]) * 1000);
@@ -40,11 +41,11 @@ function extractAmount(text: string): number {
   if (lakhMatch) return Math.round(Number(lakhMatch[1]) * 100000);
   const hazarMatch = text.match(/\b(\d+(?:\.\d+)?)\s*(?:hazar|hazaar|ہزار)\b/i);
   if (hazarMatch) return Math.round(Number(hazarMatch[1]) * 1000);
-  return 0;
+  const bareNum = text.match(/\b([1-9]\d{2,6})\b/);
+  return bareNum ? Number(bareNum[1]) || 0 : 0;
 }
 
 function extractRouteCities(text: string): { origin: string; destination: string } {
-  // English / Roman Urdu: "from X to Y" / "X se Y" / "X to Y" / "X -> Y"
   const patterns = [
     /(?:from|از)\s+([a-zA-Z\u0600-\u06FF\s]{2,20}?)\s+(?:to|تا|se|کے|سے)\s+([a-zA-Z\u0600-\u06FF]{2,20})/i,
     /([a-zA-Z\u0600-\u06FF]{3,18})\s+(?:to|->|→|تا|سے)\s+([a-zA-Z\u0600-\u06FF]{3,18})/i,
@@ -91,8 +92,7 @@ function extractDueIso(text: string): string {
     if (/subah|morning/i.test(lower) && hour === 12) hour = 0;
     if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
       now.setHours(hour, minute, 0, 0);
-      const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-      return localIso;
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     }
   }
   now.setHours(9, 0, 0, 0);
@@ -100,8 +100,20 @@ function extractDueIso(text: string): string {
 }
 
 function extractPartyName(text: string): string {
-  const m = text.match(/(?:party|customer|sender|for|کو|پارٹی)\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:se|to|from|phone|mobile|03|rs|pkr|ki|ka|ke|par|weight|kg|ton|bori|$))/i);
+  const m = text.match(
+    /(?:party|customer|sender|for|کو|پارٹی)\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:se|to|from|phone|mobile|03|rs|pkr|ki|ka|ke|par|weight|kg|ton|bori|gave|got|paid|received|$))/i
+  );
   return m ? m[1].trim() : '';
+}
+
+function detectExpenseCategory(lower: string): 'fuel' | 'toll' | 'meals' | 'repair' | 'parking' | 'fine' | 'other' {
+  if (/(diesel|petrol|fuel|oil|ڈیزل|پیٹرول|فیول)/i.test(lower)) return 'fuel';
+  if (/(toll|ٹول|موٹروے)/i.test(lower)) return 'toll';
+  if (/(food|meal|khana|chai|lunch|dinner|کھانا|چائے)/i.test(lower)) return 'meals';
+  if (/(repair|tyre|tire|puncture|mechanic|oil change|مرمت|ٹائر|پنکچر)/i.test(lower)) return 'repair';
+  if (/(parking|پارکنگ)/i.test(lower)) return 'parking';
+  if (/(fine|challan|چالان|جرمانہ)/i.test(lower)) return 'fine';
+  return 'other';
 }
 
 export function generateLocalBriefing(
@@ -117,6 +129,8 @@ export function generateLocalBriefing(
   );
   const recentBilties = context.bilties.filter((b) => !b._deleted).slice(0, 5);
   const latestFuel = context.fuelLogs[0];
+  const khata = context.khataSummary;
+  const activeMemCount = (context.memories || []).filter((m) => !m._deleted && m.active).length;
 
   const heading =
     slot === 'morning'
@@ -139,6 +153,9 @@ export function generateLocalBriefing(
           `کھلے آرڈرز: ${openOrders.length}`,
           `زیر التوا کام: ${openTasks.length} (آج/کل کی یاددہانیاں: ${dueReminders.length})`,
           `حالیہ بلٹیاں (کل محفوظ): ${context.bilties.filter((b) => !b._deleted).length}`,
+          khata ? `پارٹی وصول طلب: PKR ${khata.totalReceivable.toLocaleString()} · واجب الادا: PKR ${khata.totalPayable.toLocaleString()}` : '',
+          khata ? `آج کے روزمرہ اخراجات: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}` : '',
+          `محفوظ AI میموریز: ${activeMemCount}`,
           latestFuel?.diesel ? `تازہ ڈیزل ریٹ: PKR ${latestFuel.diesel}/L` : 'ڈیزل ریٹ ابھی درج نہیں',
           dueReminders.length > 0
             ? `اہم یاددہانیاں:\n${dueReminders
@@ -146,13 +163,17 @@ export function generateLocalBriefing(
                 .map((r) => `• ${r.title}${r.dueAt ? ` (${r.dueAt.slice(0, 16).replace('T', ' ')})` : ''}`)
                 .join('\n')}`
             : 'آج کے لیے کوئی فوری یاددہانی زیر التوا نہیں۔'
-        ]
+        ].filter(Boolean)
       : [
           heading,
           `Date: ${today}`,
           `Open Orders: ${openOrders.length}`,
           `Open Tasks: ${openTasks.length} (reminders due within 24h: ${dueReminders.length})`,
           `Total Head Office Bilties: ${context.bilties.filter((b) => !b._deleted).length}`,
+          khata
+            ? `Khata — Receivable: PKR ${khata.totalReceivable.toLocaleString()} · Payable: PKR ${khata.totalPayable.toLocaleString()} · Today Expenses: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}`
+            : '',
+          `Active AI Memories: ${activeMemCount}`,
           latestFuel?.diesel ? `Latest Diesel Rate: PKR ${latestFuel.diesel}/L` : 'Diesel rate not logged locally',
           dueReminders.length > 0
             ? `Priority Reminders:\n${dueReminders
@@ -163,7 +184,7 @@ export function generateLocalBriefing(
           recentBilties.length > 0
             ? `Latest Bilties: ${recentBilties.map((b) => `${b.biltyNo} (${b.sendingCity} → ${b.receivingCity})`).join(', ')}`
             : 'No bilties saved yet.'
-        ];
+        ].filter(Boolean);
 
   const nowIso = new Date().toISOString();
   return {
@@ -184,6 +205,9 @@ export interface OfflineResponse {
   reply: string;
   detectedLang: MunshiDetectedLang;
   proposals: MunshiActionProposal[];
+  sourceTag: MunshiMessageSourceTag;
+  /** True when the offline engine matched a confident local intent (used by offline_first router). */
+  confident: boolean;
 }
 
 export function runOfflineMunshiEngine(rawText: string, context: BuildContextInput): OfflineResponse {
@@ -195,17 +219,161 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     lang === 'ur' ? ur : lang === 'roman_ur' ? roman : en;
 
   // 1. Briefing intent
-  if (/(briefing|summary|dashboard|khulasa|خلاصہ|بریفنگ|aaj ka hisab|status report)/i.test(lower)) {
+  if (
+    /(briefing|summary|dashboard|khulasa|خلاصہ|بریفنگ|aaj ka hisab|status report)/i.test(lower) &&
+    !/(khata|party|balance|ledger|bill|expense|employee|کھاتہ|پارٹی|بل)/i.test(lower)
+  ) {
     const briefing = generateLocalBriefing(context, 'manual');
     return {
       reply: briefing.summaryText,
       detectedLang: lang,
-      proposals: []
+      proposals: [],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 2. Freight rate estimation from past history
-  if (/(rate|fare|freight|kiraya|کرایہ|ریٹ|estimate|kitna)/i.test(lower) && !/(bilty|بلٹی)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower)) {
+  const isWritingOrAnalysis =
+    /(draft|write|letter|notice|circular|agreement|email|translate|explain|compare|plan|summarize|analyze|rewrite|pdf|document|لکھو|خط|نوٹس|ترجمہ|وضاحت)/i.test(
+      lower
+    );
+
+  // 2. Party / Khata balance summary
+  if (
+    !isWritingOrAnalysis &&
+    /(party|khata|balance|ledger|receivable|payable|udhar|unpaid bill|کھاتہ|بقایا|وصول|بل)/i.test(lower) &&
+    !/(add|new|log|paid|gave|got|receive|remind|reminder|yaad|alarm|task|todo|bilty|order|booking|note|lagao|banao|شامل|درج|دیا|لیا|یاد|کام|بلٹی|آرڈر|نوٹ)/i.test(lower)
+  ) {
+    const khata = context.khataSummary;
+    if (khata) {
+      const lines: string[] = [];
+      lines.push(
+        pick(
+          `Digital Khata Summary (Offline)\n• Total Receivable: PKR ${khata.totalReceivable.toLocaleString()}\n• Total Payable: PKR ${khata.totalPayable.toLocaleString()}\n• Daily Expenses Today: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}`,
+          `ڈیجیٹل کھاتہ خلاصہ (آف لائن)\n• کل وصول طلب: PKR ${khata.totalReceivable.toLocaleString()}\n• کل واجب الادا: PKR ${khata.totalPayable.toLocaleString()}\n• آج کے روزمرہ اخراجات: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}`,
+          `Khata Khulasa (Offline)\n• Total Lene Hain: PKR ${khata.totalReceivable.toLocaleString()}\n• Total Dene Hain: PKR ${khata.totalPayable.toLocaleString()}\n• Aaj ke Kharchay: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}`
+        )
+      );
+      if (khata.parties.length > 0) {
+        const nonZero = khata.parties.filter((p) => p.balance !== 0).slice(0, 12);
+        const list = nonZero.length > 0 ? nonZero : khata.parties.slice(0, 8);
+        lines.push(
+          'Parties:\n' +
+            list
+              .map(
+                (p) =>
+                  `• ${p.name} (${p.kind}): PKR ${Math.abs(p.balance).toLocaleString()} ${
+                    p.status === 'get' ? 'receivable' : p.status === 'give' ? 'payable' : 'settled'
+                  }`
+              )
+              .join('\n')
+        );
+      }
+      const unpaidBills = khata.recentBills.filter((b) => b.status !== 'paid').slice(0, 8);
+      if (unpaidBills.length > 0) {
+        lines.push(
+          'Unpaid / Partial Bills:\n' +
+            unpaidBills
+              .map((b) => `• ${b.billNumber} · ${b.partyName} — Balance PKR ${b.balance.toLocaleString()} (${b.status})`)
+              .join('\n')
+        );
+      }
+      if (khata.employees.length > 0) {
+        lines.push(
+          'Employees:\n' +
+            khata.employees
+              .slice(0, 6)
+              .map((e) => `• ${e.name} (${e.role}): PKR ${Math.abs(e.netBalance).toLocaleString()} ${e.status}`)
+              .join('\n')
+        );
+      }
+      if (khata.receivingPoints.length > 0) {
+        lines.push(
+          'Receiving Points:\n' +
+            khata.receivingPoints
+              .slice(0, 6)
+              .map((r) => `• ${r.name} (${r.city}): Pending PKR ${r.pendingBalance.toLocaleString()}`)
+              .join('\n')
+        );
+      }
+      return {
+        reply: lines.join('\n\n'),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'offline',
+        confident: true
+      };
+    }
+  }
+
+  // 3. Explicit AI Memory Save ("remember that...", "yaad rakhna...", "save to memory...")
+  if (/(remember that|save to memory|add memory|yaad rakhna|yaad rakho|میموری میں|یاد رکھنا|یاد رکھو)/i.test(lower)) {
+    const cleanedFact = text
+      .replace(/^(please\s+)?(remember that|save to memory:?|add memory:?|yaad rakhna:?|yaad rakho:?|میموری میں محفوظ کرو:?|یاد رکھنا:?|یاد رکھو:?)\s*/i, '')
+      .trim() || text;
+    const category = /(party|customer|broker|پارٹی)/i.test(lower)
+      ? 'parties'
+      : /(route|rate|kiraya|city|روٹ|کرایہ)/i.test(lower)
+        ? 'routes'
+        : /(company|ntn|address|phone|comp|کمپنی|پتہ)/i.test(lower)
+          ? 'company'
+          : /(prefer|always|never|urdu|english|style|پسند|ہمیشہ)/i.test(lower)
+            ? 'preferences'
+            : 'business';
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'memory',
+      title: pick('Save to AI Memory', 'AI میموری میں محفوظ کریں', 'AI Memory Save Karein'),
+      summary: pick('Active memories guide Munshi both offline and online.', 'یہ میموری آف لائن اور آن لائن دونوں جگہ استعمال ہوگی۔', 'Yeh memory offline aur online dono jagah kaam aayegi.'),
+      fields: { fact: cleanedFact.slice(0, 350), category },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        'I prepared a Memory card below. Review and tap Confirm & Save so I always remember this.',
+        'میں نے میموری کارڈ تیار کر دیا ہے، محفوظ کریں تاکہ میں اسے ہمیشہ یاد رکھوں۔',
+        'Maine Memory card bana diya hai. Save kar lein taake main hamesha yaad rakhun.'
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'memory',
+      confident: true
+    };
+  }
+
+  // 4. Recall Memories
+  if (/(what do you remember|show memories|list memories|my memory|میری میموری|کیا یاد ہے)/i.test(lower)) {
+    const active = (context.memories || []).filter((m) => !m._deleted && m.active);
+    if (active.length === 0) {
+      return {
+        reply: pick(
+          'No active AI memories saved yet. Say "Remember that..." or open Memory in the sidebar to add facts.',
+          'ابھی کوئی میموری محفوظ نہیں۔ "یاد رکھنا کہ..." کہیں یا سائیڈ بار سے میموری شامل کریں۔',
+          'Abhi koi AI memory save nahi hai. "Yaad rakhna..." likhein ya sidebar se Memory kholein.'
+        ),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'memory',
+        confident: true
+      };
+    }
+    return {
+      reply:
+        pick(`Active AI Memories (${active.length}):\n`, `محفوظ AI میموریز (${active.length}):\n`, `Saved AI Memories (${active.length}):\n`) +
+        active.map((m) => `• [${m.category}] ${m.fact}`).join('\n'),
+      detectedLang: lang,
+      proposals: [],
+      sourceTag: 'memory',
+      confident: true
+    };
+  }
+
+  // 5. Freight rate estimation from past history
+  if (
+    /(rate|fare|freight|kiraya|کرایہ|ریٹ|estimate|kitna)/i.test(lower) &&
+    !/(bilty|بلٹی)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower) &&
+    !/(notice|letter|circular|خط|نوٹس)/i.test(lower)
+  ) {
     const { origin, destination } = extractRouteCities(text);
     if (origin && destination) {
       const latestFuel = context.fuelLogs[0]?.diesel;
@@ -241,7 +409,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
             `Offline check: ${origin} se ${destination} ka purana rate history record nahi mila. Final kiraya owner khud confirm karein.`
           ),
           detectedLang: lang,
-          proposals: []
+          proposals: [],
+          sourceTag: 'offline',
+          confident: true
         };
       }
 
@@ -252,12 +422,39 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
           `${origin} se ${destination} ka puranay ${estimate.sampleCount} records se andaza:\n• Kam: PKR ${estimate.minRate?.toLocaleString()}\n• Median: PKR ${estimate.medianRate?.toLocaleString()}\n• Zyada: PKR ${estimate.maxRate?.toLocaleString()}\n• Average: PKR ${estimate.avgRate?.toLocaleString()}\n\nNote: Final kiraya owner khud confirm karein.`
         ),
         detectedLang: lang,
-        proposals: []
+        proposals: [],
+        sourceTag: 'offline',
+        confident: true
       };
     }
   }
 
-  // 3. Review reply draft (GBP)
+  // 6. Official Website Knowledge Q&A (works completely offline from cached snapshot!)
+  if (
+    !isWritingOrAnalysis &&
+    /(website|ntn|address|office|head office|samundri|contact number|phone|proprietor|owner|driver dost feature|ویب سائٹ|پتہ|نمبر|این ٹی این)/i.test(lower) &&
+    !/(remind|task|note|bilty|order)/i.test(lower)
+  ) {
+    const snapshots = context.websiteSnapshots || [];
+    if (snapshots.length > 0) {
+      const combined = snapshots
+        .map((s) => `**${s.title}** (${s.fetchedAt.slice(0, 10)})\n${s.text.slice(0, 650)}`)
+        .join('\n\n');
+      return {
+        reply: pick(
+          `From cached official Warraich Goods websites:\n\n${combined}`,
+          `آف لائن محفوظ سرکاری ویب سائٹ معلومات:\n\n${combined}`,
+          `Cached official website info:\n\n${combined}`
+        ),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'website_cache',
+        confident: true
+      };
+    }
+  }
+
+  // 7. Review reply draft (GBP)
   if (/(review reply|google review|ریویو|جواب لکھو|business reply)/i.test(lower)) {
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
@@ -283,36 +480,161 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         'Maine Google review ka jawab draft kar diya hai. Review kar ke copy karein.'
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 4. WhatsApp draft
-  if (/(whatsapp|واٹس ایپ|wa message|message draft)/i.test(lower)) {
-    const phone = extractPhone(text);
+  // 8. Daily Expense creation proposal (writes straight to Khata + Cashbook!)
+  if (/(expense|kharcha|spent|خرچہ|اخراجات)/i.test(lower) && /(add|log|save|new|record|daal|likh|شامل|درج|لکھ)/i.test(lower)) {
+    const amount = extractAmount(text);
+    const category = detectExpenseCategory(lower);
+    const vehicleNo = extractVehicleNo(text);
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
-      type: 'whatsapp_draft',
-      title: pick('WhatsApp Message Draft', 'واٹس ایپ پیغام ڈرافٹ', 'WhatsApp Draft'),
+      type: 'expense',
+      title: pick('Add Daily Expense (Khata)', 'روزمرہ خرچہ درج کریں (کھاتہ)', 'Daily Expense Draft'),
+      summary: pick('Saves offline to Driver Dost Daily Expenses & Cashbook.', 'آف لائن کھاتہ اور کیش بک میں محفوظ ہوگا۔', 'Offline Daily Expenses aur Cashbook mein save hoga.'),
       fields: {
-        recipientName: extractPartyName(text) || '',
-        phone,
-        message: text
+        date: getTodayIso(),
+        category,
+        amount,
+        vehicleNo,
+        notes: text.slice(0, 140)
       },
       status: 'pending'
     };
     return {
       reply: pick(
-        'Editable WhatsApp message draft is ready below. Nothing is sent automatically.',
-        'واٹس ایپ پیغام کا ڈرافٹ نیچے تیار ہے۔ کوئی پیغام خودکار نہیں بھیجا جائے گا۔',
-        'WhatsApp draft neechay tayyar hai. Koi message auto send nahi hoga.'
+        'I drafted a Daily Expense card below. Confirm to save directly into Driver Dost Khata (offline-first).',
+        'میں نے روزمرہ خرچہ کارڈ تیار کر دیا ہے۔ تصدیق کریں تاکہ یہ کھاتہ میں محفوظ ہو جائے۔',
+        'Maine Daily Expense card bana diya hai. Confirm kar ke Khata mein save karein.'
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 5. Bilty creation proposal (offline command parser)
+  // 9. Party Ledger Entry proposal
+  if (/(party|khata|ledger|پارٹی|کھاتہ)/i.test(lower) && /(gave|got|paid|received|add entry|diya|liya|دیا|لیا|وصول|ادائیگی)/i.test(lower)) {
+    const amount = extractAmount(text);
+    const entryType = /(got|received|liya|لیا|وصول)/i.test(lower) ? 'got' : 'gave';
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'party_entry',
+      title: pick('Add Party Ledger Entry', 'پارٹی کھاتہ اندراج', 'Party Khata Entry Draft'),
+      summary: pick('Creates or updates party in Digital Khata offline.', 'ڈیجیٹل کھاتہ میں آف لائن محفوظ ہوگا۔', 'Digital Khata mein offline save hoga.'),
+      fields: {
+        partyName: extractPartyName(text) || '',
+        partyPhone: extractPhone(text),
+        entryType,
+        amount,
+        date: getTodayIso(),
+        note: text.slice(0, 140)
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        'I prepared a Party Ledger entry card below. Check the party name, amount, and type before saving.',
+        'پارٹی کھاتہ اندراج کارڈ تیار ہے۔ نام، رقم اور قسم چیک کر کے محفوظ کریں۔',
+        'Party Khata entry draft tayyar hai. Details check kar ke save karein.'
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  // 10. Fuel Log rate entry
+  if (/(diesel|petrol|fuel rate|fuel log|ڈیزل|پیٹرول)/i.test(lower) && /(log|update|set|save|add|درج|اپڈیٹ)/i.test(lower)) {
+    const dieselMatch = text.match(/diesel\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
+    const petrolMatch = text.match(/petrol\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
+    const cngMatch = text.match(/cng\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'fuel_log',
+      title: pick('Log Fuel Prices', 'فیول ریٹ درج کریں', 'Fuel Rate Log Draft'),
+      summary: pick('Updates Driver Dost Fuel Log offline.', 'ڈرائیور دوست فیول لاگ اپڈیٹ ہوگا۔', 'Driver Dost Fuel Log update hoga.'),
+      fields: {
+        diesel: dieselMatch ? Number(dieselMatch[1]) : 0,
+        petrol: petrolMatch ? Number(petrolMatch[1]) : 0,
+        cng: cngMatch ? Number(cngMatch[1]) : 0
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        'I prepared a Fuel Rate log card below. Adjust rates and tap Confirm & Save.',
+        'فیول ریٹ لاگ کارڈ تیار ہے، ریٹ درست کر کے محفوظ کریں۔',
+        'Fuel rate log card tayyar hai. Confirm & Save dabain.'
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  // 11. Add Vehicle / Driver offline proposal
+  if (/(vehicle|truck|gari|گاڑی)/i.test(lower) && /(add|register|new|save|شامل|نئی)/i.test(lower)) {
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'vehicle',
+      title: pick('Add Fleet Vehicle', 'نئی گاڑی شامل کریں', 'Add Vehicle Draft'),
+      fields: {
+        reg: extractVehicleNo(text) || '',
+        model: '',
+        capacity: 0,
+        mileage: 0,
+        owner: 'Warraich Goods'
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        'I prepared a Vehicle card below. Fill in the details and confirm to add it to your fleet.',
+        'گاڑی کا کارڈ تیار ہے، تفصیل بھر کر محفوظ کریں۔',
+        'Vehicle card tayyar hai. Details bhar kar save karein.'
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  if (/(driver|ڈرائیور)/i.test(lower) && /(add|register|new|save|شامل|نیا)/i.test(lower)) {
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'driver',
+      title: pick('Add Driver Profile', 'نیا ڈرائیور شامل کریں', 'Add Driver Draft'),
+      fields: {
+        name: extractPartyName(text) || '',
+        phone: extractPhone(text),
+        lictype: 'HTV',
+        license: ''
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        'I prepared a Driver card below. Fill in any missing fields and tap Confirm & Save.',
+        'ڈرائیور کا کارڈ تیار ہے، تفصیل مکمل کر کے محفوظ کریں۔',
+        'Driver card tayyar hai. Confirm & Save dabain.'
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  // 12. Bilty creation proposal (offline command parser)
   if (/(bilty|بلٹی|receipt|builty)/i.test(lower) && /(create|new|make|add|banao|bana|likho|بنائیں|بناؤ|نئی|تیار)/i.test(lower)) {
     const { origin, destination } = extractRouteCities(text);
     const amount = extractAmount(text);
@@ -351,16 +673,18 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
     return {
       reply: pick(
-        'I prepared an offline Head Office Bilty draft below. Please fill any missing fields and tap Confirm & Save.',
+        'I prepared an offline Head Office Bilty draft below. Fill any missing fields and tap Confirm & Save.',
         'میں نے آف لائن ہیڈ آفس بلٹی کا ڈرافٹ تیار کر دیا ہے۔ باقی تفصیلات بھر کر محفوظ کریں۔',
         'Maine offline Head Office bilty draft bana diya hai. Baqi details bhar kar Confirm & Save dabain.'
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 6. Order creation proposal
+  // 13. Order creation proposal
   if (/(order|booking|dispatch|load|آرڈر|بکنگ|لوڈ)/i.test(lower) && /(create|new|add|book|banao|likho|دے|بنائیں|بناؤ|نیا)/i.test(lower)) {
     const { origin, destination } = extractRouteCities(text);
     const proposal: MunshiActionProposal = {
@@ -386,17 +710,19 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
     return {
       reply: pick(
-        'I prepared a new Order draft below. Edit the fields and confirm to save it offline/synced.',
+        'I prepared a new Order draft below. Edit the fields and confirm to save it offline & synced.',
         'نیا آرڈر ڈرافٹ تیار ہے۔ تفصیل چیک کر کے محفوظ کریں۔',
         'Naya order draft tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 7. Reminder / Task creation proposal
-  if (/(remind|reminder|yaad|alert|alarm|یاد\s*دہانی|یاد|task|kaam|todo| کام)/i.test(lower)) {
+  // 14. Reminder / Task creation proposal
+  if (/(remind|reminder|yaad|alert|alarm|یاد\s*دہانی|task|kaam|todo|کام)/i.test(lower) && !/(remember that|save to memory)/i.test(lower)) {
     const isReminder = /(remind|reminder|yaad|alert|alarm|یاد|baje|بجے|tomorrow|kal|کل)/i.test(lower);
     const dueAt = extractDueIso(text);
     const proposal: MunshiActionProposal = {
@@ -421,16 +747,18 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         `Maine yeh ${isReminder ? 'reminder' : 'task'} draft kar diya hai. Time check kar ke save karein.`
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 8. Note / Memory creation proposal
-  if (/(note|save this|remember|likh lo|yaad rakho|نوٹ|لکھ لو|محفوظ کرو)/i.test(lower)) {
+  // 15. Note creation proposal
+  if (/(note|save this|likh lo|نوٹ|لکھ لو|محفوظ کرو)/i.test(lower)) {
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
       type: 'note',
-      title: pick('Save Note & Memory', 'نوٹ اور میموری محفوظ کریں', 'Note Save Karein'),
+      title: pick('Save Note', 'نوٹ محفوظ کریں', 'Note Save Karein'),
       fields: {
         title: text.slice(0, 60),
         content: text,
@@ -447,22 +775,48 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         'Note draft tayyar hai, save kar lein.'
       ),
       detectedLang: lang,
-      proposals: [proposal]
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
     };
   }
 
-  // 9. Offline Search across local Head Office records
+  // 16. Cross-App Offline Search across Fleet, Khata, Memory, Tasks, Notes & Website Cache
   const tokens = lower
     .replace(/[^\w\u0600-\u06FF\s-]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 2 && !['find', 'search', 'show', 'check', 'kaha', 'hai', 'dekho', 'batao', 'the', 'for', 'and', 'with', 'all'].includes(w));
+    .filter(
+      (w) =>
+        w.length >= 2 &&
+        ![
+          'find', 'search', 'show', 'check', 'list', 'give', 'tell', 'what', 'where',
+          'kaha', 'hai', 'hain', 'dekho', 'batao', 'the', 'for', 'and', 'with', 'all', 'our', 'about'
+        ].includes(w)
+    );
+
+  const isExplicitSearch = /(find|search|show|check|lookup|dhundo|dekho|تلاش|دکھاؤ|چیک)/i.test(lower);
 
   if (tokens.length > 0) {
     const matches = (hay: string) => tokens.some((tok) => hay.toLowerCase().includes(tok));
 
+    const foundMemories = (context.memories || [])
+      .filter((m) => !m._deleted && m.active && matches(`${m.fact} ${m.category}`))
+      .slice(0, 4);
     const foundBilties = context.bilties
       .filter((b) => !b._deleted && matches(`${b.biltyNo} ${b.senderName} ${b.receiverName} ${b.sendingCity} ${b.receivingCity} ${b.vehicleNo} ${b.driverName} ${b.itemDescription}`))
       .slice(0, 5);
+    const foundParties = (context.khataSummary?.parties || [])
+      .filter((p) => matches(`${p.name} ${p.phone || ''} ${p.kind}`))
+      .slice(0, 5);
+    const foundBills = (context.khataSummary?.recentBills || [])
+      .filter((b) => matches(`${b.billNumber} ${b.partyName} ${b.status}`))
+      .slice(0, 5);
+    const foundExpenses = (context.khataSummary?.recentExpenses || [])
+      .filter((e) => matches(`${e.category} ${e.vehicleNo || ''} ${e.notes || ''}`))
+      .slice(0, 4);
+    const foundEmployees = (context.khataSummary?.employees || [])
+      .filter((e) => matches(`${e.name} ${e.role} ${e.phone || ''}`))
+      .slice(0, 4);
     const foundVehicles = context.vehicles
       .filter((v) => matches(`${v.reg} ${v.model} ${v.owner}`))
       .slice(0, 4);
@@ -480,11 +834,35 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       .slice(0, 4);
 
     const sections: string[] = [];
+    if (foundMemories.length) {
+      sections.push(`AI Memory (${foundMemories.length}):\n` + foundMemories.map((m) => `• [${m.category}] ${m.fact}`).join('\n'));
+    }
+    if (foundParties.length) {
+      sections.push(
+        `Parties/Brokers (${foundParties.length}):\n` +
+          foundParties.map((p) => `• ${p.name} (${p.kind}): PKR ${Math.abs(p.balance).toLocaleString()} ${p.status}`).join('\n')
+      );
+    }
+    if (foundBills.length) {
+      sections.push(
+        `Bills (${foundBills.length}):\n` +
+          foundBills.map((b) => `• ${b.billNumber} · ${b.partyName}: Total PKR ${b.total.toLocaleString()}, Bal PKR ${b.balance.toLocaleString()} (${b.status})`).join('\n')
+      );
+    }
     if (foundBilties.length) {
-      sections.push(`Bilties (${foundBilties.length}):\n` + foundBilties.map((b) => `• ${b.biltyNo}: ${b.sendingCity} → ${b.receivingCity} | ${b.senderName || b.receiverName || 'Party'} | PKR ${(b.total || 0).toLocaleString()} (${b.date})`).join('\n'));
+      sections.push(
+        `Bilties (${foundBilties.length}):\n` +
+          foundBilties.map((b) => `• ${b.biltyNo}: ${b.sendingCity} → ${b.receivingCity} | ${b.senderName || b.receiverName || 'Party'} | PKR ${(b.total || 0).toLocaleString()} (${b.date})`).join('\n')
+      );
     }
     if (foundOrders.length) {
       sections.push(`Orders (${foundOrders.length}):\n` + foundOrders.map((o) => `• ${o.orderNo} [${o.status}]: ${o.partyName} — ${o.origin} → ${o.destination}`).join('\n'));
+    }
+    if (foundExpenses.length) {
+      sections.push(`Expenses (${foundExpenses.length}):\n` + foundExpenses.map((e) => `• ${e.date} · ${e.category}: PKR ${e.amount.toLocaleString()}${e.vehicleNo ? ` (${e.vehicleNo})` : ''}`).join('\n'));
+    }
+    if (foundEmployees.length) {
+      sections.push(`Employees (${foundEmployees.length}):\n` + foundEmployees.map((e) => `• ${e.name} (${e.role}): PKR ${Math.abs(e.netBalance).toLocaleString()} ${e.status}`).join('\n'));
     }
     if (foundVehicles.length) {
       sections.push(`Vehicles (${foundVehicles.length}):\n` + foundVehicles.map((v) => `• ${v.reg} — ${v.model} (${v.owner || 'Fleet'})`).join('\n'));
@@ -499,7 +877,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       sections.push(`Notes (${foundNotes.length}):\n` + foundNotes.map((n) => `• ${n.title}: ${n.content.slice(0, 90)}`).join('\n'));
     }
 
-    if (sections.length > 0) {
+    if (sections.length > 0 && (isExplicitSearch || sections.length >= 1)) {
+      const looksLikeWritingOrComplex =
+        /(draft|write|letter|notice|agreement|translate|explain|why|how to|compare|plan|summarize|analyze|rewrite|pdf|document|email|لکھو|ترجمہ|وضاحت|خط|نوٹس)/i.test(lower);
       return {
         reply: pick(
           `Offline Head Office search results:\n\n${sections.join('\n\n')}`,
@@ -507,19 +887,23 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
           `Offline Head Office records mein yeh mila:\n\n${sections.join('\n\n')}`
         ),
         detectedLang: lang,
-        proposals: []
+        proposals: [],
+        sourceTag: foundMemories.length > 0 && sections.length === 1 ? 'memory' : 'offline',
+        confident: isExplicitSearch || !looksLikeWritingOrComplex
       };
     }
   }
 
   return {
     reply: pick(
-      'I am currently answering in offline mode. I can search your local Head Office bilties, orders, vehicles, drivers, tasks, and notes, estimate rates from past history, build editable Bilty/Order/Task/Reminder/Note cards, or show a daily briefing. Reconnect for live AI, Google Search, Google Maps, and Workspace.',
-      'میں اس وقت آف لائن موڈ میں کام کر رہا ہوں۔ آپ مجھ سے مقامی بلٹیاں، آرڈرز، گاڑیاں، ڈرائیورز اور کام تلاش کروا سکتے ہیں، پرانے ریکارڈ سے کرایہ کا تخمینہ لگوا سکتے ہیں، یا نئی بلٹی/آرڈر/یاددہانی/نوٹ بنوا سکتے ہیں۔ لائیو سرچ اور گوگل ایپس کے لیے انٹرنیٹ کنیکٹ کریں۔',
-      'Abhi offline mode chal raha hai. Main local bilties, orders, vehicles, drivers, tasks aur notes search kar sakta hun, purani history se kiraya andaza laga sakta hun, aur nayi bilty/order/reminder/note draft bana sakta hun.'
+      'Offline mode is active. I can search your Driver Dost fleet, Khata parties, bills, expenses, employees, memories, and cached websites; estimate freight rates from history; show a daily briefing; or create editable Bilty, Order, Task, Reminder, Note, Memory, Expense, Fuel Log, Party Entry, Vehicle, and Driver cards. Switch to Online AI or reconnect for live Gemini drafting, PDF/image Q&A, Web Search, and Google Maps.',
+      'میں اس وقت آف لائن موڈ میں کام کر رہا ہوں۔ آپ مجھ سے گاڑیاں، ڈرائیورز، بلٹیاں، کھاتہ پارٹیاں، بل، اخراجات، میموری اور محفوظ ویب سائٹ معلومات تلاش کروا سکتے ہیں یا نئی بلٹی، آرڈر، یاددہانی، نوٹ، خرچہ اور کھاتہ اندراج بنا سکتے ہیں۔ لائیو ڈرافٹنگ اور PDF تجزیہ کے لیے انٹرنیٹ کنیکٹ کریں۔',
+      'Abhi offline mode chal raha hai. Main Driver Dost records, Khata, bills, expenses, memories aur website cache search kar sakta hun aur bilty/order/reminder/expense/party entry draft bana sakta hun.'
     ),
     detectedLang: lang,
-    proposals: []
+    proposals: [],
+    sourceTag: 'offline',
+    confident: false
   };
 }
 

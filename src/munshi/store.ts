@@ -4,16 +4,44 @@ import { isOwnerEmail } from '../utils/authUtils';
 import { DEFAULT_HEAD_OFFICE_BRANCH } from '../utils/branchContext';
 import { safeStorage } from '../utils/storageCore';
 import { sendSystemNotification } from '../utils/notifications';
+import {
+  calculateAccountBalance,
+  getAllLedgerEntries,
+  getLedgerAccounts
+} from '../utils/ledgerStorage';
+import {
+  calculateEmployeeLedgerSummary,
+  calculateReceivingPointSummary,
+  getAllBills,
+  getAllDailyExpenses,
+  getAllEmployeeEntries,
+  getAllEmployees,
+  getAllReceivingEntries,
+  getAllReceivingPoints,
+  getTodayIsoDate
+} from '../utils/khataModulesStorage';
+import {
+  BUILT_IN_GEMS,
+  DEFAULT_PROMPT_TEMPLATES,
+  DEFAULT_WEBSITE_SNAPSHOTS
+} from './defaults';
 import type {
   BuildContextInput,
   MunshiBriefing,
+  MunshiCanvasDoc,
   MunshiChatMessage,
   MunshiChatThread,
   MunshiContextSnapshot,
+  MunshiGem,
+  MunshiKhataSnapshot,
+  MunshiMemory,
   MunshiNote,
   MunshiOrder,
   MunshiOutboxItem,
-  MunshiTask
+  MunshiPromptTemplate,
+  MunshiRoutingMode,
+  MunshiTask,
+  MunshiWebsiteSnapshot
 } from './types';
 
 const PREFIX = 'wg_munshi_creator_v1_';
@@ -24,6 +52,12 @@ const KEYS = {
   tasks: `${PREFIX}tasks`,
   notes: `${PREFIX}notes`,
   briefings: `${PREFIX}briefings`,
+  memories: `${PREFIX}memories`,
+  gems: `${PREFIX}gems`,
+  prompts: `${PREFIX}prompts`,
+  canvas: `${PREFIX}canvas`,
+  websites: `${PREFIX}websites`,
+  routingMode: `${PREFIX}routing_mode`,
   outbox: `${PREFIX}outbox`,
   lastSync: `${PREFIX}last_sync`
 } as const;
@@ -90,6 +124,22 @@ function activeOnly<T extends { _deleted?: boolean }>(items: T[]): T[] {
 }
 
 // ---------------------------------------------------------------------------
+// Offline-First Routing Mode Preference (defaults to 'offline_first')
+// ---------------------------------------------------------------------------
+
+export function getMunshiRoutingMode(): MunshiRoutingMode {
+  const raw = safeStorage.getItem(KEYS.routingMode);
+  if (raw === 'offline_only' || raw === 'online_prefer' || raw === 'offline_first') {
+    return raw;
+  }
+  return 'offline_first';
+}
+
+export function setMunshiRoutingMode(mode: MunshiRoutingMode): void {
+  safeStorage.setItem(KEYS.routingMode, mode);
+}
+
+// ---------------------------------------------------------------------------
 // Outbox queue
 // ---------------------------------------------------------------------------
 
@@ -107,7 +157,7 @@ function enqueueOutbox(col: SyncCollection, docId: string, data: Record<string, 
     createdAt: new Date().toISOString(),
     retryCount: 0
   });
-  writeJsonArray(KEYS.outbox, outbox.slice(-400));
+  writeJsonArray(KEYS.outbox, outbox.slice(-500));
 }
 
 export function getLastMunshiSyncTime(): string | null {
@@ -115,7 +165,7 @@ export function getLastMunshiSyncTime(): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Collection getters & upserts
+// Threads & Messages
 // ---------------------------------------------------------------------------
 
 export function loadMunshiThreads(includeDeleted = false): MunshiChatThread[] {
@@ -130,9 +180,19 @@ export function upsertMunshiThread(thread: MunshiChatThread): MunshiChatThread {
   const next: MunshiChatThread = { ...thread, updatedAt: now };
   const all = loadMunshiThreads(true).filter((t) => t.id !== next.id);
   all.unshift(next);
-  writeJsonArray(KEYS.threads, all.slice(0, 60));
+  writeJsonArray(KEYS.threads, all.slice(0, 80));
   enqueueOutbox('threads', next.id, next as unknown as Record<string, unknown>);
   return next;
+}
+
+export function deleteMunshiThread(threadId: string): void {
+  const existing = loadMunshiThreads(true).find((t) => t.id === threadId);
+  if (!existing) return;
+  upsertMunshiThread({ ...existing, _deleted: true });
+  const msgs = loadMunshiMessages(threadId, false);
+  for (const msg of msgs) {
+    upsertMunshiMessage({ ...msg, _deleted: true });
+  }
 }
 
 export function loadMunshiMessages(threadId?: string, includeDeleted = false): MunshiChatMessage[] {
@@ -147,14 +207,13 @@ export function upsertMunshiMessage(msg: MunshiChatMessage): MunshiChatMessage {
   const now = new Date().toISOString();
   const next: MunshiChatMessage = {
     ...msg,
-    // Never sync large raw data URLs to Firestore; keep compact text & proposals
     imagePreview: msg.imagePreview && msg.imagePreview.length > 35000 ? undefined : msg.imagePreview,
+    streaming: undefined,
     updatedAt: now
   };
   const all = readJsonArray<MunshiChatMessage>(KEYS.messages).filter((m) => m.id !== next.id);
   all.push(next);
-  // Keep latest 500 messages locally for snappy offline access
-  const trimmed = all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-500);
+  const trimmed = all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-600);
   writeJsonArray(KEYS.messages, trimmed);
   enqueueOutbox('messages', next.id, {
     ...next,
@@ -162,6 +221,21 @@ export function upsertMunshiMessage(msg: MunshiChatMessage): MunshiChatMessage {
   } as unknown as Record<string, unknown>);
   return next;
 }
+
+export function truncateMunshiMessagesFrom(threadId: string, fromMessageId: string): MunshiChatMessage[] {
+  const threadMsgs = loadMunshiMessages(threadId, false);
+  const idx = threadMsgs.findIndex((m) => m.id === fromMessageId);
+  if (idx < 0) return threadMsgs;
+  const toDelete = threadMsgs.slice(idx);
+  for (const msg of toDelete) {
+    upsertMunshiMessage({ ...msg, _deleted: true });
+  }
+  return threadMsgs.slice(0, idx);
+}
+
+// ---------------------------------------------------------------------------
+// Orders, Tasks, Notes, Briefings
+// ---------------------------------------------------------------------------
 
 export function loadMunshiOrders(includeDeleted = false): MunshiOrder[] {
   const list = readJsonArray<MunshiOrder>(KEYS.orders);
@@ -267,6 +341,169 @@ export function upsertMunshiBriefing(briefing: MunshiBriefing): MunshiBriefing {
 }
 
 // ---------------------------------------------------------------------------
+// Persistent AI Memory
+// ---------------------------------------------------------------------------
+
+export function loadMunshiMemories(includeDeleted = false): MunshiMemory[] {
+  const list = readJsonArray<MunshiMemory>(KEYS.memories);
+  return (includeDeleted ? list : activeOnly(list)).sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function upsertMunshiMemory(memory: MunshiMemory): MunshiMemory {
+  const now = new Date().toISOString();
+  const next: MunshiMemory = {
+    ...memory,
+    fact: String(memory.fact || '').trim().slice(0, 400),
+    updatedAt: now
+  };
+  const all = loadMunshiMemories(true).filter((m) => m.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.memories, all.slice(0, 200));
+  enqueueOutbox('memories', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function deleteMunshiMemory(id: string): void {
+  const existing = loadMunshiMemories(true).find((m) => m.id === id);
+  if (!existing) return;
+  upsertMunshiMemory({ ...existing, _deleted: true });
+}
+
+// ---------------------------------------------------------------------------
+// Custom Gems (Personas)
+// ---------------------------------------------------------------------------
+
+export function loadMunshiGems(includeDeleted = false): MunshiGem[] {
+  const stored = readJsonArray<MunshiGem>(KEYS.gems);
+  const byId = new Map<string, MunshiGem>();
+  for (const builtIn of BUILT_IN_GEMS) {
+    byId.set(builtIn.id, builtIn);
+  }
+  for (const item of stored) {
+    if (!item?.id) continue;
+    byId.set(item.id, item);
+  }
+  const merged = Array.from(byId.values());
+  return (includeDeleted ? merged : activeOnly(merged)).sort((a, b) => {
+    if (Boolean(a.isBuiltIn) !== Boolean(b.isBuiltIn)) return a.isBuiltIn ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function upsertMunshiGem(gem: MunshiGem): MunshiGem {
+  const now = new Date().toISOString();
+  const next: MunshiGem = { ...gem, updatedAt: now };
+  const all = readJsonArray<MunshiGem>(KEYS.gems).filter((g) => g.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.gems, all.slice(0, 80));
+  enqueueOutbox('gems', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function deleteMunshiGem(id: string): void {
+  const existing = readJsonArray<MunshiGem>(KEYS.gems).find((g) => g.id === id);
+  if (!existing || existing.isBuiltIn) return;
+  upsertMunshiGem({ ...existing, _deleted: true });
+}
+
+// ---------------------------------------------------------------------------
+// Saved Prompt Templates
+// ---------------------------------------------------------------------------
+
+export function loadMunshiPrompts(includeDeleted = false): MunshiPromptTemplate[] {
+  const stored = readJsonArray<MunshiPromptTemplate>(KEYS.prompts);
+  const list = stored.length > 0 || safeStorage.getItem(KEYS.prompts) !== null ? stored : DEFAULT_PROMPT_TEMPLATES;
+  return (includeDeleted ? list : activeOnly(list)).sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function upsertMunshiPrompt(template: MunshiPromptTemplate): MunshiPromptTemplate {
+  const now = new Date().toISOString();
+  const existingList = loadMunshiPrompts(true);
+  const next: MunshiPromptTemplate = { ...template, updatedAt: now };
+  const all = existingList.filter((p) => p.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.prompts, all.slice(0, 120));
+  enqueueOutbox('prompts', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function deleteMunshiPrompt(id: string): void {
+  const existing = loadMunshiPrompts(true).find((p) => p.id === id);
+  if (!existing) return;
+  upsertMunshiPrompt({ ...existing, _deleted: true });
+}
+
+// ---------------------------------------------------------------------------
+// Canvas Documents
+// ---------------------------------------------------------------------------
+
+export function loadMunshiCanvasDocs(includeDeleted = false): MunshiCanvasDoc[] {
+  const list = readJsonArray<MunshiCanvasDoc>(KEYS.canvas);
+  return (includeDeleted ? list : activeOnly(list)).sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+}
+
+export function upsertMunshiCanvasDoc(docItem: MunshiCanvasDoc): MunshiCanvasDoc {
+  const now = new Date().toISOString();
+  const next: MunshiCanvasDoc = {
+    ...docItem,
+    title: String(docItem.title || 'Untitled Draft').slice(0, 140),
+    content: String(docItem.content || '').slice(0, 80000),
+    updatedAt: now
+  };
+  const all = loadMunshiCanvasDocs(true).filter((c) => c.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.canvas, all.slice(0, 80));
+  enqueueOutbox('canvas', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function deleteMunshiCanvasDoc(id: string): void {
+  const existing = loadMunshiCanvasDocs(true).find((c) => c.id === id);
+  if (!existing) return;
+  upsertMunshiCanvasDoc({ ...existing, _deleted: true });
+}
+
+// ---------------------------------------------------------------------------
+// Cached Official Website Snapshots (readable completely offline!)
+// ---------------------------------------------------------------------------
+
+export function loadMunshiWebsiteSnapshots(): MunshiWebsiteSnapshot[] {
+  const stored = readJsonArray<MunshiWebsiteSnapshot>(KEYS.websites);
+  const byId = new Map<string, MunshiWebsiteSnapshot>();
+  for (const fallback of DEFAULT_WEBSITE_SNAPSHOTS) {
+    byId.set(fallback.id, fallback);
+  }
+  for (const item of stored) {
+    if (item?.id && !item._deleted) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export function upsertMunshiWebsiteSnapshot(snapshot: MunshiWebsiteSnapshot): MunshiWebsiteSnapshot {
+  const now = new Date().toISOString();
+  const next: MunshiWebsiteSnapshot = {
+    ...snapshot,
+    text: String(snapshot.text || '').slice(0, 12000),
+    updatedAt: now
+  };
+  const all = readJsonArray<MunshiWebsiteSnapshot>(KEYS.websites).filter((w) => w.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.websites, all);
+  enqueueOutbox('websites', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
 // Bidirectional Cloud Sync (strictly Creator-only: creatorMunshi/{col}/items/{id})
 // ---------------------------------------------------------------------------
 
@@ -335,12 +572,17 @@ export async function syncMunshiWithCloud(): Promise<MunshiSyncResult> {
     writeJsonArray(KEYS.outbox, failed);
 
     const collections: Array<{ name: SyncCollection; key: string; maxKeep: number }> = [
-      { name: 'threads', key: KEYS.threads, maxKeep: 60 },
-      { name: 'messages', key: KEYS.messages, maxKeep: 500 },
+      { name: 'threads', key: KEYS.threads, maxKeep: 80 },
+      { name: 'messages', key: KEYS.messages, maxKeep: 600 },
       { name: 'orders', key: KEYS.orders, maxKeep: 400 },
       { name: 'tasks', key: KEYS.tasks, maxKeep: 400 },
       { name: 'notes', key: KEYS.notes, maxKeep: 400 },
-      { name: 'briefings', key: KEYS.briefings, maxKeep: 90 }
+      { name: 'briefings', key: KEYS.briefings, maxKeep: 90 },
+      { name: 'memories', key: KEYS.memories, maxKeep: 200 },
+      { name: 'gems', key: KEYS.gems, maxKeep: 80 },
+      { name: 'prompts', key: KEYS.prompts, maxKeep: 120 },
+      { name: 'canvas', key: KEYS.canvas, maxKeep: 80 },
+      { name: 'websites', key: KEYS.websites, maxKeep: 10 }
     ];
 
     try {
@@ -399,13 +641,114 @@ export function exportMunshiBackupJson(): string {
     orders: loadMunshiOrders(true),
     tasks: loadMunshiTasks(true),
     notes: loadMunshiNotes(true),
+    memories: loadMunshiMemories(true),
+    gems: loadMunshiGems(true),
+    prompts: loadMunshiPrompts(true),
+    canvas: loadMunshiCanvasDocs(true),
+    websites: loadMunshiWebsiteSnapshots(),
     briefings: loadMunshiBriefings(true)
   };
   return JSON.stringify(payload, null, 2);
 }
 
 // ---------------------------------------------------------------------------
-// Context Snapshot Builder (strictly Head Office anchored)
+// Live Driver Dost Khata Snapshot Reader (Offline-First!)
+// ---------------------------------------------------------------------------
+
+export function buildKhataSnapshotFromLocalStores(): MunshiKhataSnapshot {
+  try {
+    const accounts = getLedgerAccounts();
+    const entries = getAllLedgerEntries();
+    let totalReceivable = 0;
+    let totalPayable = 0;
+
+    const parties = accounts.slice(0, 60).map((acc) => {
+      const accEntries = entries.filter((e) => e.accountId === acc.id);
+      const { balance, status } = calculateAccountBalance(acc, accEntries);
+      if (balance > 0) totalReceivable += balance;
+      else if (balance < 0) totalPayable += Math.abs(balance);
+      return {
+        id: acc.id,
+        name: acc.name,
+        kind: acc.kind,
+        phone: acc.phone,
+        balance,
+        status
+      };
+    });
+
+    const bills = getAllBills().slice(0, 25).map((b) => ({
+      billNumber: b.billNumber,
+      date: b.date,
+      partyName: b.partyName,
+      total: Number(b.total) || 0,
+      advance: Number(b.advance) || 0,
+      balance: Number(b.balance) || 0,
+      status: b.status
+    }));
+
+    const todayIso = getTodayIsoDate();
+    const allExpenses = getAllDailyExpenses();
+    const dailyExpensesTotalToday = allExpenses
+      .filter((e) => e.date === todayIso)
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const recentExpenses = allExpenses.slice(0, 25).map((e) => ({
+      date: e.date,
+      category: e.category,
+      amount: Number(e.amount) || 0,
+      vehicleNo: e.vehicleNo,
+      notes: e.notes
+    }));
+
+    const empEntries = getAllEmployeeEntries();
+    const employees = getAllEmployees().slice(0, 30).map((emp) => {
+      const summary = calculateEmployeeLedgerSummary(empEntries.filter((e) => e.employeeId === emp.id));
+      return {
+        name: emp.name,
+        role: emp.role,
+        phone: emp.phone,
+        netBalance: summary.netBalance,
+        status: summary.status
+      };
+    });
+
+    const rpEntries = getAllReceivingEntries();
+    const receivingPoints = getAllReceivingPoints().slice(0, 25).map((pt) => {
+      const summary = calculateReceivingPointSummary(rpEntries.filter((e) => e.pointId === pt.id));
+      return {
+        name: pt.name,
+        city: pt.city,
+        pendingBalance: summary.pendingBalance,
+        phone: pt.phone
+      };
+    });
+
+    return {
+      parties,
+      totalReceivable: Math.round(totalReceivable),
+      totalPayable: Math.round(totalPayable),
+      recentBills: bills,
+      recentExpenses,
+      dailyExpensesTotalToday: Math.round(dailyExpensesTotalToday),
+      employees,
+      receivingPoints
+    };
+  } catch {
+    return {
+      parties: [],
+      totalReceivable: 0,
+      totalPayable: 0,
+      recentBills: [],
+      recentExpenses: [],
+      dailyExpensesTotalToday: 0,
+      employees: [],
+      receivingPoints: []
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Context Snapshot Builder (Head Office + Memory + Khata + Website Cache)
 // ---------------------------------------------------------------------------
 
 export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiContextSnapshot {
@@ -431,6 +774,22 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     (t) => t.isReminder && t.dueAt && new Date(t.dueAt).getTime() <= Date.now() + 24 * 3600 * 1000
   );
   const latestFuel = input.fuelLogs[0];
+
+  const activeMemories = (input.memories ?? loadMunshiMemories())
+    .filter((m) => !m._deleted && m.active)
+    .slice(0, 30)
+    .map((m) => ({ fact: m.fact, category: m.category }));
+
+  const websiteExcerpts = (input.websiteSnapshots ?? loadMunshiWebsiteSnapshots())
+    .filter((w) => !w._deleted)
+    .map((w) => ({
+      title: w.title,
+      url: w.url,
+      fetchedAt: w.fetchedAt,
+      excerpt: w.text.slice(0, 1800)
+    }));
+
+  const khataSummary = input.khataSummary ?? buildKhataSnapshotFromLocalStores();
 
   const recentBilties = [...input.bilties]
     .filter((b) => !b._deleted)
@@ -512,6 +871,9 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     vehicles,
     drivers,
     pinnedNotes,
+    memories: activeMemories,
+    websiteExcerpts,
+    khataSummary,
     openOrders: openOrders.slice(0, 12).map((o) => ({
       orderNo: o.orderNo,
       partyName: o.partyName,
