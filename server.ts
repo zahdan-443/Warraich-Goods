@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import dotenv from 'dotenv';
+import { munshiRouter } from './server/munshi/routes';
 
 dotenv.config();
 
@@ -81,6 +82,9 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
+
+// Creator-only Munshi AI routes (defines its own 8mb JSON parser for photo attachments)
+app.use('/api/munshi', munshiRouter);
 
 // JSON parser for API routes
 app.use(express.json({ limit: '2mb' }));

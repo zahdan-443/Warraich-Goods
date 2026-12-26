@@ -357,6 +357,11 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    // Creator-only Munshi AI assistant data (chats, orders, tasks, reminders, notes, briefings)
+    match /creatorMunshi/{document=**} {
+      allow read, write: if isOwner();
+    }
+
     // Explicitly DENY top-level private bilties (branch bilties live under branches/{branchId}/bilties)
     match /bilties/{biltyId} {
       allow read, write: if false;

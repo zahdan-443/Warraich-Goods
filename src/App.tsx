@@ -121,6 +121,11 @@ const LedgerView = React.lazy(() => import('./components/views/LedgerView').then
 const AddaPanelView = React.lazy(() => import('./components/views/AddaPanelView').then(m => ({ default: m.AddaPanelView })));
 const PrivacyPolicyView = React.lazy(() => import('./components/views/PrivacyPolicyView').then(m => ({ default: m.PrivacyPolicyView })));
 const AboutUsView = React.lazy(() => import('./components/views/AboutUsView').then(m => ({ default: m.AboutUsView })));
+const MunshiView = React.lazy(() => import('./components/munshi/MunshiView').then(m => ({ default: m.MunshiView })));
+const MunshiFloatingDrawer = React.lazy(() => import('./components/munshi/MunshiFloatingDrawer').then(m => ({ default: m.MunshiFloatingDrawer })));
+import { clearMunshiWorkspaceToken } from './munshi/googleWorkspace';
+import { checkAndNotifyDueMunshiReminders } from './munshi/store';
+import { DEFAULT_HEAD_OFFICE_BRANCH } from './utils/branchContext';
 import { ViewHeader } from './components/ViewHeader';
 import { ManageBiltyAccessModal } from './components/ManageBiltyAccessModal';
 import { BranchStaffModal } from './components/BranchStaffModal';
@@ -552,6 +557,8 @@ export default function App() {
           'adda-panel': 'addaPanel',
           adda: 'addaPanel',
           ownerpanel: 'addaPanel',
+          munshi: 'munshi',
+          'munshi-ai': 'munshi',
           privacy: 'privacy',
           privacypolicy: 'privacy',
           'privacy-policy': 'privacy',
@@ -1202,6 +1209,7 @@ export default function App() {
       } catch {}
     }
     clearDriveAccessToken();
+    clearMunshiWorkspaceToken();
     logoutUser();
     setUserEmail(null);
     setCurrentUid(null);
@@ -1260,7 +1268,14 @@ export default function App() {
       setActiveTab('home');
       resetExitToastState();
     }
-  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, resetExitToastState]);
+    if (activeTab === 'munshi' && !isOwner) {
+      returnedToHomeAtRef.current = Date.now();
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
+      setActiveTab('home');
+      resetExitToastState();
+    }
+  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, isOwner, resetExitToastState]);
 
   // Real Network Connectivity and Ambient Auto-Sync Engine
   useEffect(() => {
@@ -1821,7 +1836,27 @@ export default function App() {
       setActiveTab('home');
       resetExitToastState();
     }
-  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, resetExitToastState]);
+    if (activeTab === 'munshi' && !isOwner) {
+      returnedToHomeAtRef.current = Date.now();
+      tabHistoryRef.current = ['home'];
+      activeTabRef.current = 'home';
+      setActiveTab('home');
+      resetExitToastState();
+    }
+  }, [activeTab, isBiltyAuthorized, canManageBranchStaff, isOwner, resetExitToastState]);
+
+  // Creator-only Munshi reminder notification checker
+  useEffect(() => {
+    if (!isOwner) {
+      clearMunshiWorkspaceToken();
+      return;
+    }
+    checkAndNotifyDueMunshiReminders();
+    const timer = window.setInterval(() => {
+      checkAndNotifyDueMunshiReminders();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [isOwner]);
 
   // Sync lang class to body
   useEffect(() => {
@@ -2542,6 +2577,28 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'munshi' && isOwner && (
+            <MunshiView
+              lang={lang}
+              userEmail={userEmail}
+              bilties={bilties}
+              trips={trips}
+              vehicles={vehicles}
+              drivers={drivers}
+              routes={routes}
+              fuelLogs={fuelLogs}
+              getNextHeadOfficeBiltyNo={() => getNextBiltyNo(DEFAULT_HEAD_OFFICE_BRANCH)}
+              onCreateHeadOfficeBilty={async (record) => {
+                const saved = handleAddBilty(record);
+                return { biltyNo: saved.biltyNo, id: saved.id };
+              }}
+              onOpenPrintableBilty={() => {
+                setBiltySubTab('search');
+                handleNavigate('bilty', 'search');
+              }}
+            />
+          )}
+
           {activeTab === 'about' && (
             <AboutUsView lang={lang} />
           )}
@@ -2670,6 +2727,31 @@ export default function App() {
         <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] text-center px-5 py-3 bg-[#4a4a35] text-white rounded-full text-xs font-bold shadow-xl border border-[#8b9d77] animate-bounce">
           {lang === 'ur' ? 'ایپ بند کرنے کے لئے دوبارہ بیک دبائیں' : 'Press back again within 2 seconds to exit app'}
         </div>
+      )}
+
+      {isOwner && activeTab !== 'munshi' && !isMiniMazdaScreenActive && (
+        <React.Suspense fallback={null}>
+          <MunshiFloatingDrawer
+            lang={lang}
+            userEmail={userEmail}
+            bilties={bilties}
+            trips={trips}
+            vehicles={vehicles}
+            drivers={drivers}
+            routes={routes}
+            fuelLogs={fuelLogs}
+            getNextHeadOfficeBiltyNo={() => getNextBiltyNo(DEFAULT_HEAD_OFFICE_BRANCH)}
+            onCreateHeadOfficeBilty={async (record) => {
+              const saved = handleAddBilty(record);
+              return { biltyNo: saved.biltyNo, id: saved.id };
+            }}
+            onOpenPrintableBilty={() => {
+              setBiltySubTab('search');
+              handleNavigate('bilty', 'search');
+            }}
+            onOpenFullMunshi={() => handleNavigate('munshi')}
+          />
+        </React.Suspense>
       )}
         </>
       )}

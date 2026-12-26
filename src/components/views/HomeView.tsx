@@ -37,7 +37,8 @@ import {
   Info,
   RefreshCw,
   Building2,
-  Briefcase
+  Briefcase,
+  Bot
 } from 'lucide-react';
 import { HomeWeatherFuelCard } from '../HomeWeatherFuelCard';
 import { TermsModal } from '../TermsModal';
@@ -451,6 +452,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </button>
                 )}
               </div>
+
+              {isCreatorUser && (
+                <button
+                  type="button"
+                  data-testid="home-munshi-ai-btn"
+                  onClick={() => onNavigate('munshi')}
+                  className="w-full min-h-[46px] px-4 py-2.5 bg-white/10 hover:bg-white/15 text-amber-200 font-bold text-xs sm:text-sm rounded-2xl border border-white/20 cursor-pointer transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+                >
+                  <Bot className="w-4 h-4 shrink-0" />
+                  <span>{lang === 'ur' ? 'منشی AI اسسٹنٹ (صرف مالک)' : 'Munshi AI Assistant'}</span>
+                </button>
+              )}
             </div>
           );
         })()}
