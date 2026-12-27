@@ -3,6 +3,7 @@ import {
   BiltyStationerySettings,
   DriverStatus,
   Language,
+  OrderStatus,
   PaymentType,
   WeightUnit,
   WhatsAppTemplate,
@@ -172,6 +173,39 @@ export function translateDriverStatus(status: DriverStatus, lang: Language): str
   }
 }
 
+export function translateOrderStatus(status: OrderStatus, lang: Language): string {
+  if (lang === 'en') {
+    switch (status) {
+      case 'new':
+        return 'New';
+      case 'assigned':
+        return 'Assigned';
+      case 'loaded':
+        return 'Loaded';
+      case 'dispatched':
+        return 'Dispatched';
+      case 'delivered':
+        return 'Delivered';
+      case 'cancelled':
+        return 'Cancelled';
+    }
+  }
+  switch (status) {
+    case 'new':
+      return 'نیا';
+    case 'assigned':
+      return 'گاڑی تفویض';
+    case 'loaded':
+      return 'لوڈ شدہ';
+    case 'dispatched':
+      return 'روانہ';
+    case 'delivered':
+      return 'پہنچ گیا';
+    case 'cancelled':
+      return 'منسوخ';
+  }
+}
+
 export function translatePaymentType(type: PaymentType, lang: Language): string {
   if (lang === 'en') return type;
   return type === 'To-Pay' ? 'وصولی باقی' : 'ادا شدہ';
@@ -193,7 +227,7 @@ export const TRANSLATIONS = {
     navDrivers: '1. Register',
     navOrders: '2. Orders',
     navRooznamcha: '3. Daily Cashbook',
-    navBilty: '4. Bilty',
+    navBilty: '3. Bilty',
     navDrive: 'Google Drive',
     navShortDashboard: 'Home',
     navShortDrivers: 'Drivers',
@@ -212,14 +246,16 @@ export const TRANSLATIONS = {
     previewBiltyShort: 'Preview',
     dashboardHeading: 'Counter Dashboard',
     dashboardSub: 'Choose a counter book below to add new entries step-by-step or view saved records.',
-    dashBtn1Title: '1. Register',
+    dashBtn1Title: '1. Driver Register',
     dashBtn1Sub: 'Log incoming drivers, vehicle numbers, feet, city, weight & WhatsApp marketing.',
     dashBtnOrdersTitle: '2. Order Register',
-    dashBtnOrdersSub: 'Log daily customer freight orders, pickup/dropoff locations, goods & estimated fare.',
+    dashBtnOrdersSub: 'Track party load orders from New to Delivered, match drivers, export & convert to Bilty.',
     dashBtn2Title: '3. Daily Cashbook',
     dashBtn2Sub: 'Record daily income & expenses with live cash balance.',
-    dashBtn3Title: '4. Bilty',
+    dashBtn3Title: '3. Bilty',
     dashBtn3Sub: 'Create official Warraich Goods Urdu Bilty, calculate freight & print/share PDF.',
+    openMainCashbookHint: 'Looking for Daily Cashbook? It lives on the main dashboard Khata.',
+    openMainCashbookBtn: 'Open Main Cashbook',
     dashStartEntry: 'New Step-by-Step Entry',
     dashStartShort: 'New Entry',
     dashOpenSection: 'Open Ledger',
@@ -227,6 +263,7 @@ export const TRANSLATIONS = {
     // Step Wizard
     wizardStepOf: 'Step {current} of {total}',
     wizardOptionalHint: 'Optional field — press Skip to leave blank',
+    wizardShortcutHint: 'Double Space → New Line · End → Next',
     wizardBack: 'Back',
     wizardSkip: 'Skip',
     wizardNext: 'Next',
@@ -321,8 +358,28 @@ export const TRANSLATIONS = {
     dropoffLocationLabel: 'Dropoff Location',
     estimateFareLabel: 'Estimated Fare (PKR)',
     orderNotesLabel: 'Extra Details / Notes',
+    orderStatusLabel: 'Order Status',
+    requiredTruckSizeLabel: 'Required Truck Size',
+    assignedDriverLabel: 'Assigned Driver',
+    linkedBiltyLabel: 'Linked Bilty',
+    autoMatchBtn: 'Auto-Match Driver',
+    autoMatchTitle: 'Match Available Driver',
+    autoMatchEmpty: 'No available drivers in this branch yet. Log an available driver first.',
+    autoMatchAssign: 'Assign',
+    autoMatchMarkLoaded: 'Also mark driver as Loaded',
+    matchReasonDropoff: 'Route match',
+    matchReasonPickup: 'Pickup area',
+    matchReasonExactSize: 'Exact size',
+    matchReasonLargerSize: 'Larger compatible',
+    matchReasonCloseSize: 'Close size',
+    convertToBiltyBtn: 'Convert to Bilty',
+    shareOrderWhatsapp: 'Share Order',
+    exportOrdersPdf: 'Download Orders PDF',
+    exportOrdersWhatsapp: 'Share List on WhatsApp',
     routeLabel: 'Pickup → Dropoff',
     totalOrdersLabel: 'Showing Orders',
+    pendingOrdersLabel: 'Active Orders',
+    deliveredOrdersLabel: 'Delivered',
     deleteOrderTitle: 'Delete Order Entry?',
     deleteOrderDesc: 'Are you sure you want to delete this order ({name})?',
     // Bilty Maker
@@ -420,7 +477,7 @@ export const TRANSLATIONS = {
     navDrivers: '1. رجسٹر',
     navOrders: '2. آرڈر رجسٹر',
     navRooznamcha: '3. روزنامچہ',
-    navBilty: '4. بلٹی',
+    navBilty: '3. بلٹی',
     navDrive: 'گوگل ڈرائیو',
     navShortDashboard: 'ہوم',
     navShortDrivers: 'ڈرائیور',
@@ -439,14 +496,16 @@ export const TRANSLATIONS = {
     previewBiltyShort: 'بلٹی',
     dashboardHeading: 'اڈہ کاؤنٹر ڈیش بورڈ',
     dashboardSub: 'نیا اندراج مرحلہ وار کرنے یا محفوظ ریکارڈ دیکھنے کے لیے نیچے سے کوئی بٹن منتخب کریں۔',
-    dashBtn1Title: '1. رجسٹر',
+    dashBtn1Title: '1. ڈرائیور رجسٹر',
     dashBtn1Sub: 'آنے والی گاڑیوں، ڈرائیور، شہر، وزن کا اندراج اور واٹس ایپ مارکیٹنگ کریں۔',
     dashBtnOrdersTitle: '2. آرڈر رجسٹر',
-    dashBtnOrdersSub: 'روزانہ نئے آرڈرز، نام، موبائل، قسمِ مال، وزن، پک اپ، ڈراپ آف اور تخمینی کرایہ درج کریں۔',
+    dashBtnOrdersSub: 'پارٹی کے آرڈرز نئے سے ڈیلیور تک ٹریک کریں، ڈرائیور میچ کریں اور ایک کلک میں بلٹی بنائیں۔',
     dashBtn2Title: '3. روزنامچہ',
     dashBtn2Sub: 'روزانہ کی آمدنی اور اخراجات کا حساب اور موجودہ نقد بیلنس دیکھیں۔',
-    dashBtn3Title: '4. بلٹی',
-    dashBtn3Sub: 'وڑائچ گڈز سمندری کی آفیشل اردو بلٹی بنائیں، کرایہ حساب کریں اور پرنٹ/پی ڈی ایف نکالیں۔',
+    dashBtn3Title: '3. بلٹی',
+    dashBtn3Sub: 'وڑائچ گڈز کی آفیشل اردو بلٹی بنائیں، کرایہ حساب کریں اور پرنٹ/پی ڈی ایف نکالیں۔',
+    openMainCashbookHint: 'روزنامچہ (کیش بک) مین ڈیش بورڈ کے کھاتہ سیکشن میں دستیاب ہے۔',
+    openMainCashbookBtn: 'مین روزنامچہ / کھاتہ کھولیں',
     dashStartEntry: 'نیا مرحلہ وار اندراج',
     dashStartShort: 'نیا اندراج',
     dashOpenSection: 'رجسٹر کھولیں',
@@ -454,6 +513,7 @@ export const TRANSLATIONS = {
     // Step Wizard
     wizardStepOf: 'مرحلہ {current} از {total}',
     wizardOptionalHint: 'یہ خانہ اختیاری ہے — خالی چھوڑنے کے لیے اسکپ دبائیں',
+    wizardShortcutHint: 'ڈبل اسپیس ← نئی لائن · End ← اگلا',
     wizardBack: 'پچھلا',
     wizardSkip: 'اسکپ (خالی چھوڑیں)',
     wizardNext: 'اگلا',
@@ -548,8 +608,28 @@ export const TRANSLATIONS = {
     dropoffLocationLabel: 'ڈراپ آف لوکیشن (پہنچانے کی جگہ)',
     estimateFareLabel: 'تخمینی کرایہ (روپے)',
     orderNotesLabel: 'مزید تفصیل / نوٹ',
+    orderStatusLabel: 'آرڈر اسٹیٹس',
+    requiredTruckSizeLabel: 'مطلوبہ گاڑی سائز',
+    assignedDriverLabel: 'تفویض ڈرائیور',
+    linkedBiltyLabel: 'منسلک بلٹی',
+    autoMatchBtn: 'ڈرائیور میچ کریں',
+    autoMatchTitle: 'دستیاب ڈرائیور منتخب کریں',
+    autoMatchEmpty: 'اس برانچ میں ابھی کوئی دستیاب ڈرائیور نہیں ہے۔ پہلے ڈرائیور درج کریں۔',
+    autoMatchAssign: 'تفویض کریں',
+    autoMatchMarkLoaded: 'ڈرائیور اسٹیٹس لوڈ شدہ کریں',
+    matchReasonDropoff: 'روٹ میچ',
+    matchReasonPickup: 'پک اپ شہر',
+    matchReasonExactSize: 'عین مطابق سائز',
+    matchReasonLargerSize: 'بڑی موزوں گاڑی',
+    matchReasonCloseSize: 'قریبی سائز',
+    convertToBiltyBtn: 'بلٹی بنائیں',
+    shareOrderWhatsapp: 'واٹس ایپ شیئر',
+    exportOrdersPdf: 'آرڈرز پی ڈی ایف',
+    exportOrdersWhatsapp: 'فہرست واٹس ایپ کریں',
     routeLabel: 'پک اپ ← ڈراپ آف',
     totalOrdersLabel: 'کل آرڈرز',
+    pendingOrdersLabel: 'زیر تکمیل آرڈرز',
+    deliveredOrdersLabel: 'ڈیلیور شدہ',
     deleteOrderTitle: 'آرڈر حذف کریں؟',
     deleteOrderDesc: 'کیا آپ واقعی یہ آرڈر ({name}) حذف کرنا چاہتے ہیں؟',
     // Bilty Maker

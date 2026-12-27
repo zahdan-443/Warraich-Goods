@@ -186,6 +186,8 @@ export type MunshiProposalType =
   | 'party_entry'
   | 'vehicle'
   | 'driver'
+  | 'branch_driver_upsert'
+  | 'branch_order_upsert'
   | 'gbp_review_reply'
   | 'gmail_draft'
   | 'gmail_send'
@@ -345,6 +347,47 @@ export interface MunshiKhataSnapshot {
   receivingPoints: MunshiKhataReceivingSummary[];
 }
 
+export interface MunshiBranchDriverSummary {
+  id: string;
+  branchId: string;
+  branchLabel: string;
+  date: string;
+  driverName: string;
+  driverPhone: string;
+  gariNumber: string;
+  gariFeet: string;
+  city: string;
+  weight?: string;
+  weightUnit?: string;
+  status: string;
+  notes?: string;
+}
+
+export interface MunshiBranchOrderSummary {
+  id: string;
+  branchId: string;
+  branchLabel: string;
+  date: string;
+  customerName: string;
+  customerMobile: string;
+  pickupLocation: string;
+  dropoffLocation: string;
+  goodsType: string;
+  weight?: string;
+  requiredVehicleSize?: string;
+  estimateFare: number;
+  status: string;
+  assignedDriverName?: string;
+  assignedGariNumber?: string;
+  linkedBiltyNo?: string;
+  notes?: string;
+}
+
+export interface MunshiBranchRegistersSnapshot {
+  drivers: MunshiBranchDriverSummary[];
+  orders: MunshiBranchOrderSummary[];
+}
+
 export interface MunshiContextSnapshot {
   branchId: 'head';
   branchNameEn: string;
@@ -391,6 +434,7 @@ export interface MunshiContextSnapshot {
   memories: Array<{ fact: string; category: MunshiMemoryCategory }>;
   websiteExcerpts: Array<{ title: string; url: string; fetchedAt: string; excerpt: string }>;
   khataSummary?: MunshiKhataSnapshot;
+  branchRegisters?: MunshiBranchRegistersSnapshot;
   openOrders: Array<{
     orderNo: string;
     partyName: string;
@@ -425,5 +469,6 @@ export interface BuildContextInput {
   memories?: MunshiMemory[];
   websiteSnapshots?: MunshiWebsiteSnapshot[];
   khataSummary?: MunshiKhataSnapshot;
+  branchRegisters?: MunshiBranchRegistersSnapshot;
   googleConnected?: boolean;
 }

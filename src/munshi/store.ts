@@ -1,7 +1,16 @@
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { auth, db } from '../utils/firebase';
-import { isOwnerEmail } from '../utils/authUtils';
-import { DEFAULT_HEAD_OFFICE_BRANCH } from '../utils/branchContext';
+import {
+  isOwnerEmail,
+  DEFAULT_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID
+} from '../utils/authUtils';
+import {
+  DEFAULT_HEAD_OFFICE_BRANCH,
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+} from '../utils/branchContext';
+import { readQuickLedgerSnapshot } from '../miniMazda/storage';
+import { normalizeOrderStatus } from '../miniMazda/orderMatch';
 import { safeStorage } from '../utils/storageCore';
 import { sendSystemNotification } from '../utils/notifications';
 import {
@@ -27,6 +36,9 @@ import {
 } from './defaults';
 import type {
   BuildContextInput,
+  MunshiBranchDriverSummary,
+  MunshiBranchOrderSummary,
+  MunshiBranchRegistersSnapshot,
   MunshiBriefing,
   MunshiCanvasDoc,
   MunshiChatMessage,
@@ -747,6 +759,75 @@ export function buildKhataSnapshotFromLocalStores(): MunshiKhataSnapshot {
   }
 }
 
+export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
+  const targets = [
+    {
+      branchId: DEFAULT_HEAD_OFFICE_BRANCH_ID,
+      branch: DEFAULT_HEAD_OFFICE_BRANCH,
+      label: 'Warraich Goods (Head Office)'
+    },
+    {
+      branchId: WARRAICH_MINI_MAZDA_BRANCH_ID,
+      branch: DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+      label: 'Warraich Mini Mazda'
+    }
+  ];
+
+  const drivers: MunshiBranchDriverSummary[] = [];
+  const orders: MunshiBranchOrderSummary[] = [];
+
+  for (const target of targets) {
+    try {
+      const snap = readQuickLedgerSnapshot(target.branchId, target.branch);
+      if (!snap) continue;
+      for (const d of snap.drivers || []) {
+        if (d._deleted) continue;
+        drivers.push({
+          id: d.id,
+          branchId: target.branchId,
+          branchLabel: target.label,
+          date: d.date || '',
+          driverName: d.driverName || '',
+          driverPhone: d.mobileNumber || '',
+          gariNumber: d.gariNumber || '',
+          gariFeet: d.gariFeet || '',
+          city: d.city || '',
+          weight: d.weightCapacity || '',
+          weightUnit: d.weightUnit || '',
+          status: d.status || 'Available',
+          notes: d.notes || ''
+        });
+      }
+      for (const o of snap.orders || []) {
+        if (o._deleted) continue;
+        orders.push({
+          id: o.id,
+          branchId: target.branchId,
+          branchLabel: target.label,
+          date: o.date || '',
+          customerName: o.customerName || '',
+          customerMobile: o.customerMobile || '',
+          pickupLocation: o.pickupLocation || '',
+          dropoffLocation: o.dropoffLocation || '',
+          goodsType: o.goodsType || '',
+          weight: o.weight || '',
+          requiredVehicleSize: o.requiredVehicleSize || '',
+          estimateFare: Number(o.estimateFare) || 0,
+          status: normalizeOrderStatus(o.status),
+          assignedDriverName: o.assignedDriverName || '',
+          assignedGariNumber: o.assignedGariNumber || '',
+          linkedBiltyNo: o.linkedBiltyNo || '',
+          notes: o.notes || ''
+        });
+      }
+    } catch {
+      // Ignore isolated branch read errors
+    }
+  }
+
+  return { drivers, orders };
+}
+
 // ---------------------------------------------------------------------------
 // Context Snapshot Builder (Head Office + Memory + Khata + Website Cache)
 // ---------------------------------------------------------------------------
@@ -790,6 +871,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     }));
 
   const khataSummary = input.khataSummary ?? buildKhataSnapshotFromLocalStores();
+  const branchRegisters = input.branchRegisters ?? buildBranchRegistersSnapshot();
 
   const recentBilties = [...input.bilties]
     .filter((b) => !b._deleted)
@@ -874,6 +956,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     memories: activeMemories,
     websiteExcerpts,
     khataSummary,
+    branchRegisters,
     openOrders: openOrders.slice(0, 12).map((o) => ({
       orderNo: o.orderNo,
       partyName: o.partyName,

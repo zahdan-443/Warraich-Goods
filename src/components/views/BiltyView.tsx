@@ -99,6 +99,8 @@ import {
   validateAudioAttachmentDataUrl
 } from '../../utils/biltyAttachments';
 import type { BiltyAttachmentRecord } from '../../types';
+import type { HeadOfficeOrderBiltyPrefill } from '../../miniMazda/orderMatch';
+import { applyDoubleSpaceToNewline } from '../../miniMazda/keyboardShortcuts';
 
 interface AndroidPrinterWindow extends Window {
   AndroidPrinter?: {
@@ -143,6 +145,9 @@ interface BiltyViewProps {
   branchPermissions?: BranchPermissions;
   currentUserEmail?: string | null;
   currentUserUid?: string | null;
+  initialOrderPrefill?: HeadOfficeOrderBiltyPrefill | null;
+  onClearOrderPrefill?: () => void;
+  onOrderLinkedToBilty?: (branchId: string, orderId: string, biltyNo: string) => void;
 }
 
 export const BiltyView: React.FC<BiltyViewProps> = ({
@@ -159,7 +164,10 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
   activeBranch,
   branchPermissions,
   currentUserEmail,
-  currentUserUid
+  currentUserUid,
+  initialOrderPrefill = null,
+  onClearOrderPrefill,
+  onOrderLinkedToBilty
 }) => {
   const isUrdu = lang === 'ur';
   const t = DICTIONARY[lang].bilty;
@@ -259,6 +267,9 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
   const [isConfigModalOpen, setIsConfigModalOpen] = useState<boolean>(
     () => resolvedInitialSubTab === 'create' && canCreateBilty
   );
+  const remarksRef = useRef<HTMLTextAreaElement | null>(null);
+  const remarksComposingRef = useRef(false);
+  const activeOrderPrefillRef = useRef<HeadOfficeOrderBiltyPrefill | null>(null);
 
   const getTodayFormatted = () => {
     return new Date().toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -393,10 +404,32 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
     setCommissionPendingFromName('');
     setCommissionPendingFromMobile('');
     setCommissionPendingAmount('');
+    activeOrderPrefillRef.current = null;
     setEditingBilty(null);
     setEditIsDelivered(false);
     setFormError(null);
   }, []);
+
+  useEffect(() => {
+    if (!initialOrderPrefill || !canCreateBilty) return;
+    activeOrderPrefillRef.current = initialOrderPrefill;
+    setEditingBilty(null);
+    setSubTab('create');
+    setIsConfigModalOpen(false);
+    setVehicleNo(initialOrderPrefill.vehicleNo || '');
+    setDriverName(initialOrderPrefill.driverName || '');
+    setMobileNo(initialOrderPrefill.mobileNo || '');
+    setSendingCity(initialOrderPrefill.sendingCity || 'Samundri');
+    setReceivingCity(initialOrderPrefill.receivingCity || '');
+    setSenderName(initialOrderPrefill.senderName || '');
+    setSenderMobile(initialOrderPrefill.senderMobile || '');
+    setItemDescription(initialOrderPrefill.itemDescription || '');
+    setWeight(initialOrderPrefill.weight || '');
+    setTotal(initialOrderPrefill.total > 0 ? String(initialOrderPrefill.total) : '');
+    setAdvance('');
+    setRemarks(initialOrderPrefill.remarks || '');
+    setFormError(null);
+  }, [initialOrderPrefill, canCreateBilty]);
 
   const hasUnsavedCreateDraft = Boolean(
     subTab === 'create' &&
@@ -1151,6 +1184,16 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
           setFormError(selectedLanguage === 'en' ? err.messageEn : err.messageUr);
         }
       }
+    }
+
+    const orderRef = activeOrderPrefillRef.current;
+    if (orderRef?.sourceBranchId && orderRef?.sourceOrderId && finalSavedRecord.biltyNo) {
+      onOrderLinkedToBilty?.(
+        orderRef.sourceBranchId,
+        orderRef.sourceOrderId,
+        finalSavedRecord.biltyNo
+      );
+      onClearOrderPrefill?.();
     }
 
     setLastBilty(finalSavedRecord);
@@ -2324,9 +2367,29 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                   {isEnForm ? 'Remarks (Optional)' : 'ریمارکس / خصوصی ہدایت (اختیاری)'}
                 </label>
                 <textarea
+                  ref={remarksRef}
                   rows={2}
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onCompositionStart={() => { remarksComposingRef.current = true; }}
+                  onCompositionEnd={() => { remarksComposingRef.current = false; }}
+                  onChange={(e) => {
+                    const el = e.currentTarget;
+                    const res = applyDoubleSpaceToNewline(
+                      el.value,
+                      remarks,
+                      el.selectionStart,
+                      { isComposing: remarksComposingRef.current }
+                    );
+                    setRemarks(res.value);
+                    if (res.transformed && res.caretPos !== null) {
+                      const pos = res.caretPos;
+                      requestAnimationFrame(() => {
+                        try {
+                          remarksRef.current?.setSelectionRange(pos, pos);
+                        } catch {}
+                      });
+                    }
+                  }}
                   placeholder={isEnForm ? 'Special instructions or notes' : 'خصوصی ہدایت یا نوٹ'}
                   className="w-full min-h-[64px] bg-[#fdfbf7] border border-[#ecece0] rounded-xl px-3.5 sm:px-4 py-2.5 text-sm font-semibold text-[#4a4a35] focus:border-[#8b9d77] focus:outline-none transition-all resize-y"
                 />

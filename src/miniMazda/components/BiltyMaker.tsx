@@ -41,6 +41,7 @@ import { ContactPickerFieldPanel } from './ContactPickerFieldPanel';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { OfficialBiltySheet } from './OfficialBiltySheet';
 import { StepEntryWizard, WizardStepConfig } from './StepEntryWizard';
+import type { MiniMazdaBiltyDraftFromOrder } from '../orderMatch';
 
 interface BiltyMakerProps {
   bilties: BiltyRecord[];
@@ -69,6 +70,9 @@ interface BiltyMakerProps {
     blob: Blob
   ) => Promise<void>;
   onNotify: (msg: string, type?: 'success' | 'info' | 'error') => void;
+  initialDraftFromOrder?: MiniMazdaBiltyDraftFromOrder | null;
+  onClearOrderDraft?: () => void;
+  onOrderConvertedToBilty?: (orderId: string, biltyNumber: string, biltyId: string) => void;
 }
 
 function getTodayDate(): string {
@@ -92,10 +96,13 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
   onDeleteBilty,
   onSavePdfToDrive,
   onNotify,
+  initialDraftFromOrder = null,
+  onClearOrderDraft,
+  onOrderConvertedToBilty,
 }) => {
   const t = TRANSLATIONS[lang];
   const initialTab =
-    autoStartWizard && canCreateBilty
+    (autoStartWizard || initialDraftFromOrder) && canCreateBilty
       ? 'wizard'
       : externalSubView || (bilties.length > 0 || !canCreateBilty ? 'list' : 'wizard');
 
@@ -111,11 +118,11 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
   const [previewZoomed, setPreviewZoomed] = useState(false);
 
   useEffect(() => {
-    if (autoStartWizard && canCreateBilty) {
+    if ((autoStartWizard || initialDraftFromOrder) && canCreateBilty) {
       setEditingBilty(null);
       setSubTab('wizard');
     }
-  }, [autoStartWizard, canCreateBilty]);
+  }, [autoStartWizard, initialDraftFromOrder, canCreateBilty]);
 
   useEffect(() => {
     setPreviewRecord((prev) => {
@@ -519,6 +526,31 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
         notes: editingBilty.notes || '',
       };
     }
+    if (initialDraftFromOrder) {
+      return {
+        date: initialDraftFromOrder.date || getTodayDate(),
+        driverName: initialDraftFromOrder.driverName || '',
+        driverPhone: formatMobileWithDash(initialDraftFromOrder.driverPhone || ''),
+        gariNumber: formatGariWithDash(initialDraftFromOrder.gariNumber || ''),
+        fromCity: initialDraftFromOrder.fromCity || '',
+        toCity: initialDraftFromOrder.toCity || '',
+        senderName: initialDraftFromOrder.senderName || '',
+        senderPhone: formatMobileWithDash(initialDraftFromOrder.senderPhone || ''),
+        receiverName: initialDraftFromOrder.receiverName || '',
+        receiverPhone: formatMobileWithDash(initialDraftFromOrder.receiverPhone || ''),
+        packagesCount: initialDraftFromOrder.packagesCount || '',
+        goodsDescription: initialDraftFromOrder.goodsDescription || '',
+        weight: initialDraftFromOrder.weight || '',
+        freightAmount:
+          initialDraftFromOrder.freightAmount && initialDraftFromOrder.freightAmount > 0
+            ? String(initialDraftFromOrder.freightAmount)
+            : '',
+        advancePaid: '',
+        biltyFee: '',
+        mazdooriFee: '',
+        notes: initialDraftFromOrder.notes || '',
+      };
+    }
     return {
       date: getTodayDate(),
       driverName: '',
@@ -539,7 +571,7 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
       mazdooriFee: '',
       notes: '',
     };
-  }, [editingBilty]);
+  }, [editingBilty, initialDraftFromOrder]);
 
   const handleWizardSave = (vals: Record<string, string>) => {
     const {
@@ -591,6 +623,14 @@ export const BiltyMaker: React.FC<BiltyMakerProps> = ({
     } else {
       if (!canCreateBilty) return;
       const saved = onSaveBilty(payload, true);
+      if (initialDraftFromOrder?.sourceOrderId && saved.id) {
+        onOrderConvertedToBilty?.(
+          initialDraftFromOrder.sourceOrderId,
+          saved.biltyNumber,
+          saved.id
+        );
+        onClearOrderDraft?.();
+      }
       setPreviewRecord(saved);
       onNotify(
         lang === 'ur' ? `بلٹی #${saved.biltyNumber} محفوظ ہو گئی۔` : `Bilty #${saved.biltyNumber} saved.`,

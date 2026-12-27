@@ -4,6 +4,7 @@ import {
   splitContactNameAndNickname,
   translateCategory,
   translateDriverStatus,
+  translateOrderStatus,
   translateUnit,
   TRANSLATIONS,
 } from './i18n';
@@ -12,8 +13,10 @@ import {
   BiltyRecord,
   DriverEntry,
   Language,
+  OrderEntry,
   RooznamchaEntry,
 } from './types';
+import { normalizeOrderStatus } from './orderMatch';
 import {
   formatGariWithDash,
   formatMobileWithDash,
@@ -306,6 +309,144 @@ export async function generateDriverRegisterPdfBlob(
         const px = isRtl ? cx - 10 : cx + 10;
         const lines = wrappedCols[cIdx];
         const lineStep = 22;
+        const startLineY = y + (rowH - (lines.length - 1) * lineStep) / 2;
+        lines.forEach((line, lIdx) => {
+          ctx.fillText(line, px, startLineY + lIdx * lineStep);
+        });
+        cx += isRtl ? -col.w : col.w;
+      });
+
+      y += rowH;
+    });
+    canvases.push(pageObj.canvas);
+  }
+
+  canvases.forEach((canvas, idx) => {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      drawFooter(ctx, lang, idx + 1, canvases.length);
+    }
+  });
+
+  return canvasesToPdfBlob(canvases, 'portrait');
+}
+
+export async function generateOrderRegisterPdfBlob(
+  orders: OrderEntry[],
+  filterSummary: string,
+  settings: AddaSettings,
+  lang: Language
+): Promise<Blob> {
+  if (typeof document !== 'undefined' && document.fonts) {
+    await document.fonts.ready;
+  }
+  const t = TRANSLATIONS[lang];
+  const isRtl = lang === 'ur';
+  const tableW = PAGE_W - MARGIN * 2;
+  const cols = [
+    { label: t.date, w: 112 },
+    { label: t.customerNameLabel, w: 195 },
+    { label: t.goodsTypeLabel, w: 155 },
+    { label: t.routeLabel, w: 190 },
+    { label: t.requiredTruckSizeLabel, w: 115 },
+    { label: t.assignedDriverLabel, w: 125 },
+    { label: t.estimateFareLabel, w: 115 },
+    { label: t.status, w: 105 },
+  ];
+  const canvases: HTMLCanvasElement[] = [];
+
+  const drawTableHeader = (ctx: CanvasRenderingContext2D, yStart: number) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(MARGIN, yStart, tableW, 44);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(MARGIN, yStart, tableW, 44);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = getFont(lang, 700, 16);
+    let curX = isRtl ? PAGE_W - MARGIN : MARGIN;
+    for (const col of cols) {
+      ctx.textAlign = isRtl ? 'right' : 'left';
+      const padX = isRtl ? curX - 8 : curX + 8;
+      ctx.fillText(fitText(ctx, col.label, col.w - 14), padX, yStart + 22);
+      curX += isRtl ? -col.w : col.w;
+    }
+    return yStart + 44;
+  };
+
+  let pageObj = createPageCanvas(lang);
+  let y = drawLetterhead(pageObj.ctx, settings, lang, t.orderPageTitle, filterSummary);
+  y = drawTableHeader(pageObj.ctx, y);
+
+  if (orders.length === 0) {
+    canvases.push(pageObj.canvas);
+  } else {
+    orders.forEach((o, idx) => {
+      const party = o.customerMobile
+        ? `${o.customerName || '—'}\n${o.customerMobile}`
+        : o.customerName || '—';
+      const goods = o.weight ? `${o.goodsType || '—'}\n${o.weight}` : o.goodsType || '—';
+      const route =
+        o.pickupLocation || o.dropoffLocation
+          ? `${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'}`
+          : '—';
+      const driverTxt =
+        o.assignedDriverName || o.assignedGariNumber
+          ? `${o.assignedDriverName || '—'}${o.assignedGariNumber ? `\n${o.assignedGariNumber}` : ''}`
+          : '—';
+      const fareTxt =
+        Number(o.estimateFare) > 0 ? formatCurrencyPKR(Number(o.estimateFare)) : '—';
+      const statusTxt = translateOrderStatus(normalizeOrderStatus(o.status), lang);
+      const statusWithBilty = o.linkedBiltyNo ? `${statusTxt}\n#${o.linkedBiltyNo}` : statusTxt;
+
+      const vals = [
+        o.date || '—',
+        party,
+        goods,
+        route,
+        o.requiredVehicleSize || '—',
+        driverTxt,
+        fareTxt,
+        statusWithBilty,
+      ];
+
+      const wrappedCols = cols.map((col, cIdx) => {
+        pageObj.ctx.font =
+          cIdx === 0 || cIdx === 6
+            ? getMonoFont(600, 14.5)
+            : getFont(lang, cIdx === 1 ? 600 : 400, 14.5);
+        return wrapTextLines(pageObj.ctx, vals[cIdx], col.w - 16, 3);
+      });
+      const maxLines = Math.max(1, ...wrappedCols.map((lines) => lines.length));
+      const rowH = Math.max(54, maxLines * 20 + 24);
+
+      if (y + rowH > PAGE_H - 95) {
+        canvases.push(pageObj.canvas);
+        pageObj = createPageCanvas(lang);
+        y = drawLetterhead(pageObj.ctx, settings, lang, t.orderPageTitle, filterSummary);
+        y = drawTableHeader(pageObj.ctx, y);
+      }
+
+      const ctx = pageObj.ctx;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(MARGIN, y, tableW, rowH);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(MARGIN, y, tableW, rowH);
+
+      let cx = isRtl ? PAGE_W - MARGIN : MARGIN;
+      cols.forEach((col, cIdx) => {
+        ctx.fillStyle = cIdx === 6 ? '#0f172a' : '#334155';
+        ctx.font =
+          cIdx === 0 || cIdx === 6
+            ? getMonoFont(600, 14.5)
+            : getFont(lang, cIdx === 1 ? 600 : 400, 14.5);
+        ctx.textAlign = isRtl ? 'right' : 'left';
+        const px = isRtl ? cx - 8 : cx + 8;
+        const lines = wrappedCols[cIdx];
+        const lineStep = 20;
         const startLineY = y + (rowH - (lines.length - 1) * lineStep) / 2;
         lines.forEach((line, lIdx) => {
           ctx.fillText(line, px, startLineY + lIdx * lineStep);

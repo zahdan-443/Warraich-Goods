@@ -3,7 +3,6 @@ import { User } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowLeft,
-  BookOpen,
   CheckCircle2,
   ClipboardList,
   Cloud,
@@ -91,7 +90,11 @@ import { Dashboard } from './Dashboard';
 import { DriveSettings } from './DriveSettings';
 import { DriverRegister } from './DriverRegister';
 import { OrderRegister } from './OrderRegister';
-import { Rooznamcha } from './Rooznamcha';
+import {
+  buildMiniMazdaBiltyDraftFromOrder,
+  MiniMazdaBiltyDraftFromOrder,
+  normalizeOrderStatus,
+} from '../orderMatch';
 
 interface MiniMazdaWorkspaceProps {
   lang: Language;
@@ -109,6 +112,7 @@ interface MiniMazdaWorkspaceProps {
   onOpenStaff: () => void;
   onOpenBranches?: () => void;
   onStepBack?: () => void;
+  onOpenMainCashbook?: () => void;
 }
 
 function createId(prefix: string): string {
@@ -131,6 +135,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   onOpenStaff,
   onOpenBranches,
   onStepBack,
+  onOpenMainCashbook,
 }) => {
   const branchId = activeBranch.id;
   const t = TRANSLATIONS[lang];
@@ -209,12 +214,12 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     (tab: WorkspaceTab): boolean => {
       if (tab === 'dashboard') return true;
       if (tab === 'drivers' || tab === 'orders') return canViewDriversOrders;
-      if (tab === 'rooznamcha') return canAccessCashbook;
+      if (tab === 'rooznamcha') return false;
       if (tab === 'bilty') return canViewBilty;
       if (tab === 'drive') return canManageSettings;
       return false;
     },
-    [canViewDriversOrders, canAccessCashbook, canViewBilty, canManageSettings]
+    [canViewDriversOrders, canViewBilty, canManageSettings]
   );
 
   const canStartWizardForTab = useCallback(
@@ -232,6 +237,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   activeTabRef.current = activeTab;
   const [subView, setSubView] = useState<WorkspaceSubView>('main');
   const [startWizardTab, setStartWizardTab] = useState<WorkspaceTab | null>(null);
+  const [orderBiltyDraft, setOrderBiltyDraft] = useState<MiniMazdaBiltyDraftFromOrder | null>(null);
   const [workspaceHistory, setWorkspaceHistory] = useState<WorkspaceRoute[]>([
     ROOT_WORKSPACE_ROUTE,
   ]);
@@ -1258,6 +1264,41 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       if (ok) markFirestoreChangeSynced();
     });
   };
+  void handleAddRooznamcha;
+  void handleUpdateRooznamcha;
+  void handleDeleteRooznamcha;
+
+  const handleConvertOrderToBilty = useCallback(
+    (order: OrderEntry) => {
+      if (!canCreateBilty) return;
+      const draft = buildMiniMazdaBiltyDraftFromOrder(order);
+      setOrderBiltyDraft(draft);
+      const nextStack = pushWorkspaceRoute(historyRef.current, {
+        tab: 'bilty',
+        subView: 'wizard',
+      });
+      pushUserActivatedBackSlot('wmm:bilty:wizard');
+      applyWorkspaceHistory(nextStack, 'bilty');
+    },
+    [canCreateBilty, applyWorkspaceHistory]
+  );
+
+  const handleOrderConvertedToBilty = useCallback(
+    (orderId: string, biltyNumber: string, biltyId: string) => {
+      const target = ledgerRef.current.orders.find((o) => o.id === orderId);
+      if (!target) return;
+      const currentStatus = normalizeOrderStatus(target.status);
+      const nextStatus = currentStatus === 'new' ? 'assigned' : currentStatus;
+      handleUpdateOrder({
+        ...target,
+        linkedBiltyNo: biltyNumber,
+        linkedBiltyId: biltyId,
+        status: nextStatus,
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [branchId]
+  );
 
   const handleDashboardNavigate = useCallback(
     (tab: WorkspaceTab, startWizard = false) => {
@@ -1337,12 +1378,6 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       label: t.navOrders,
       icon: <ClipboardList className="h-4 w-4" />,
       visible: canViewDriversOrders,
-    },
-    {
-      id: 'rooznamcha',
-      label: t.navRooznamcha,
-      icon: <BookOpen className="h-4 w-4" />,
-      visible: canAccessCashbook,
     },
     {
       id: 'bilty',
@@ -1755,6 +1790,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 canEditCashbook={canEditCashbook}
                 canManageSettings={canManageSettings}
                 onNavigate={handleDashboardNavigate}
+                onOpenMainCashbook={onOpenMainCashbook}
               />
             )}
 
@@ -1782,11 +1818,14 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
             {activeTab === 'orders' && canViewDriversOrders && (
               <OrderRegister
                 orders={ledger.orders}
+                drivers={ledger.drivers}
                 contacts={savedContacts}
+                settings={ledger.settings}
                 lang={lang}
                 canCreate={canEditDriversOrders}
                 canEdit={canEditDriversOrders}
                 canDelete={canDeleteDriversOrders}
+                canCreateBilty={canCreateBilty}
                 autoStartWizard={startWizardTab === 'orders' && canEditDriversOrders}
                 externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
                 onSubViewChange={handleSubViewChange}
@@ -1794,25 +1833,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 onAddOrder={handleAddOrder}
                 onUpdateOrder={handleUpdateOrder}
                 onDeleteOrder={handleDeleteOrder}
-                onNotify={notify}
-              />
-            )}
-
-            {activeTab === 'rooznamcha' && canAccessCashbook && (
-              <Rooznamcha
-                entries={ledger.rooznamcha}
-                settings={ledger.settings}
-                lang={lang}
-                canCreate={canEditCashbook}
-                canEdit={canEditCashbook}
-                canDelete={canDeleteCashbook}
-                autoStartWizard={startWizardTab === 'rooznamcha' && canEditCashbook}
-                externalSubView={subView === 'wizard' ? 'wizard' : 'list'}
-                onSubViewChange={handleSubViewChange}
-                onWizardClosed={() => setStartWizardTab(null)}
-                onAddEntry={handleAddRooznamcha}
-                onUpdateEntry={handleUpdateRooznamcha}
-                onDeleteEntry={handleDeleteRooznamcha}
+                onUpdateDriver={handleUpdateDriver}
+                onConvertOrderToBilty={handleConvertOrderToBilty}
                 onSavePdfToDrive={handleSavePdfToDrive}
                 onNotify={notify}
               />
@@ -1838,6 +1860,9 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 onDeleteBilty={handleDeleteBilty}
                 onSavePdfToDrive={handleSavePdfToDrive}
                 onNotify={notify}
+                initialDraftFromOrder={orderBiltyDraft}
+                onClearOrderDraft={() => setOrderBiltyDraft(null)}
+                onOrderConvertedToBilty={handleOrderConvertedToBilty}
               />
             )}
 

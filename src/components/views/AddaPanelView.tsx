@@ -4,6 +4,7 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
+  ClipboardList,
   Coins,
   Download,
   Edit3,
@@ -100,6 +101,8 @@ import { PrintableAddaBill, formatAddaBillWhatsAppText } from '../PrintableAddaB
 import { OwnerBranchesPanel } from '../OwnerBranchesPanel';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
+import type { HeadOfficeOrderBiltyPrefill } from '../../miniMazda/orderMatch';
+import { AddaBranchRegisters } from './adda/AddaBranchRegisters';
 
 const LazyMiniMazdaWorkspace = React.lazy(() =>
   import('../../miniMazda/components/MiniMazdaWorkspace').then(m => ({
@@ -115,7 +118,9 @@ export type AddaSubModule =
   | 'staff'
   | 'company'
   | 'branches'
-  | 'report';
+  | 'report'
+  | 'drivers'
+  | 'orders';
 
 interface AddaPanelViewProps {
   lang: Language;
@@ -134,6 +139,7 @@ interface AddaPanelViewProps {
   onSelectBranch?: (branchId: string) => void;
   onBranchesUpdated?: (branches: BranchConfig[]) => void;
   onOpenBiltyAccess?: () => void;
+  onConvertOrderToBilty?: (prefill: HeadOfficeOrderBiltyPrefill) => void;
 }
 
 const ASSIGNABLE_ROLES: BranchPresetRole[] = [
@@ -175,7 +181,8 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   onClearInitialAction,
   onSelectBranch,
   onBranchesUpdated,
-  onOpenBiltyAccess
+  onOpenBiltyAccess,
+  onConvertOrderToBilty
 }) => {
   const isUr = lang === 'ur';
   const isCreator = isOwnerEmail(userEmail);
@@ -1212,6 +1219,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 : undefined
             }
             onStepBack={onStepBack}
+            onOpenMainCashbook={() => onNavigate('ledger')}
           />
         </React.Suspense>
       </div>
@@ -1576,7 +1584,79 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 </p>
               </div>
             </button>
+
+            {/* 9. Driver Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-drivers"
+              onClick={() => openSubModule('drivers')}
+              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-800/60 hover:border-blue-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-bold">
+                  {isUr ? 'برانچ' : 'Branch'}
+                </span>
+              </div>
+              <div>
+                <h2 className="text-sm font-black text-blue-950 dark:text-sky-200">
+                  {isUr ? '9. ڈرائیور رجسٹر' : '9. Driver Register'}
+                </h2>
+                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'دستیاب گاڑیاں، ڈرائیور، شہر، فٹ اور واٹس ایپ پیغامات'
+                    : 'Track available trucks, routes, sizes & WhatsApp dispatch'}
+                </p>
+              </div>
+            </button>
+
+            {/* 10. Order Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-orders"
+              onClick={() => openSubModule('orders')}
+              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-5 h-5" />
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-bold">
+                  {isUr ? 'برانچ' : 'Branch'}
+                </span>
+              </div>
+              <div>
+                <h2 className="text-sm font-black text-indigo-950 dark:text-indigo-200">
+                  {isUr ? '10. آرڈر رجسٹر' : '10. Order Register'}
+                </h2>
+                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'آرڈر اسٹیٹس، ڈرائیور میچ، پی ڈی ایف/واٹس ایپ اور بلٹی کنورژن'
+                    : 'Track orders, auto-match drivers, export PDF & convert to Bilty'}
+                </p>
+              </div>
+            </button>
           </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODULE 9 & 10: BRANCH-ISOLATED DRIVER & ORDER REGISTERS             */}
+      {/* =================================================================== */}
+      {(subModule === 'drivers' || subModule === 'orders') && (
+        <div className="rounded-3xl border border-[#ecece0] dark:border-slate-700 bg-white dark:bg-slate-900 p-3 sm:p-5 shadow-xs">
+          <AddaBranchRegisters
+            mode={subModule}
+            branch={activeBranch}
+            branchId={branchId}
+            lang={lang}
+            branchPermissions={branchPermissions}
+            isCreator={isCreator}
+            isBranchOwnerUser={isBranchOwnerUser}
+            onConvertOrderToBilty={onConvertOrderToBilty}
+          />
         </div>
       )}
 

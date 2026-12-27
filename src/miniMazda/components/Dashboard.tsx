@@ -8,7 +8,7 @@ import {
   Plus,
   Truck,
 } from 'lucide-react';
-import { formatCurrencyPKR, TRANSLATIONS } from '../i18n';
+import { TRANSLATIONS } from '../i18n';
 import {
   BiltyRecord,
   DriverEntry,
@@ -32,6 +32,7 @@ interface DashboardProps {
   canEditCashbook?: boolean;
   canManageSettings?: boolean;
   onNavigate: (tab: WorkspaceTab, startWizard?: boolean) => void;
+  onOpenMainCashbook?: () => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -39,15 +40,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
   drivers,
   orders,
   bilties,
-  rooznamcha,
+  rooznamcha: _rooznamcha,
   canViewDriversOrders = true,
   canEditDriversOrders = true,
   canViewBilty = true,
   canCreateBilty = true,
-  canAccessCashbook = true,
-  canEditCashbook = true,
+  canAccessCashbook: _canAccessCashbook = true,
+  canEditCashbook: _canEditCashbook = true,
   canManageSettings: _canManageSettings = true,
   onNavigate,
+  onOpenMainCashbook,
 }) => {
   const t = TRANSLATIONS[lang];
   const today = new Date().toISOString().slice(0, 10);
@@ -62,12 +64,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     [orders, today]
   );
 
-  const netCashBalance = useMemo(() => {
-    return rooznamcha.reduce(
-      (sum, e) => sum + (e.type === 'income' ? e.amount : -e.amount),
-      0
-    );
-  }, [rooznamcha]);
+  const activeOrdersCount = useMemo(
+    () => orders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled').length,
+    [orders]
+  );
 
   const cards = [
     {
@@ -92,28 +92,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
       title: t.dashBtnOrdersTitle,
       desc: t.dashBtnOrdersSub,
       shortMetric: canViewDriversOrders
-        ? (lang === 'ur' ? `آج ${todayOrdersCount}` : `Today ${todayOrdersCount}`)
+        ? (lang === 'ur' ? `فعال ${activeOrdersCount}` : `Active ${activeOrdersCount}`)
         : '—',
       metricLabel: canViewDriversOrders
         ? (lang === 'ur'
-            ? `آج ${todayOrdersCount} · کل ${orders.length}`
-            : `Today ${todayOrdersCount} · Total ${orders.length}`)
+            ? `آج ${todayOrdersCount} · فعال ${activeOrdersCount}`
+            : `Today ${todayOrdersCount} · Active ${activeOrdersCount}`)
         : '—',
       icon: <ClipboardList className="h-5 w-5 text-indigo-800 sm:h-7 sm:w-7" />,
       accentBg: 'bg-indigo-50 border-indigo-200',
       canStart: canViewDriversOrders && canEditDriversOrders,
       canOpen: canViewDriversOrders,
-    },
-    {
-      id: 'rooznamcha' as WorkspaceTab,
-      title: t.dashBtn2Title,
-      desc: t.dashBtn2Sub,
-      shortMetric: canAccessCashbook ? formatCurrencyPKR(netCashBalance) : '—',
-      metricLabel: canAccessCashbook ? formatCurrencyPKR(netCashBalance) : '—',
-      icon: <BookOpen className="h-5 w-5 text-emerald-700 sm:h-7 sm:w-7" />,
-      accentBg: 'bg-emerald-50 border-emerald-200',
-      canStart: canAccessCashbook && canEditCashbook,
-      canOpen: canAccessCashbook,
     },
     {
       id: 'bilty' as WorkspaceTab,
@@ -134,13 +123,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="wmm-dashboard-wrap flex flex-col gap-3 sm:gap-6">
-      {/* Fit-to-Screen 2x2 Interactive Counter Tiles (Open tap on card + dedicated + New button) */}
-      <div className="wmm-dashboard-grid grid grid-cols-2 gap-2.5 sm:gap-5">
+      {/* Fit-to-Screen 3-Card Counter Tiles (Drivers, Orders, Bilty) */}
+      <div className="wmm-dashboard-grid grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
         {cards.map((card) => (
           <div
             key={card.id}
             data-testid={`wmm-card-${card.id}`}
-            className="wmm-dashboard-card flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-2.5 transition-shadow hover:shadow-md sm:p-6"
+            className="wmm-dashboard-card flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 transition-shadow hover:shadow-md sm:p-6"
           >
             {!card.canOpen ? (
               <div className="flex flex-1 flex-col justify-between gap-2 p-0.5 sm:p-1">
@@ -172,7 +161,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:flex-nowrap sm:gap-3">
                     <div
-                      className={`wmm-card-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-12 sm:w-12 sm:rounded-xl ${card.accentBg}`}
+                      className={`wmm-card-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border sm:h-12 sm:w-12 sm:rounded-xl ${card.accentBg}`}
                     >
                       {card.icon}
                     </div>
@@ -187,17 +176,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </div>
                   </div>
 
-                  <h3 className="mt-2 w-full break-words text-[13px] font-bold leading-[1.95] py-0.5 tracking-tight text-slate-900 sm:mt-4 sm:text-xl sm:tracking-normal">
+                  <h3 className="mt-2 w-full break-words text-[14px] font-bold leading-[1.95] py-0.5 tracking-tight text-slate-900 sm:mt-4 sm:text-xl sm:tracking-normal">
                     {card.title}
                   </h3>
 
-                  <p className="mt-1.5 hidden text-sm leading-[1.95] text-slate-600 sm:block">
+                  <p className="mt-1 text-xs leading-[1.9] text-slate-600 sm:mt-1.5 sm:text-sm sm:leading-[1.95]">
                     {card.desc}
                   </p>
                 </button>
 
                 {card.canStart && (
-                  <div className="mt-2 border-t border-slate-100 pt-2 sm:mt-4 sm:pt-4">
+                  <div className="mt-2.5 border-t border-slate-100 pt-2.5 sm:mt-4 sm:pt-4">
                     <button
                       type="button"
                       data-testid={`wmm-new-${card.id}`}
@@ -205,7 +194,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         e.stopPropagation();
                         onNavigate(card.id, true);
                       }}
-                      className="wmm-card-new-btn flex min-h-[44px] w-full items-center justify-center gap-1 rounded-lg bg-blue-900 px-2 py-2 text-xs font-semibold leading-[1.9] text-white transition-colors hover:bg-blue-800 cursor-pointer sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+                      className="wmm-card-new-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-blue-900 px-3 py-2 text-xs font-semibold leading-[1.9] text-white transition-colors hover:bg-blue-800 cursor-pointer sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                       <span className="leading-[1.9] sm:hidden">{t.dashStartShort}</span>
@@ -218,6 +207,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         ))}
       </div>
+
+      {/* Subtle shortcut to Main Dashboard Cashbook / Khata (Rooznamcha lives on main dashboard) */}
+      {onOpenMainCashbook && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen className="h-4 w-4 shrink-0 text-emerald-700" />
+            <span className="leading-[1.9]">{t.openMainCashbookHint}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenMainCashbook}
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+          >
+            <span>{t.openMainCashbookBtn}</span>
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

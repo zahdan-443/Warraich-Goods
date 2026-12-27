@@ -8,6 +8,10 @@ import {
   X,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n';
+import {
+  applyDoubleSpaceToNewline,
+  isEndAdvanceKey,
+} from '../keyboardShortcuts';
 import { Language } from '../types';
 
 export interface WizardOption {
@@ -116,7 +120,18 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
     }
   };
 
+  const isComposingRef = useRef(false);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isEndAdvanceKey(e)) {
+      e.preventDefault();
+      if (inReview) {
+        onSave(values);
+      } else {
+        goNext();
+      }
+      return;
+    }
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey && activeStep?.type !== 'textarea' && !isMultilineText) {
       e.preventDefault();
@@ -197,12 +212,35 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                 }}
                 rows={activeStep.type === 'textarea' ? 5 : 3}
                 value={values[activeStep.key] ?? ''}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  isComposingRef.current = false;
+                }}
                 onChange={(e) => {
-                  const rawNext = e.target.value;
+                  const target = e.target;
+                  const rawNext = target.value;
+                  const prevVal = values[activeStep.key] ?? '';
+                  const nativeEvt = e.nativeEvent as InputEvent | undefined;
+                  const transformed = applyDoubleSpaceToNewline(
+                    rawNext,
+                    prevVal,
+                    target.selectionStart,
+                    { isComposing: isComposingRef.current || Boolean(nativeEvt?.isComposing) }
+                  );
                   setValues((prev) => ({
                     ...prev,
-                    [activeStep.key]: rawNext,
+                    [activeStep.key]: transformed.value,
                   }));
+                  if (transformed.transformed && transformed.caretPos !== null) {
+                    const nextCaret = transformed.caretPos;
+                    requestAnimationFrame(() => {
+                      if (inputRef.current instanceof HTMLTextAreaElement) {
+                        inputRef.current.setSelectionRange(nextCaret, nextCaret);
+                      }
+                    });
+                  }
                 }}
                 onKeyDown={handleKeyDown}
                 autoComplete="off"
@@ -272,6 +310,9 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
           {activeStep.helperText && (
             <p className="mt-2.5 text-xs text-slate-500">{activeStep.helperText}</p>
           )}
+          <p className="mt-2 hidden text-[11px] font-medium text-slate-400 sm:block">
+            {t.wizardShortcutHint}
+          </p>
 
           {activeStep.renderExtra && (
             <div className="mt-4">{activeStep.renderExtra(values, setValues)}</div>

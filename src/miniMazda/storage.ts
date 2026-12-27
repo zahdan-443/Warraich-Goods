@@ -339,7 +339,7 @@ export function createEmptyDatabase(
   };
 }
 
-function hydrateNormalizedDatabase(
+export function hydrateNormalizedDatabase(
   raw: Partial<LedgerDatabase>,
   branchId: string,
   branch?: BranchConfig | null
@@ -355,8 +355,15 @@ function hydrateNormalizedDatabase(
     ? raw.drivers.filter((d) => d && !d._deleted && !deletedDriverSet.has(d.id))
     : [];
 
+  const shouldSeedImported =
+    !branch ||
+    branch.id === WARRAICH_MINI_MAZDA_BRANCH_ID ||
+    branch.addaFlavor === 'mini_mazda';
+
   const mergedDrivers =
-    rawDrivers.length === 0 && (!raw.version || raw.version < CURRENT_SCHEMA_VERSION)
+    shouldSeedImported &&
+    rawDrivers.length === 0 &&
+    (!raw.version || raw.version < CURRENT_SCHEMA_VERSION)
       ? mergeImportedDriverSheets(rawDrivers, tombstones.drivers).merged
       : rawDrivers;
 
@@ -374,7 +381,12 @@ function hydrateNormalizedDatabase(
     version: CURRENT_SCHEMA_VERSION,
     drivers: mergedDrivers,
     orders: Array.isArray(raw.orders)
-      ? raw.orders.filter((o) => o && !o._deleted && !deletedOrderSet.has(o.id))
+      ? raw.orders
+          .filter((o) => o && !o._deleted && !deletedOrderSet.has(o.id))
+          .map((o) => ({
+            ...o,
+            status: o.status || 'new',
+          }))
       : [],
     bilties: normalizedBilties,
     rooznamcha: Array.isArray(raw.rooznamcha)
@@ -1519,3 +1531,20 @@ export async function reconcileActiveMiniMazdaBranch(): Promise<boolean> {
 
   return results.some(Boolean);
 }
+
+/**
+ * Broadcasts an updated branch-scoped register ledger so open Adda workspaces
+ * and Munshi views refresh immediately without cross-branch leakage.
+ */
+export function dispatchMiniMazdaLedgerChanged(
+  branchId: string,
+  ledger: LedgerDatabase
+): void {
+  if (typeof window === 'undefined' || !branchId) return;
+  window.dispatchEvent(
+    new CustomEvent('driverdost:mini_mazda_synced', {
+      detail: { branchId, ledger },
+    })
+  );
+}
+

@@ -348,11 +348,12 @@ describe('Warraich Mini Mazda Adda Integration', () => {
 
     expect(html).toContain('wmm-dashboard-grid');
     expect(html).not.toContain('+ New Entry');
-    for (const id of ['drivers', 'orders', 'rooznamcha', 'bilty']) {
+    for (const id of ['drivers', 'orders', 'bilty']) {
       expect(html).toContain(`data-testid="wmm-card-${id}"`);
       expect(html).toContain(`data-testid="wmm-open-${id}"`);
       expect(html).toContain(`data-testid="wmm-new-${id}"`);
     }
+    expect(html).not.toContain('data-testid="wmm-card-rooznamcha"');
     expect(html).not.toMatch(/rounded-full\s+px-2\s+py-0\.5/);
   });
 

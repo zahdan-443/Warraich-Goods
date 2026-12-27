@@ -580,6 +580,178 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
+  // 10b. Branch-Isolated Driver Register & Order Register (Head Office + Mini Mazda)
+  const branchReg = context.branchRegisters;
+  const mentionsMiniMazda = /(mini\s*mazda|منی\s*مزدا|mazda\s*adda)/i.test(lower);
+  const mentionsHeadOffice = /(head\s*office|warraich\s*goods|وڑائچ\s*گڈز|ہیڈ\s*آفس)/i.test(lower);
+  const targetBranchId: 'head' | 'warraich_mini_mazda' = mentionsMiniMazda
+    ? 'warraich_mini_mazda'
+    : 'head';
+  const branchFilter: 'all' | 'head' | 'warraich_mini_mazda' =
+    mentionsMiniMazda && !mentionsHeadOffice
+      ? 'warraich_mini_mazda'
+      : mentionsHeadOffice && !mentionsMiniMazda
+        ? 'head'
+        : 'all';
+
+  const mentionsDriverReg = /(driver\s*register|available\s*driver|ڈرائیور\s*رجسٹر|dastiyab\s*gari|mini\s*mazda\s*driver|head\s*office\s*driver)/i.test(lower) ||
+    ((mentionsMiniMazda || mentionsHeadOffice) && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
+  const mentionsOrderReg = /(order\s*register|pending\s*order|active\s*order|delivered\s*order|آرڈر\s*رجسٹر|mini\s*mazda\s*order|head\s*office\s*order)/i.test(lower) ||
+    ((mentionsMiniMazda || mentionsHeadOffice) && /(order|آرڈر)/i.test(lower));
+  const isRegWrite = /(add|new|log|register|create|update|change|mark|set|assign|شامل|درج|نیا|اپڈیٹ|تبدیل|لکھ)/i.test(lower);
+
+  if (mentionsDriverReg && isRegWrite && !isWritingOrAnalysis) {
+    const isUpdate = /(update|change|mark|set|اپڈیٹ|تبدیل)/i.test(lower);
+    const phone = extractPhone(text);
+    const vehicleNo = extractVehicleNo(text);
+    const statusMatch = lower.match(/\b(available|loaded|dispatched)\b/i);
+    const matchedDriver = isUpdate && branchReg
+      ? branchReg.drivers.find(
+          (d) =>
+            (branchFilter === 'all' || d.branchId === branchFilter) &&
+            ((vehicleNo && d.gariNumber.toUpperCase() === vehicleNo) ||
+              (d.driverName && lower.includes(d.driverName.toLowerCase())))
+        )
+      : undefined;
+    const effectiveBranch = matchedDriver?.branchId || targetBranchId;
+    const statusVal = statusMatch
+      ? statusMatch[1].replace(/\b\w/g, (c) => c.toUpperCase())
+      : matchedDriver?.status || 'Available';
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'branch_driver_upsert',
+      title: matchedDriver
+        ? pick('Update Branch Driver Entry', 'برانچ ڈرائیور اپڈیٹ کریں', 'Branch Driver Update')
+        : pick('Add to Driver Register', 'ڈرائیور رجسٹر میں شامل کریں', 'Driver Register Entry'),
+      fields: {
+        branchId: effectiveBranch,
+        ...(matchedDriver ? { id: matchedDriver.id } : {}),
+        driverName: matchedDriver?.driverName || extractPartyName(text) || '',
+        driverPhone: phone || matchedDriver?.driverPhone || '',
+        gariNumber: vehicleNo || matchedDriver?.gariNumber || '',
+        gariFeet: matchedDriver?.gariFeet || '',
+        city: matchedDriver?.city || '',
+        weight: extractWeight(text) || matchedDriver?.weight || '',
+        status: statusVal,
+        date: matchedDriver?.date || getTodayIso(),
+        notes: matchedDriver?.notes || ''
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        `I drafted a Driver Register ${matchedDriver ? 'update' : 'entry'} for ${effectiveBranch === 'warraich_mini_mazda' ? 'Warraich Mini Mazda' : 'Warraich Goods (Head Office)'}. Review and tap Confirm & Save.`,
+        `ڈرائیور رجسٹر (${effectiveBranch === 'warraich_mini_mazda' ? 'وڑائچ منی مزدا' : 'وڑائچ گڈز ہیڈ آفس'}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
+        `Driver Register (${effectiveBranch === 'warraich_mini_mazda' ? 'Mini Mazda' : 'Head Office'}) ka card tayyar hai. Check kar ke save karein.`
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  if (mentionsOrderReg && isRegWrite && !isWritingOrAnalysis) {
+    const isUpdate = /(update|change|mark|set|status|اپڈیٹ|تبدیل)/i.test(lower);
+    const route = extractRouteCities(text);
+    const fare = extractAmount(text);
+    const phone = extractPhone(text);
+    const statusMatch = lower.match(/\b(new|assigned|loaded|dispatched|delivered|cancelled)\b/i);
+    const matchedOrder = isUpdate && branchReg
+      ? branchReg.orders.find(
+          (o) =>
+            (branchFilter === 'all' || o.branchId === branchFilter) &&
+            o.customerName &&
+            lower.includes(o.customerName.toLowerCase())
+        )
+      : undefined;
+    const effectiveBranch = matchedOrder?.branchId || targetBranchId;
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'branch_order_upsert',
+      title: matchedOrder
+        ? pick('Update Branch Order Entry', 'برانچ آرڈر اپڈیٹ کریں', 'Branch Order Update')
+        : pick('Add to Order Register', 'آرڈر رجسٹر میں شامل کریں', 'Order Register Entry'),
+      fields: {
+        branchId: effectiveBranch,
+        ...(matchedOrder ? { id: matchedOrder.id } : {}),
+        customerName: matchedOrder?.customerName || extractPartyName(text) || '',
+        customerMobile: phone || matchedOrder?.customerMobile || '',
+        pickupLocation: route.origin || matchedOrder?.pickupLocation || 'Samundri',
+        dropoffLocation: route.destination || matchedOrder?.dropoffLocation || '',
+        goodsType: matchedOrder?.goodsType || '',
+        weight: extractWeight(text) || matchedOrder?.weight || '',
+        requiredVehicleSize: matchedOrder?.requiredVehicleSize || '',
+        estimateFare: fare || matchedOrder?.estimateFare || 0,
+        status: statusMatch ? statusMatch[1].toLowerCase() : matchedOrder?.status || 'new',
+        assignedDriverName: matchedOrder?.assignedDriverName || '',
+        assignedGariNumber: matchedOrder?.assignedGariNumber || '',
+        linkedBiltyNo: matchedOrder?.linkedBiltyNo || '',
+        date: matchedOrder?.date || getTodayIso(),
+        notes: matchedOrder?.notes || ''
+      },
+      status: 'pending'
+    };
+    return {
+      reply: pick(
+        `I drafted an Order Register ${matchedOrder ? 'update' : 'entry'} for ${effectiveBranch === 'warraich_mini_mazda' ? 'Warraich Mini Mazda' : 'Warraich Goods (Head Office)'}. Review and tap Confirm & Save.`,
+        `آرڈر رجسٹر (${effectiveBranch === 'warraich_mini_mazda' ? 'وڑائچ منی مزدا' : 'وڑائچ گڈز ہیڈ آفس'}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
+        `Order Register (${effectiveBranch === 'warraich_mini_mazda' ? 'Mini Mazda' : 'Head Office'}) ka card tayyar hai. Check kar ke save karein.`
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  if (branchReg && (mentionsDriverReg || mentionsOrderReg) && !isWritingOrAnalysis) {
+    const out: string[] = [];
+    if (mentionsDriverReg) {
+      const wantAvail = /(available|dastiyab|free|دستیاب)/i.test(lower);
+      const list = branchReg.drivers.filter(
+        (d) =>
+          (branchFilter === 'all' || d.branchId === branchFilter) &&
+          (!wantAvail || d.status === 'Available')
+      );
+      out.push(
+        list.length > 0
+          ? `Driver Register (${list.length}):\n` +
+              list
+                .slice(0, 20)
+                .map((d) => `• [${d.branchLabel}] ${d.driverName || '—'} · ${d.gariNumber || '—'} (${d.gariFeet || '—'}) · ${d.city || '—'} [${d.status}]${d.driverPhone ? ` · ${d.driverPhone}` : ''}`)
+                .join('\n')
+          : pick('No matching drivers found in the selected branch register.', 'منتخب برانچ کے ڈرائیور رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Driver Register mein koi record nahi mila.')
+      );
+    }
+    if (mentionsOrderReg) {
+      const wantPending = /(pending|active|new|open|بقایا|فعال)/i.test(lower);
+      const wantDelivered = /(delivered|مکمل)/i.test(lower);
+      const list = branchReg.orders.filter(
+        (o) =>
+          (branchFilter === 'all' || o.branchId === branchFilter) &&
+          (!wantPending || !['delivered', 'cancelled'].includes(o.status)) &&
+          (!wantDelivered || o.status === 'delivered')
+      );
+      out.push(
+        list.length > 0
+          ? `Order Register (${list.length}):\n` +
+              list
+                .slice(0, 20)
+                .map((o) => `• [${o.branchLabel}] ${o.customerName || '—'} | ${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'} | ${o.goodsType || '—'} | PKR ${o.estimateFare.toLocaleString()} [${o.status}]${o.linkedBiltyNo ? ` · Bilty #${o.linkedBiltyNo}` : ''}`)
+                .join('\n')
+          : pick('No matching orders found in the selected branch register.', 'منتخب برانچ کے آرڈر رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Order Register mein koi record nahi mila.')
+      );
+    }
+    return {
+      reply: out.join('\n\n'),
+      detectedLang: lang,
+      proposals: [],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
   // 11. Add Vehicle / Driver offline proposal
   if (/(vehicle|truck|gari|گاڑی)/i.test(lower) && /(add|register|new|save|شامل|نئی)/i.test(lower)) {
     const proposal: MunshiActionProposal = {

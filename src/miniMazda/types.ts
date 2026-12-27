@@ -10,6 +10,13 @@ export type WorkspaceTab =
 
 export type WeightUnit = 'Tons' | 'Mann' | 'Kg';
 export type DriverStatus = 'Available' | 'Loaded' | 'Dispatched';
+export type OrderStatus =
+  | 'new'
+  | 'assigned'
+  | 'loaded'
+  | 'dispatched'
+  | 'delivered'
+  | 'cancelled';
 export type PaymentType = 'To-Pay' | 'Paid';
 export type RooznamchaType = 'income' | 'expense';
 
@@ -41,6 +48,14 @@ export interface OrderEntry {
   pickupLocation: string;
   dropoffLocation: string;
   estimateFare: number;
+  status?: OrderStatus;
+  requiredVehicleSize?: string;
+  assignedDriverId?: string;
+  assignedDriverName?: string;
+  assignedGariNumber?: string;
+  assignedDriverPhone?: string;
+  linkedBiltyNo?: string;
+  linkedBiltyId?: string;
   notes: string;
   updatedAt: number;
   _deleted?: boolean;
@@ -130,6 +145,7 @@ export interface AddaSettings {
 
 export type PdfFolderCategory =
   | 'Driver_Lists'
+  | 'Order_Lists'
   | 'Bilty_Receipts'
   | 'Rooznamcha_Reports';
 

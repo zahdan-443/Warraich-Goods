@@ -65,6 +65,7 @@ import {
   type SpeechSessionHandle
 } from '../../munshi/speech';
 import {
+  buildBranchRegistersSnapshot,
   buildKhataSnapshotFromLocalStores,
   buildMunshiContextSnapshot,
   createMunshiId,
@@ -333,11 +334,14 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       void handleSyncNow(true);
     };
     const onOffline = () => setIsOnline(false);
+    const onBranchRegisterSynced = () => setKhataVersion((v) => v + 1);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('driverdost:mini_mazda_synced', onBranchRegisterSynced);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('driverdost:mini_mazda_synced', onBranchRegisterSynced);
       speechRef.current?.stop();
       stopSpeaking();
       abortRef.current?.abort();
@@ -384,6 +388,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const khataSummary = useMemo(() => buildKhataSnapshotFromLocalStores(), [khataVersion, bilties.length, orders.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const branchRegisters = useMemo(() => buildBranchRegistersSnapshot(), [khataVersion]);
 
   const buildInput: BuildContextInput = useMemo(
     () => ({
@@ -400,9 +406,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       memories,
       websiteSnapshots,
       khataSummary,
+      branchRegisters,
       googleConnected
     }),
-    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, memories, websiteSnapshots, khataSummary, googleConnected]
+    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, memories, websiteSnapshots, khataSummary, branchRegisters, googleConnected]
   );
 
   if (!authorized) {

@@ -37,6 +37,7 @@ export interface ParsedDriveError {
 export interface DriveFolderTree {
   rootId: string;
   driverListsId: string;
+  orderListsId?: string;
   biltyReceiptsId: string;
   rooznamchaReportsId: string;
   dataBackupsId: string;
@@ -228,9 +229,10 @@ export async function ensureFolderHierarchy(
   const safeName = rootFolderName.trim() || 'Warraich Mini Mazda Goods';
   const rootId = await findOrCreateFolder(token, safeName);
 
-  const [driverListsId, biltyReceiptsId, rooznamchaReportsId, dataBackupsId] =
+  const [driverListsId, orderListsId, biltyReceiptsId, rooznamchaReportsId, dataBackupsId] =
     await Promise.all([
       findOrCreateFolder(token, 'Driver_Lists', rootId),
+      findOrCreateFolder(token, 'Order_Lists', rootId),
       findOrCreateFolder(token, 'Bilty_Receipts', rootId),
       findOrCreateFolder(token, 'Rooznamcha_Reports', rootId),
       findOrCreateFolder(token, 'Data_Backups', rootId),
@@ -239,6 +241,7 @@ export async function ensureFolderHierarchy(
   return {
     rootId,
     driverListsId,
+    orderListsId,
     biltyReceiptsId,
     rooznamchaReportsId,
     dataBackupsId,
@@ -335,6 +338,7 @@ export async function uploadPdfBlobToDrive(
 ): Promise<DriveFileItem> {
   const folderMap: Record<PdfFolderCategory, string> = {
     Driver_Lists: tree.driverListsId,
+    Order_Lists: tree.orderListsId || tree.driverListsId,
     Bilty_Receipts: tree.biltyReceiptsId,
     Rooznamcha_Reports: tree.rooznamchaReportsId,
   };
@@ -361,6 +365,7 @@ export async function listAllAddaDriveFiles(
   const folders: Array<{ id: string; label: string }> = [
     { id: tree.biltyReceiptsId, label: 'Bilty_Receipts' },
     { id: tree.driverListsId, label: 'Driver_Lists' },
+    ...(tree.orderListsId ? [{ id: tree.orderListsId, label: 'Order_Lists' }] : []),
     { id: tree.rooznamchaReportsId, label: 'Rooznamcha_Reports' },
     { id: tree.dataBackupsId, label: 'Data_Backups' },
   ];

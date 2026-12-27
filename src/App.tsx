@@ -62,6 +62,14 @@ import {
   resolveEffectivePermissions
 } from './utils/authUtils';
 import { clearDriveAccessToken } from './miniMazda/driveAuth';
+import type { HeadOfficeOrderBiltyPrefill } from './miniMazda/orderMatch';
+import {
+  dispatchMiniMazdaLedgerChanged,
+  loadLedgerFromIndexedDb,
+  saveLedgerToIndexedDb,
+  syncMiniMazdaRecordToFirestore
+} from './miniMazda/storage';
+import { normalizeOrderStatus } from './miniMazda/orderMatch';
 import {
   DEFAULT_SAMUNDRI_BRANCH,
   DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
@@ -457,6 +465,46 @@ export default function App() {
   const [verifySubSection, setVerifySubSection] = useState<'vehicle' | 'license' | 'challan' | 'history' | 'bilty'>('vehicle');
   const [biltySubTab, setBiltySubTab] = useState<'all' | 'create' | 'search'>('all');
   const [addaInitialAction, setAddaInitialAction] = useState<'create' | null>(null);
+  const [orderBiltyPrefill, setOrderBiltyPrefill] = useState<HeadOfficeOrderBiltyPrefill | null>(null);
+
+  const handleOrderLinkedToBilty = React.useCallback(
+    (branchId: string, orderId: string, biltyNo: string) => {
+      if (!branchId || !orderId || !biltyNo) return;
+      void (async () => {
+        try {
+          const branch = getCachedBranchById(branchId) || undefined;
+          const db = await loadLedgerFromIndexedDb(branchId, branch);
+          const idx = db.orders.findIndex((o) => o.id === orderId);
+          if (idx === -1) return;
+          const now = Date.now();
+          const current = db.orders[idx];
+          const currStatus = normalizeOrderStatus(current.status);
+          const updatedOrder = {
+            ...current,
+            linkedBiltyNo: biltyNo,
+            status: currStatus === 'new' ? ('assigned' as const) : currStatus,
+            updatedAt: now
+          };
+          const nextOrders = db.orders.map((o) => (o.id === orderId ? updatedOrder : o));
+          const nextDb = {
+            ...db,
+            orders: nextOrders,
+            syncMeta: {
+              ...db.syncMeta,
+              pendingChanges: db.syncMeta.pendingChanges + 1,
+              lastLocalEditAt: now
+            }
+          };
+          await saveLedgerToIndexedDb(branchId, nextDb);
+          dispatchMiniMazdaLedgerChanged(branchId, nextDb);
+          await syncMiniMazdaRecordToFirestore(branchId, 'miniMazdaOrders', updatedOrder);
+        } catch (err) {
+          console.warn('Failed linking bilty back to order:', err);
+        }
+      })();
+    },
+    []
+  );
   const [initialBiltySearch, setInitialBiltySearch] = useState<string>('');
   const [initialBiltyToken, setInitialBiltyToken] = useState<string>('');
 
@@ -2487,6 +2535,9 @@ export default function App() {
               branchPermissions={effectiveBranchPermissions}
               currentUserEmail={userEmail}
               currentUserUid={currentUid}
+              initialOrderPrefill={orderBiltyPrefill}
+              onClearOrderPrefill={() => setOrderBiltyPrefill(null)}
+              onOrderLinkedToBilty={handleOrderLinkedToBilty}
             />
           )}
 
@@ -2565,6 +2616,11 @@ export default function App() {
               onOpenBiltyAccess={isOwner ? () => {
                 pushUserActivatedBackSlot('modal:bilty-access');
                 setShowBiltyAccessModal(true);
+              } : undefined}
+              onConvertOrderToBilty={isBiltyAuthorized ? (prefill) => {
+                setOrderBiltyPrefill(prefill);
+                setBiltySubTab('create');
+                handleNavigate('bilty', 'create');
               } : undefined}
             />
           )}

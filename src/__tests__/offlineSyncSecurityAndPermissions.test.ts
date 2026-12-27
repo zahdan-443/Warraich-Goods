@@ -581,7 +581,7 @@ describe('Offline Resilience, Silent Revocation, LWW Auto-Sync & Strict Per-Staf
         rooznamcha: sampleCash,
         canViewDriversOrders: true,
         canEditDriversOrders: false,
-        canViewBilty: true,
+        canViewBilty: false,
         canCreateBilty: false,
         canAccessCashbook: false,
         canEditCashbook: false,

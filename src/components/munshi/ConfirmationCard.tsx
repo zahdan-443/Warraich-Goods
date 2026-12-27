@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import type { Language } from '../../types';
 import type { MunshiActionProposal, MunshiProposalType } from '../../munshi/types';
+import { GARI_FEET_PRESETS } from '../../miniMazda/i18n';
+import { ORDER_STATUS_FLOW } from '../../miniMazda/orderMatch';
 
 interface FieldSpec {
   key: string;
@@ -165,6 +167,91 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
         { value: 'company', label: 'Company Info' }
       ]
     }
+  ],
+  branch_driver_upsert: [
+    {
+      key: 'branchId',
+      labelEn: 'Branch / Adda',
+      labelUr: 'برانچ / اڈہ',
+      type: 'select',
+      required: true,
+      fullWidth: true,
+      options: [
+        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
+        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
+      ]
+    },
+    { key: 'driverName', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام', required: true },
+    { key: 'driverPhone', labelEn: 'Mobile Number', labelUr: 'موبائل نمبر' },
+    { key: 'gariNumber', labelEn: 'Vehicle No.', labelUr: 'گاڑی نمبر' },
+    {
+      key: 'gariFeet',
+      labelEn: 'Truck Size',
+      labelUr: 'گاڑی کا سائز',
+      type: 'select',
+      options: [
+        { value: '', label: '—' },
+        ...GARI_FEET_PRESETS.map((p) => ({ value: p, label: p }))
+      ]
+    },
+    { key: 'city', labelEn: 'City / Route', labelUr: 'شہر / روٹ' },
+    { key: 'weight', labelEn: 'Weight', labelUr: 'وزن' },
+    {
+      key: 'status',
+      labelEn: 'Status',
+      labelUr: 'اسٹیٹس',
+      type: 'select',
+      options: [
+        { value: 'Available', label: 'Available' },
+        { value: 'Loaded', label: 'Loaded' },
+        { value: 'Dispatched', label: 'Dispatched' }
+      ]
+    },
+    { key: 'date', labelEn: 'Date', labelUr: 'تاریخ' },
+    { key: 'notes', labelEn: 'Notes', labelUr: 'نوٹ', type: 'textarea', fullWidth: true }
+  ],
+  branch_order_upsert: [
+    {
+      key: 'branchId',
+      labelEn: 'Branch / Adda',
+      labelUr: 'برانچ / اڈہ',
+      type: 'select',
+      required: true,
+      fullWidth: true,
+      options: [
+        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
+        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
+      ]
+    },
+    { key: 'customerName', labelEn: 'Customer / Party Name', labelUr: 'پارٹی کا نام', required: true },
+    { key: 'customerMobile', labelEn: 'Mobile Number', labelUr: 'موبائل نمبر' },
+    { key: 'pickupLocation', labelEn: 'Pickup Location', labelUr: 'اٹھانے کی جگہ' },
+    { key: 'dropoffLocation', labelEn: 'Dropoff Location', labelUr: 'اتارنے کی جگہ', required: true },
+    { key: 'goodsType', labelEn: 'Goods Type', labelUr: 'مال کی قسم' },
+    { key: 'weight', labelEn: 'Weight', labelUr: 'وزن' },
+    {
+      key: 'requiredVehicleSize',
+      labelEn: 'Required Truck Size',
+      labelUr: 'مطلوبہ گاڑی',
+      type: 'select',
+      options: [
+        { value: '', label: '—' },
+        ...GARI_FEET_PRESETS.map((p) => ({ value: p, label: p }))
+      ]
+    },
+    { key: 'estimateFare', labelEn: 'Estimated Fare (PKR)', labelUr: 'تخمینی کرایہ', type: 'number' },
+    {
+      key: 'status',
+      labelEn: 'Order Status',
+      labelUr: 'آرڈر اسٹیٹس',
+      type: 'select',
+      options: ORDER_STATUS_FLOW.map((st) => ({ value: st, label: st.toUpperCase() }))
+    },
+    { key: 'assignedDriverName', labelEn: 'Assigned Driver', labelUr: 'مقررہ ڈرائیور' },
+    { key: 'assignedGariNumber', labelEn: 'Assigned Vehicle No.', labelUr: 'مقررہ گاڑی' },
+    { key: 'linkedBiltyNo', labelEn: 'Linked Bilty No.', labelUr: 'بلٹی نمبر' },
+    { key: 'date', labelEn: 'Date', labelUr: 'تاریخ' },
+    { key: 'notes', labelEn: 'Notes', labelUr: 'نوٹ', type: 'textarea', fullWidth: true }
   ],
   expense: [
     { key: 'date', labelEn: 'Date', labelUr: 'تاریخ', required: true },
@@ -435,6 +522,17 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
               {isUr
                 ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی · ہیڈ آفس'
                 : 'Warraich Goods Transport Company · Head Office'}
+            </p>
+          )}
+          {(proposal.type === 'branch_driver_upsert' || proposal.type === 'branch_order_upsert') && (
+            <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5 font-semibold">
+              {String(fields.branchId || 'head') === 'warraich_mini_mazda'
+                ? isUr
+                  ? 'برانچ: وڑائچ منی مزدا گڈز'
+                  : 'Branch: Warraich Mini Mazda Goods'
+                : isUr
+                  ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)'
+                  : 'Branch: Warraich Goods Transport Company (Head Office)'}
             </p>
           )}
         </div>

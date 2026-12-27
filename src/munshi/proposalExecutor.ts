@@ -1,5 +1,20 @@
 import type { BiltyRecord, Driver, KhataExpenseCategory, Vehicle } from '../types';
-import { DEFAULT_HEAD_OFFICE_BRANCH } from '../utils/branchContext';
+import {
+  DEFAULT_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID
+} from '../utils/authUtils';
+import {
+  DEFAULT_HEAD_OFFICE_BRANCH,
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+} from '../utils/branchContext';
+import {
+  dispatchMiniMazdaLedgerChanged,
+  loadLedgerFromIndexedDb,
+  saveLedgerToIndexedDb,
+  syncMiniMazdaRecordToFirestore
+} from '../miniMazda/storage';
+import { normalizeOrderStatus } from '../miniMazda/orderMatch';
+import type { DriverEntry, DriverStatus, OrderEntry, WeightUnit } from '../miniMazda/types';
 import { saveOrUpdateDailyExpense } from '../utils/khataModulesStorage';
 import {
   getLedgerAccounts,
@@ -340,6 +355,206 @@ export async function executeMunshiProposal(
       return {
         savedRefId: name,
         savedRefLabel: `Driver ${name} added to Fleet`
+      };
+    }
+
+    case 'branch_driver_upsert': {
+      const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
+      const targetBranchId =
+        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
+          ? WARRAICH_MINI_MAZDA_BRANCH_ID
+          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const targetBranch =
+        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+          ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+          : DEFAULT_HEAD_OFFICE_BRANCH;
+      const branchLabel =
+        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+          ? 'Warraich Mini Mazda'
+          : 'Warraich Goods (Head Office)';
+
+      const driverName = s('driverName');
+      const gariNumber = s('gariNumber').toUpperCase();
+      if (!driverName && !gariNumber) {
+        throw new Error('Driver name or vehicle number is required.');
+      }
+
+      const db = await loadLedgerFromIndexedDb(targetBranchId, targetBranch);
+      const existingId = s('id');
+      const now = Date.now();
+      const rawStatus = s('status', 'Available');
+      const status: DriverStatus =
+        rawStatus === 'Loaded' || rawStatus === 'Dispatched'
+          ? rawStatus
+          : 'Available';
+      const rawUnit = s('weightUnit', 'Tons');
+      const weightUnit: WeightUnit =
+        rawUnit === 'Mann' || rawUnit === 'Kg' ? rawUnit : 'Tons';
+
+      const matchIdx = existingId
+        ? db.drivers.findIndex((d) => d.id === existingId)
+        : db.drivers.findIndex(
+            (d) =>
+              (gariNumber && (d.gariNumber || '').toUpperCase() === gariNumber) ||
+              (driverName && (d.driverName || '').trim().toLowerCase() === driverName.toLowerCase())
+          );
+
+      let savedRecord: DriverEntry;
+      let nextDrivers: DriverEntry[];
+      if (matchIdx >= 0) {
+        const prev = db.drivers[matchIdx];
+        savedRecord = {
+          ...prev,
+          date: s('date', prev.date || todayIso),
+          time: s('time', prev.time || new Date().toTimeString().slice(0, 5)),
+          driverName: driverName || prev.driverName,
+          mobileNumber: s('driverPhone', prev.mobileNumber),
+          gariNumber: gariNumber || prev.gariNumber,
+          gariFeet: s('gariFeet', prev.gariFeet),
+          city: s('city', prev.city),
+          weightCapacity: s('weight', prev.weightCapacity),
+          weightUnit: editedFields.weightUnit ? weightUnit : prev.weightUnit,
+          status: editedFields.status ? status : prev.status,
+          notes: s('notes', prev.notes),
+          updatedAt: now
+        };
+        nextDrivers = db.drivers.map((d, i) => (i === matchIdx ? savedRecord : d));
+      } else {
+        savedRecord = {
+          id: existingId || `drv_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          date: s('date', todayIso),
+          time: s('time', new Date().toTimeString().slice(0, 5)),
+          driverName,
+          mobileNumber: s('driverPhone'),
+          gariNumber,
+          gariFeet: s('gariFeet'),
+          city: s('city'),
+          weightCapacity: s('weight'),
+          weightUnit,
+          status,
+          notes: s('notes'),
+          updatedAt: now
+        };
+        nextDrivers = [savedRecord, ...db.drivers];
+      }
+
+      const nextDb = {
+        ...db,
+        drivers: nextDrivers,
+        syncMeta: {
+          ...db.syncMeta,
+          pendingChanges: db.syncMeta.pendingChanges + 1,
+          lastLocalEditAt: now
+        }
+      };
+      await saveLedgerToIndexedDb(targetBranchId, nextDb);
+      dispatchMiniMazdaLedgerChanged(targetBranchId, nextDb);
+      void syncMiniMazdaRecordToFirestore(targetBranchId, 'miniMazdaDrivers', savedRecord);
+      ctx.onRefreshKhata?.();
+
+      return {
+        savedRefId: savedRecord.id,
+        savedRefLabel: `${matchIdx >= 0 ? 'Updated' : 'Added'} driver ${savedRecord.driverName || savedRecord.gariNumber} in ${branchLabel}`
+      };
+    }
+
+    case 'branch_order_upsert': {
+      const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
+      const targetBranchId =
+        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
+          ? WARRAICH_MINI_MAZDA_BRANCH_ID
+          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const targetBranch =
+        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+          ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+          : DEFAULT_HEAD_OFFICE_BRANCH;
+      const branchLabel =
+        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+          ? 'Warraich Mini Mazda'
+          : 'Warraich Goods (Head Office)';
+
+      const customerName = s('customerName');
+      const dropoffLocation = s('dropoffLocation');
+      const existingId = s('id');
+      if (!existingId && !customerName && !dropoffLocation) {
+        throw new Error('Customer name or dropoff location is required.');
+      }
+
+      const db = await loadLedgerFromIndexedDb(targetBranchId, targetBranch);
+      const now = Date.now();
+      const matchIdx = existingId
+        ? db.orders.findIndex((o) => o.id === existingId)
+        : -1;
+
+      let savedOrder: OrderEntry;
+      let nextOrders: OrderEntry[];
+      if (matchIdx >= 0) {
+        const prev = db.orders[matchIdx];
+        savedOrder = {
+          ...prev,
+          date: s('date', prev.date || todayIso),
+          customerName: customerName || prev.customerName,
+          customerMobile: s('customerMobile', prev.customerMobile),
+          goodsType: s('goodsType', prev.goodsType),
+          weight: s('weight', prev.weight),
+          pickupLocation: s('pickupLocation', prev.pickupLocation),
+          dropoffLocation: dropoffLocation || prev.dropoffLocation,
+          requiredVehicleSize: s('requiredVehicleSize', prev.requiredVehicleSize || ''),
+          estimateFare:
+            editedFields.estimateFare !== undefined
+              ? Math.max(0, n('estimateFare', prev.estimateFare))
+              : prev.estimateFare,
+          status: editedFields.status
+            ? normalizeOrderStatus(s('status'))
+            : normalizeOrderStatus(prev.status),
+          assignedDriverName: s('assignedDriverName', prev.assignedDriverName || ''),
+          assignedGariNumber: s('assignedGariNumber', prev.assignedGariNumber || '').toUpperCase(),
+          assignedDriverPhone: s('assignedDriverPhone', prev.assignedDriverPhone || ''),
+          linkedBiltyNo: s('linkedBiltyNo', prev.linkedBiltyNo || ''),
+          notes: s('notes', prev.notes),
+          updatedAt: now
+        };
+        nextOrders = db.orders.map((o, i) => (i === matchIdx ? savedOrder : o));
+      } else {
+        savedOrder = {
+          id: existingId || `ord_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          date: s('date', todayIso),
+          customerName: customerName || 'Walk-in Party',
+          customerMobile: s('customerMobile'),
+          goodsType: s('goodsType'),
+          weight: s('weight'),
+          pickupLocation: s('pickupLocation', 'Samundri'),
+          dropoffLocation,
+          requiredVehicleSize: s('requiredVehicleSize') || undefined,
+          estimateFare: Math.max(0, n('estimateFare', 0)),
+          status: normalizeOrderStatus(s('status', 'new')),
+          assignedDriverName: s('assignedDriverName') || undefined,
+          assignedGariNumber: s('assignedGariNumber').toUpperCase() || undefined,
+          assignedDriverPhone: s('assignedDriverPhone') || undefined,
+          linkedBiltyNo: s('linkedBiltyNo') || undefined,
+          notes: s('notes'),
+          updatedAt: now
+        };
+        nextOrders = [savedOrder, ...db.orders];
+      }
+
+      const nextDb = {
+        ...db,
+        orders: nextOrders,
+        syncMeta: {
+          ...db.syncMeta,
+          pendingChanges: db.syncMeta.pendingChanges + 1,
+          lastLocalEditAt: now
+        }
+      };
+      await saveLedgerToIndexedDb(targetBranchId, nextDb);
+      dispatchMiniMazdaLedgerChanged(targetBranchId, nextDb);
+      void syncMiniMazdaRecordToFirestore(targetBranchId, 'miniMazdaOrders', savedOrder);
+      ctx.onRefreshKhata?.();
+
+      return {
+        savedRefId: savedOrder.id,
+        savedRefLabel: `${matchIdx >= 0 ? 'Updated' : 'Added'} order for ${savedOrder.customerName} in ${branchLabel}`
       };
     }
 
