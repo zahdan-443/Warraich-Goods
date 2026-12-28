@@ -323,7 +323,8 @@ service cloud.firestore {
                       isOwner() &&
                       resource != null &&
                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt']) &&
-                      request.resource.data.status == 'deleted'
+                      request.resource.data.status == 'deleted' &&
+                      (!('completedAt' in request.resource.data) || (request.resource.data.completedAt is string && request.resource.data.completedAt.size() <= 64))
                     ) ||
                     (
                       isVerifiedCaller() &&
@@ -434,7 +435,7 @@ service cloud.firestore {
                                      isBranchOwner(branchId) &&
                                      emailKey != callerEmailLower() &&
                                      request.resource.data.presetRole in ['branch_manager', 'munshi', 'accountant', 'viewer'] &&
-                                     (!('permissions' in request.resource.data) || request.resource.data.permissions.manageBranchStaff == false)
+                                     (!('permissions' in request.resource.data) || !('manageBranchStaff' in request.resource.data.permissions) || request.resource.data.permissions.manageBranchStaff == false)
                                    )
                                  );
         allow delete: if isOwner() ||
@@ -454,23 +455,33 @@ service cloud.firestore {
         allow create: if (hasBranchBiltyWrite(branchId) || hasBranchAddaBillManager(branchId)) &&
                          counterId in ['bilty', 'bill'] &&
                          request.resource.data.keys().hasOnly(['branchId', 'nextSeq', 'currentValue', 'value', 'updatedAt']) &&
-                         (!('nextSeq' in request.resource.data) || (request.resource.data.nextSeq is int && request.resource.data.nextSeq >= 1));
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId) &&
+                         (!('nextSeq' in request.resource.data) || (request.resource.data.nextSeq is int && request.resource.data.nextSeq >= 1)) &&
+                         (!('currentValue' in request.resource.data) || (request.resource.data.currentValue is int && request.resource.data.currentValue >= 0)) &&
+                         (!('value' in request.resource.data) || (request.resource.data.value is int && request.resource.data.value >= 0));
         allow update: if (hasBranchBiltyWrite(branchId) || hasBranchAddaBillManager(branchId)) &&
                          counterId in ['bilty', 'bill'] &&
                          request.resource.data.keys().hasOnly(['branchId', 'nextSeq', 'currentValue', 'value', 'updatedAt']) &&
-                         (!('nextSeq' in request.resource.data) || !('nextSeq' in resource.data) || (request.resource.data.nextSeq is int && request.resource.data.nextSeq > resource.data.nextSeq));
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId) &&
+                         (!('nextSeq' in request.resource.data) || !('nextSeq' in resource.data) || (request.resource.data.nextSeq is int && request.resource.data.nextSeq > resource.data.nextSeq)) &&
+                         (!('currentValue' in request.resource.data) || (request.resource.data.currentValue is int && request.resource.data.currentValue >= 0)) &&
+                         (!('value' in request.resource.data) || (request.resource.data.value is int && request.resource.data.value >= 0));
         allow delete: if isOwner();
       }
 
       // Branch-scoped Bilty documents (new canonical `bilties` + transitional `biltiesDocs`)
       match /bilties/{docId} {
         allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchBiltyWrite(branchId);
+        allow create, update: if hasBranchBiltyWrite(branchId) &&
+                                 isValidId(docId) &&
+                                 (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
         allow delete: if hasBranchBiltyDelete(branchId);
       }
       match /biltiesDocs/{docId} {
         allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchBiltyWrite(branchId);
+        allow create, update: if hasBranchBiltyWrite(branchId) &&
+                                 isValidId(docId) &&
+                                 (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
         allow delete: if hasBranchBiltyDelete(branchId);
       }
 
@@ -509,7 +520,9 @@ service cloud.firestore {
 
       match /adda_parties/{partyId} {
         allow read: if hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchAddaWrite(branchId);
+        allow create, update: if hasBranchAddaWrite(branchId) &&
+                                 isValidId(partyId) &&
+                                 (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
         allow delete: if hasBranchAddaBillManager(branchId);
       }
 

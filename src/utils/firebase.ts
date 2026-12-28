@@ -1,5 +1,4 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -54,41 +53,6 @@ const firebaseConfig = isGithubPages
     };
 
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-
-export const resolveOptionalAppCheckSiteKey = (rawKey?: unknown): string | null => {
-  if (typeof rawKey !== 'string') return null;
-  const trimmed = rawKey.trim();
-  if (!trimmed || trimmed === 'undefined' || trimmed === 'null') return null;
-  return trimmed;
-};
-
-export const appCheck: AppCheck | null = (() => {
-  if (typeof window === 'undefined') return null;
-  const siteKey = resolveOptionalAppCheckSiteKey(import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY);
-  // Local development without a site key must keep working: App Check is
-  // simply inactive until Zahdan registers the web app in the Firebase
-  // Console (App Check > reCAPTCHA v3) and sets the site key secret.
-  // See docs/SECURITY_PHASE3A.md. Never hardcode a site key here.
-  if (!siteKey) return null;
-  try {
-    const debugToken = resolveOptionalAppCheckSiteKey(
-      import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN
-    );
-    if (debugToken) {
-      // Local/emulator debugging only; register this token in the Firebase
-      // Console (App Check > Manage debug tokens). Never set in production.
-      (window as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN =
-        debugToken;
-    }
-    return initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(siteKey),
-      isTokenAutoRefreshEnabled: true
-    });
-  } catch (err) {
-    console.warn('[Firebase] App Check initialization notice:', err);
-    return null;
-  }
-})();
 
 export const auth = getAuth(app);
 

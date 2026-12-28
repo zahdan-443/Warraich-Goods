@@ -17,8 +17,8 @@ export interface FirebaseConfigType {
 /**
  * Official public Firebase Web configuration for GitHub Pages and Android production.
  * NOTE: Firebase Web API keys are public client project identifiers, NOT secrets.
- * Protect quota and abuse using Google Cloud API Key restrictions (HTTP referrers / Android SHA-1),
- * Firebase App Check (VITE_FIREBASE_APPCHECK_SITE_KEY), and strict Firestore security rules.
+ * Protect quota and abuse using Google Cloud API Key restrictions (HTTP referrers / Android SHA-1)
+ * and strict Firestore security rules.
  */
 export const WARRAICH_GOODS_CONFIG: FirebaseConfigType = {
   projectId: 'warraich-goods',

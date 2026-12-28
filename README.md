@@ -150,7 +150,6 @@ VITE_FIREBASE_APP_ID=your_firebase_app_id
 
 # Optional
 VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
-VITE_FIREBASE_APPCHECK_SITE_KEY=your_recaptcha_v3_site_key
 VITE_FUEL_API_URL=https://your-api.example.com/fuel-prices
 ```
 
@@ -167,9 +166,9 @@ npm run validate
 npm run pipeline
 ```
 
-> **Phase 3a security (2026-12-28):** verified-email owner/branch gating, verified-only account-deletion requests, App Check secret wiring, no Creator cross-user personal-data read, and unguessable bilty verification tokens are documented in [`docs/SECURITY_PHASE3A.md`](docs/SECURITY_PHASE3A.md), including the manual Firebase Console steps.
+> **Phase 3a security (2026-12-28):** verified-email owner/branch gating, verified-only account-deletion requests, no Creator cross-user personal-data read, and unguessable bilty verification tokens are documented in [`docs/SECURITY_PHASE3A.md`](docs/SECURITY_PHASE3A.md). Web reCAPTCHA v3 App Check was removed per owner decision.
 >
-> **Firebase security & API key hardening:** Restrict the browser API key in Google Cloud Console by HTTP referrers (`zahdan-443.github.io/*`, `warraichgoods.eu.cc/*`, and `localhost/*`), restrict Android keys by package name + SHA-1 (`com.warraichgoods.driverdost`), enable **Firebase App Check** (reCAPTCHA v3 / Play Integrity), and keep `firestore.rules` deployed. Never commit private keystores or service account credentials.
+> **Firebase security & API key hardening:** Restrict the browser API key in Google Cloud Console by HTTP referrers (`zahdan-443.github.io/*`, `warraichgoods.eu.cc/*`, and `localhost/*`), restrict Android keys by package name + SHA-1 (`com.warraichgoods.driverdost`), and keep `firestore.rules` deployed. Never commit private keystores or service account credentials.
 
 ---
 

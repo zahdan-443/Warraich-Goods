@@ -15,7 +15,6 @@ import {
   resolveCustomFuelApiUrl,
   DEFAULT_CUSTOM_FUEL_API_URL
 } from '../utils/fuelPrice';
-import { appCheck, resolveOptionalAppCheckSiteKey } from '../utils/firebase';
 import { getPakistanDateKey, msUntilNextPakistanMidnight } from '../utils/dateUtils';
 
 describe('Live Pakistan Fuel Prices Multi-Provider Sync', () => {
@@ -280,15 +279,6 @@ describe('Live Pakistan Fuel Prices Multi-Provider Sync', () => {
     expect(live.isFallback).toBe(false);
     expect(live.diesel).toBe('360.00');
     expect(fetchedUrls.some((u) => u.includes('eklitre.pk'))).toBe(true);
-  });
-
-  it('skips Firebase App Check initialization when VITE_FIREBASE_APPCHECK_SITE_KEY is empty or missing', () => {
-    expect(resolveOptionalAppCheckSiteKey(undefined)).toBeNull();
-    expect(resolveOptionalAppCheckSiteKey('')).toBeNull();
-    expect(resolveOptionalAppCheckSiteKey('   ')).toBeNull();
-    expect(resolveOptionalAppCheckSiteKey('undefined')).toBeNull();
-    expect(resolveOptionalAppCheckSiteKey('null')).toBeNull();
-    expect(appCheck).toBeNull();
   });
 
   it('prefers eklitre.pk/v2/latest and bypasses older cached effectiveDate from previous app version', async () => {

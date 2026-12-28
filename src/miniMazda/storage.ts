@@ -928,6 +928,7 @@ export async function syncMiniMazdaNextBiltyNumberToFirestore(
     await setDoc(
       ref,
       {
+        branchId,
         nextBiltyNumber: Math.max(1, Math.trunc(Number(nextBiltyNumber) || 300)),
         updatedAt,
       },

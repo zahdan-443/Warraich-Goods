@@ -27,30 +27,15 @@ by this pull request.
    receipt), or the user submits in-app while signed in. The verified
    Creator can still read/process the deletion queue.
 
-3. **App Check wiring (no secrets in code).**
-   The client initializes reCAPTCHA v3 App Check only when
-   `VITE_FIREBASE_APPCHECK_SITE_KEY` is present, so local development
-   without a key keeps working (App Check inactive).
-   Optional `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` is for local debugging only.
-   - **Manual step for Zahdan (GitHub workflows):** the Muse GitHub App
-     integration cannot edit `.github/workflows/*` (403), so add this exact
-     env line next to `VITE_FIREBASE_MEASUREMENT_ID` in
-     `.github/workflows/deploy.yml` (2 places), `.github/workflows/ci.yml`
-     (2 places) and `.github/workflows/build-apk.yml` (1 place):
-
-     ```
-     VITE_FIREBASE_APPCHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APPCHECK_SITE_KEY }}
-     ```
-
-     Until then builds simply run without App Check (inactive, not broken).
-   - **Manual step for Zahdan (Firebase Console):** App Check → register
-     the web app with reCAPTCHA v3 (add the site domains:
-     `zahdan-443.github.io`, `warraichgoods.eu.cc`, `localhost` for dev),
-     copy the site key into the GitHub repository secret
-     `VITE_FIREBASE_APPCHECK_SITE_KEY`, redeploy, watch App Check metrics
-     in monitor mode first, and only then enable enforcement for Firestore
-     (enforcing before the key is live in all builds would block users).
-     Android Play Integrity registration is a separate console step.
+3. **Web reCAPTCHA v3 App Check removed (owner decision).**
+   The `firebase/app-check` (`ReCaptchaV3Provider`) initialization,
+   `VITE_FIREBASE_APPCHECK_SITE_KEY`, `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN`,
+   and the 5 workflow env lines were removed from the repository so the
+   web app and Android WebView no longer load or depend on reCAPTCHA v3.
+   - Optional follow-up: disable the reCAPTCHA API in Google Cloud Console
+     if enabled earlier and remove any unused `VITE_FIREBASE_APPCHECK_SITE_KEY`
+     GitHub secret. Android Play Integrity can still be configured separately
+     in Firebase Console if needed later.
 
 4. **Privacy contradiction resolved by tightening rules.**
    Investigation: the only client use of Creator cross-user personal read
@@ -78,8 +63,8 @@ by this pull request.
      (`warraichgoods.eu.cc`) to resolve `&t=` tokens, then retire legacy
      number-keyed public docs (or require a second factor such as phone
      last-4) once printed legacy QR codes age out. Until then, sequential
-     legacy numbers remain enumerable by direct Firestore calls — App Check
-     enforcement (step 3) is the main mitigation.
+     legacy numbers remain enumerable by direct Firestore calls until
+     legacy docs are retired.
 
 ## Deploy order after approval
 
@@ -89,8 +74,7 @@ by this pull request.
    Playground: unauthenticated deletion create = deny; verified self
    deletion create = allow; Creator read of another user's
    `users/{uid}` = deny; token doc get = allow, list = deny.
-3. Complete the App Check console step above in monitor mode before
-   enforcing.
+3. Disable the reCAPTCHA API in Google Cloud Console if unused.
 4. Smoke-test: guest mode opens without login; verified owner sees bilty/
    Adda/Munshi; cached-email-only device sees guest mode; new bilty QR
    contains `&t=` and verifies; old bilty number still verifies.

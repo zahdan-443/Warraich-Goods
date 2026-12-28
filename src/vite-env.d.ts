@@ -11,8 +11,6 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string;
   readonly VITE_FIREBASE_DATABASE_ID?: string;
-  readonly VITE_FIREBASE_APPCHECK_SITE_KEY?: string;
-  readonly VITE_FIREBASE_APPCHECK_DEBUG_TOKEN?: string;
   readonly VITE_FUEL_API_URL?: string;
   readonly VITE_STORE_BUILD?: string;
 }
