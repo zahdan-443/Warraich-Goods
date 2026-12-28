@@ -28,11 +28,21 @@ by this pull request.
    Creator can still read/process the deletion queue.
 
 3. **App Check wiring (no secrets in code).**
-   GitHub workflows (`deploy.yml`, `ci.yml`, `build-apk.yml`) now pass
-   `VITE_FIREBASE_APPCHECK_SITE_KEY` from repository secrets; the client
-   already initializes reCAPTCHA v3 App Check only when that key is present,
-   so local development without a key keeps working (App Check inactive).
+   The client initializes reCAPTCHA v3 App Check only when
+   `VITE_FIREBASE_APPCHECK_SITE_KEY` is present, so local development
+   without a key keeps working (App Check inactive).
    Optional `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` is for local debugging only.
+   - **Manual step for Zahdan (GitHub workflows):** the Muse GitHub App
+     integration cannot edit `.github/workflows/*` (403), so add this exact
+     env line next to `VITE_FIREBASE_MEASUREMENT_ID` in
+     `.github/workflows/deploy.yml` (2 places), `.github/workflows/ci.yml`
+     (2 places) and `.github/workflows/build-apk.yml` (1 place):
+
+     ```
+     VITE_FIREBASE_APPCHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APPCHECK_SITE_KEY }}
+     ```
+
+     Until then builds simply run without App Check (inactive, not broken).
    - **Manual step for Zahdan (Firebase Console):** App Check → register
      the web app with reCAPTCHA v3 (add the site domains:
      `zahdan-443.github.io`, `warraichgoods.eu.cc`, `localhost` for dev),
