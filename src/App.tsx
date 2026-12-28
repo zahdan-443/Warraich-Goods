@@ -464,7 +464,6 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [activeTab]);
 
-  const [verifySubSection, setVerifySubSection] = useState<'vehicle' | 'license' | 'challan' | 'history' | 'bilty'>('vehicle');
   const [biltySubTab, setBiltySubTab] = useState<'all' | 'create' | 'search'>('all');
   const [addaInitialAction, setAddaInitialAction] = useState<'create' | null>(null);
   const [orderBiltyPrefill, setOrderBiltyPrefill] = useState<HeadOfficeOrderBiltyPrefill | null>(null);
@@ -573,7 +572,6 @@ export default function App() {
     if (paramPage === 'verify' || paramBilty || paramToken) {
       resolvedInitialTab = 'verify';
       setActiveTab('verify');
-      setVerifySubSection('bilty');
       if (paramBilty) {
         setInitialBiltySearch(paramBilty.trim());
       }
@@ -683,9 +681,6 @@ export default function App() {
       setActiveTab('home');
       syncHistoryGuard('home', 'replace');
       return;
-    }
-    if (subSection && ['vehicle', 'license', 'challan', 'history', 'bilty'].includes(subSection)) {
-      setVerifySubSection(subSection as any);
     }
     if (newTab === 'bilty' && subSection) {
       if (subSection === 'create') setBiltySubTab('create');
@@ -2313,10 +2308,10 @@ export default function App() {
       subtitleUr: 'سرکاری فیول ریٹ ریکارڈ'
     },
     verify: {
-      title: 'Verification Center',
-      titleUr: 'گاڑی و لائسنس تصدیق',
-      subtitle: 'Vehicles, Licenses, Challans & Document QR',
-      subtitleUr: 'آن لائن تصدیقی پورٹل'
+      title: 'Document Verification',
+      titleUr: 'دستاویز تصدیق',
+      subtitle: 'Verify Consignment Documents (QR & No)',
+      subtitleUr: 'کیو آر اور نمبر کے ذریعے تصدیق'
     },
     map: {
       title: 'Route Weather & Map',
@@ -2568,10 +2563,6 @@ export default function App() {
           {activeTab === 'verify' && (
             <VerifyView
               lang={lang}
-              onNavigate={handleNavigate}
-              vehicles={vehicles}
-              drivers={drivers}
-              initialSection={verifySubSection}
               initialBiltyNo={initialBiltySearch}
               initialBiltyToken={initialBiltyToken}
             />

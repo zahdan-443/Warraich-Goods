@@ -154,6 +154,14 @@ const QuickActionButton: React.FC<{
         className={commonClasses}
       >
         {innerContent}
+        {external && (
+          <span
+            aria-hidden="true"
+            className="absolute top-2 end-2 w-6 h-6 rounded-full bg-white/95 dark:bg-[#1a1c22]/95 border border-[#e4e1cf] dark:border-[#2d313b] shadow-2xs flex items-center justify-center text-[#4a5e38] dark:text-emerald-400"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+          </span>
+        )}
       </a>
     );
   }
@@ -172,13 +180,14 @@ const QuickActionButton: React.FC<{
 };
 
 const EnglishCompactActionButton: React.FC<{
-  onClick: () => void;
+  onClick?: () => void;
   imgSrc: string;
   fallbackIcon: React.ReactNode;
   fallbackBgClass: string;
   title: string;
   subtitle: string;
   href?: string;
+  external?: boolean;
   highlight?: boolean;
 }> = ({
   onClick,
@@ -188,16 +197,25 @@ const EnglishCompactActionButton: React.FC<{
   title,
   subtitle,
   href,
+  external = false,
   highlight = false,
 }) => {
   const cardClasses = `w-full min-h-[124px] sm:min-h-[144px] bg-white dark:bg-[#1a1c22] border ${
     highlight
       ? 'border-[#8b9d77]/55 dark:border-emerald-700/60 shadow-2xs'
       : 'border-[#e4e1cf] dark:border-[#2d313b] shadow-2xs'
-  } hover:border-[#8b9d77] dark:hover:border-emerald-500 hover:shadow-sm active:scale-[0.96] transition-all duration-150 cursor-pointer rounded-2xl px-2 py-2.5 sm:p-3 flex flex-col items-center justify-between gap-2 text-center group no-underline select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b9d77]`;
+  } hover:border-[#8b9d77] dark:hover:border-emerald-500 hover:shadow-sm active:scale-[0.96] transition-all duration-150 cursor-pointer rounded-2xl px-2 py-2.5 sm:p-3 flex flex-col items-center justify-between gap-2 text-center group no-underline select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b9d77] relative`;
 
   const innerContent = (
     <>
+      {external && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-[#fdfbf7] dark:bg-[#16181e] border border-[#e4e1cf] dark:border-[#2d313b] flex items-center justify-center text-[#5a5a40] dark:text-slate-300"
+        >
+          <ExternalLink className="w-2.5 h-2.5" />
+        </span>
+      )}
       <div className={`w-13 h-13 sm:w-16 sm:h-16 rounded-[14px] overflow-hidden shrink-0 shadow-2xs ring-1 ring-[#e4e1cf]/80 dark:ring-[#2d313b] transition-transform duration-150 group-hover:scale-[1.04] ${fallbackBgClass}`}>
         <PublicImage
           fileName={imgSrc}
@@ -231,9 +249,13 @@ const EnglishCompactActionButton: React.FC<{
       <a
         href={href}
         onClick={(e) => {
-          e.preventDefault();
-          onClick();
+          if (!external) {
+            e.preventDefault();
+          }
+          onClick?.();
         }}
+        target={external ? "_blank" : undefined}
+        rel={external ? "noopener noreferrer" : undefined}
         title={`${title} — ${subtitle}`}
         aria-label={`${title}: ${subtitle}`}
         className={cardClasses}
@@ -578,7 +600,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <span>{lang === 'ur' ? 'آخری تاریخ:' : 'Due Date:'} <b>{item.expiryDateStr}</b></span>
                       </div>
 
-                      {/* Direct Links to Government Portals & In-App Audit */}
+                      {/* Direct Link to Official Government Portal */}
                       <div className="flex items-center gap-2">
                         <a
                           href={item.portalUrl}
@@ -600,14 +622,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           </span>
                           <ExternalLink className="w-3 h-3 text-white/90" />
                         </a>
-
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('verify', item.inAppSubSection)}
-                          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs transition-colors cursor-pointer shadow-2xs active:scale-95"
-                        >
-                          {lang === 'ur' ? 'ان-ایپ آڈٹ' : 'Audit'}
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -676,33 +690,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
             />
 
             <EnglishCompactActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'vehicle')}
+              href="https://mtmis.excise.punjab.gov.pk"
+              external={true}
               imgSrc={vehicleCheckEnIconData}
               fallbackIcon={<Truck className="w-6 h-6 text-indigo-700 dark:text-indigo-300" />}
               fallbackBgClass="bg-indigo-50 dark:bg-indigo-950/70"
               title="Vehicle Check"
-              subtitle="MTMIS ownership"
+              subtitle="MTMIS Punjab ↗"
             />
 
             <EnglishCompactActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'license')}
+              href="https://dlims.punjab.gov.pk/verify"
+              external={true}
               imgSrc={licenseCheckEnIconData}
               fallbackIcon={<ShieldCheck className="w-6 h-6 text-cyan-700 dark:text-cyan-300" />}
               fallbackBgClass="bg-cyan-50 dark:bg-cyan-950/70"
               title="License Check"
-              subtitle="DLIMS status"
+              subtitle="DLIMS Punjab ↗"
             />
 
             <EnglishCompactActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'challan')}
+              href="https://echallan.psca.gop.pk"
+              external={true}
               imgSrc={echallanEnIconData}
               fallbackIcon={<AlertTriangle className="w-6 h-6 text-rose-700 dark:text-rose-300" />}
               fallbackBgClass="bg-rose-50 dark:bg-rose-950/70"
               title="E-Challan"
-              subtitle="Traffic fines"
+              subtitle="PSCA Portal ↗"
             />
           </div>
         ) : (
@@ -757,43 +771,82 @@ export const HomeView: React.FC<HomeViewProps> = ({
               highlight={true}
             />
 
-            {/* 8. Vehicles Verification */}
+            {/* 8. Vehicles Verification (Direct Official Portal) */}
             <QuickActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'vehicle')}
+              href="https://mtmis.excise.punjab.gov.pk"
+              external={true}
+              onClick={() => {}}
               imgSrc={vehicleIconData}
               fallbackIcon={<Truck className="w-12 h-12 text-[#8b9d77]" />}
-              fullName="گاڑیوں کی تصدیق"
+              fullName="گاڑیوں کی تصدیق (MTMIS پنجاب)"
             />
 
-            {/* 9. License Verification */}
+            {/* 9. License Verification (Direct Official Portal) */}
             <QuickActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'license')}
+              href="https://dlims.punjab.gov.pk/verify"
+              external={true}
+              onClick={() => {}}
               imgSrc={licenseIconData}
               fallbackIcon={<ShieldCheck className="w-12 h-12 text-[#8b9d77]" />}
-              fullName="لائسنس کی تصدیق"
+              fullName="لائسنس کی تصدیق (DLIMS پنجاب)"
             />
 
-            {/* 10. E-Challan Check */}
+            {/* 10. E-Challan Check (Direct Official Portal) */}
             <QuickActionButton
-              href="#verify"
-              onClick={() => onNavigate('verify', 'challan')}
+              href="https://echallan.psca.gop.pk"
+              external={true}
+              onClick={() => {}}
               imgSrc={echallanIconData}
               fallbackIcon={<AlertTriangle className="w-12 h-12 text-[#8b9d77]" />}
-              fullName="ای چالان چیکنگ"
+              fullName="ای چالان چیکنگ (PSCA سیف سٹی)"
             />
           </div>
         )}
 
         {/* Official Government Disclaimer (Google Play & Palm Store Government Apps Policy Compliance) */}
-        <div className="px-1 py-0.5 flex items-start gap-2 text-[10.5px] text-[#8e8e75] leading-relaxed">
-          <Info className="w-3.5 h-3.5 text-[#8b9d77] shrink-0 mt-0.5" />
-          <span>
-            {lang === 'ur'
-              ? 'قانونی آگاہی: ڈرائیور دوست نجی ٹرانسپورٹ فلیٹ سسٹم ہے اور حکومتِ پاکستان یا کسی صوبائی ادارے سے الحاق نہیں رکھتا۔ تمام بیرونی لنکس متعلقہ سرکاری اداروں (MTMIS, DLIMS, PSCA) کے آفیشل پورٹلز ہیں۔'
-              : 'Notice: Driver Dost is an independent fleet management utility and does not represent any government entity. All external links point to public official government portals.'}
-          </span>
+        <div className="px-2 py-1.5 rounded-xl bg-[#fdfbf7]/80 dark:bg-[#16181e]/70 border border-[#ecece0] dark:border-[#2d313b] flex items-start gap-2 text-[10.5px] text-[#6d6d58] dark:text-slate-400 leading-relaxed">
+          <Info className="w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-1 min-w-0">
+            <p>
+              {lang === 'ur'
+                ? 'غیر سرکاری نجی پلیٹ فارم: ڈرائیور دوست (وڑائچ گڈز ٹرانسپورٹ کمپنی) ایک نجی ٹرانسپورٹ فلیٹ سسٹم ہے اور حکومتِ پاکستان یا کسی صوبائی ادارے کی نمائندگی نہیں کرتا۔ اوپر دیے گئے تینوں بٹن براہ راست متعلقہ آفیشل سرکاری پورٹلز پر کھلتے ہیں۔'
+                : 'Non-Government Entity Declaration: Driver Dost by Warraich Goods Transport Company is an independent fleet management utility and does not represent any government entity. The three verification buttons open the official public portals directly in your browser.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono">
+              <span className="font-sans font-semibold text-[#5a5a40] dark:text-slate-300">
+                {lang === 'ur' ? 'آفیشل ذرائع:' : 'Official sources:'}
+              </span>
+              <a
+                href="https://mtmis.excise.punjab.gov.pk"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-[#4a5e38] dark:text-emerald-400 hover:text-[#2e3d21] dark:hover:text-emerald-300 inline-flex items-center gap-0.5"
+              >
+                <span>mtmis.excise.punjab.gov.pk</span>
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+              <span aria-hidden="true">•</span>
+              <a
+                href="https://dlims.punjab.gov.pk/verify"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-[#4a5e38] dark:text-emerald-400 hover:text-[#2e3d21] dark:hover:text-emerald-300 inline-flex items-center gap-0.5"
+              >
+                <span>dlims.punjab.gov.pk</span>
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+              <span aria-hidden="true">•</span>
+              <a
+                href="https://echallan.psca.gop.pk"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-[#4a5e38] dark:text-emerald-400 hover:text-[#2e3d21] dark:hover:text-emerald-300 inline-flex items-center gap-0.5"
+              >
+                <span>echallan.psca.gop.pk</span>
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+            </div>
+          </div>
         </div>
 
 

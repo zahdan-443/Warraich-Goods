@@ -255,16 +255,15 @@ export const DriversView: React.FC<DriversViewProps> = ({
                             <Calendar className="w-3 h-3 text-[#8b9d77]" />
                             <span>{isUrdu ? 'لائسنس میعاد:' : 'License Expiry:'}</span>
                           </span>
-                          {onNavigate && (
-                            <button
-                              type="button"
-                              onClick={() => onNavigate('verify', 'license')}
-                              className="text-[10px] text-[#8b9d77] hover:underline flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <span>{isUrdu ? 'لائسنس تصدیق' : 'DLIMS'}</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </button>
-                          )}
+                          <a
+                            href="https://dlims.punjab.gov.pk/verify"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-[#8b9d77] hover:underline flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <span>{isUrdu ? 'لائسنس تصدیق' : 'DLIMS'}</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
                         </div>
 
                         {d.licenseExpiry ? (

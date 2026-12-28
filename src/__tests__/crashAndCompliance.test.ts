@@ -17,19 +17,19 @@ describe('Play Store Compliance, Crash Telemetry & Backup Test Suite', () => {
   });
 
   describe('Play Store Government Non-Affiliation Compliance (U-03)', () => {
-    const verifyPath = path.resolve(__dirname, '../components/views/VerifyView.tsx');
-    const verifyContent = fs.readFileSync(verifyPath, 'utf8');
+    const homePath = path.resolve(__dirname, '../components/views/HomeView.tsx');
+    const homeContent = fs.readFileSync(homePath, 'utf8');
 
     it('should contain prominent non-government entity declaration', () => {
-      expect(verifyContent).toContain('Non-Government Entity Declaration');
-      expect(verifyContent).toContain('غیر سرکاری نجی پلیٹ فارم');
-      expect(verifyContent).toContain('Warraich Goods Transport Company');
+      expect(homeContent).toContain('Non-Government Entity Declaration');
+      expect(homeContent).toContain('غیر سرکاری نجی پلیٹ فارم');
+      expect(homeContent).toContain('Warraich Goods Transport Company');
     });
 
     it('should link directly to official government portal URLs', () => {
-      expect(verifyContent).toContain('mtmis.excise.punjab.gov.pk');
-      expect(verifyContent).toContain('dlims.punjab.gov.pk');
-      expect(verifyContent).toContain('echallan.psca.gop.pk');
+      expect(homeContent).toContain('mtmis.excise.punjab.gov.pk');
+      expect(homeContent).toContain('dlims.punjab.gov.pk');
+      expect(homeContent).toContain('echallan.psca.gop.pk');
     });
 
     it('should have non-government disclosure in About Us modal and full About Us page', () => {

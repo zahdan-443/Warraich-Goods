@@ -277,16 +277,15 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                           <Calendar className="w-3 h-3 text-[#8b9d77]" />
                           <span>{isUrdu ? 'دستاویزات کی میعاد:' : 'Document Expiry Tracking:'}</span>
                         </span>
-                        {onNavigate && (
-                          <button
-                            type="button"
-                            onClick={() => onNavigate('verify', 'vehicle')}
-                            className="text-[10px] text-[#8b9d77] hover:underline flex items-center gap-0.5 cursor-pointer"
-                          >
-                            <span>{isUrdu ? 'ایکسائز تصدیق' : 'MTMIS'}</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </button>
-                        )}
+                        <a
+                          href="https://mtmis.excise.punjab.gov.pk"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] text-[#8b9d77] hover:underline flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <span>{isUrdu ? 'ایکسائز تصدیق' : 'MTMIS'}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       </div>
 
                       {hasAnyExpiry ? (
