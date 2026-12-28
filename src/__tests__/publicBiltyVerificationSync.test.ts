@@ -24,7 +24,8 @@ vi.mock('../utils/firebase', () => ({
   auth: {
     currentUser: {
       uid: 'owner-uid',
-      email: 'warraichgoods43@gmail.com'
+      email: 'warraichgoods43@gmail.com',
+      emailVerified: true
     }
   },
   db: { __mockDb: true },

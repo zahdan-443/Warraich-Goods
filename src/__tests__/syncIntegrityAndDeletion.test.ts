@@ -19,6 +19,7 @@ const mockState = vi.hoisted(() => {
     mockUser: {
       uid: 'uid_test_123',
       email: 'warraichgoods43@gmail.com',
+      emailVerified: true,
       metadata: { lastSignInTime: new Date().toISOString() }
     } as { uid: string; email: string; metadata?: { lastSignInTime?: string } } | null,
     get authDeletedCount() {
@@ -38,6 +39,7 @@ const mockState = vi.hoisted(() => {
       this.mockUser = {
         uid: 'uid_test_123',
         email: 'warraichgoods43@gmail.com',
+        emailVerified: true,
         metadata: { lastSignInTime: new Date().toISOString() }
       };
     }
