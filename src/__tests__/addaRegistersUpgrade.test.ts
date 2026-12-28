@@ -226,21 +226,22 @@ describe('Strict Branch Isolation & Munshi Register Integration', () => {
       },
     };
 
-    const readBoth = runOfflineMunshiEngine('show available drivers', baseCtx);
-    expect(readBoth.confident).toBe(true);
-    expect(readBoth.reply).toContain('Tariq Head');
-    expect(readBoth.reply).toContain('Salman Mazda');
+    const readHead = runOfflineMunshiEngine('show available drivers', baseCtx);
+    expect(readHead.confident).toBe(true);
+    expect(readHead.reply).toContain('Tariq Head');
+    expect(readHead.reply).not.toContain('Salman Mazda');
 
     const readMmOnly = runOfflineMunshiEngine('show mini mazda drivers', baseCtx);
-    expect(readMmOnly.reply).toContain('Salman Mazda');
-    expect(readMmOnly.reply).not.toContain('Tariq Head');
+    expect(readMmOnly.proposals).toHaveLength(0);
+    expect(readMmOnly.reply).toContain('Warraich Goods Transport Company');
+    expect(readMmOnly.reply).not.toContain('Salman Mazda');
 
     const addDriverMm = runOfflineMunshiEngine(
       'add driver for Imran 03001234567 LHR-888 mini mazda',
       baseCtx
     );
-    expect(addDriverMm.proposals[0]?.type).toBe('branch_driver_upsert');
-    expect(addDriverMm.proposals[0]?.fields.branchId).toBe('warraich_mini_mazda');
+    expect(addDriverMm.proposals).toHaveLength(0);
+    expect(addDriverMm.reply).toContain('Warraich Goods Transport Company');
 
     const updateOrderHo = runOfflineMunshiEngine(
       'update order status delivered Faisal Mills head office',

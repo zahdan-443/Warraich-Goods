@@ -2,6 +2,13 @@
 
 All notable changes to the "Driver Dost" transport & logistics application will be documented in this file.
 
+## [1.3.6] - 2026-12-28
+### Added & Changed
+- **Munshi Scoped Strictly to Head Office**: Restricted Munshi AI (context snapshot, offline assistant, online API instructions, confirmation cards, and action executor) exclusively to **Warraich Goods Transport Company (`head`)**. The separate Warraich Mini Mazda Adda workspace remains independent and unaffected.
+- **Unified Owner Workspace Sign-In**: Main Google sign-in for the verified owner now automatically triggers the Munshi Google Workspace OAuth prompt (in-memory token only, live status refresh) without affecting regular driver sign-ins.
+- **Branch-Isolated Party Contacts Register**: Added Party Contacts database in both Head Office Adda Panel and Warraich Mini Mazda with manual edits, auto-update from saved bilties, one-tap Bilty prefill, WhatsApp follow-ups, overdue alerts, and Munshi-synced order reminders.
+- **Version Bump**: Bumped app version across package, single-source constants, Android build fallback, asset sync script, service worker cache, legal HTML pages, defaults, docs, and tests to `1.3.6` (`versionCode 10306`).
+
 ## [1.3.5] - 2026-12-26
 ### Added & Changed
 - **Munshi AI Gemini-Style Offline-First Redesign**: Rebuilt Munshi with a Gemini-style layout using Driver Dost colors, offline-first default routing (`offline_first` / `Offline Only` / `Online AI`), persistent synced AI Memory, offline-cached official website knowledge, full Driver Dost fleet & Khata read/write confirmation cards, live SSE streaming with Stop button, split Canvas editor, custom Personas (Gems), PDF/document Q&A, saved prompt templates, chat search, and edit/regenerate/copy/remember/read-aloud message actions.

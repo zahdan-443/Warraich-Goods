@@ -1,11 +1,9 @@
 import type { BiltyRecord, Driver, KhataExpenseCategory, Vehicle } from '../types';
 import {
-  DEFAULT_HEAD_OFFICE_BRANCH_ID,
-  WARRAICH_MINI_MAZDA_BRANCH_ID
+  DEFAULT_HEAD_OFFICE_BRANCH_ID
 } from '../utils/authUtils';
 import {
-  DEFAULT_HEAD_OFFICE_BRANCH,
-  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+  DEFAULT_HEAD_OFFICE_BRANCH
 } from '../utils/branchContext';
 import {
   dispatchMiniMazdaLedgerChanged,
@@ -303,14 +301,11 @@ export async function executeMunshiProposal(
 
     case 'party_contact_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
-      const targetBranchId =
-        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
-          ? WARRAICH_MINI_MAZDA_BRANCH_ID
-          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
-      const branchLabel =
-        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
-          ? 'Warraich Mini Mazda'
-          : 'Warraich Goods (Head Office)';
+      if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
+        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+      }
+      const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const branchLabel = 'Warraich Goods Transport Company (Head Office)';
       const name = s('name') || s('partyName');
       if (!name) throw new Error('Party name is required.');
       const saved = upsertPartyContact(targetBranchId, {
@@ -397,18 +392,12 @@ export async function executeMunshiProposal(
 
     case 'branch_driver_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
-      const targetBranchId =
-        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
-          ? WARRAICH_MINI_MAZDA_BRANCH_ID
-          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
-      const targetBranch =
-        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
-          ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
-          : DEFAULT_HEAD_OFFICE_BRANCH;
-      const branchLabel =
-        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
-          ? 'Warraich Mini Mazda'
-          : 'Warraich Goods (Head Office)';
+      if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
+        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+      }
+      const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const targetBranch = DEFAULT_HEAD_OFFICE_BRANCH;
+      const branchLabel = 'Warraich Goods Transport Company (Head Office)';
 
       const driverName = s('driverName');
       const gariNumber = s('gariNumber').toUpperCase();
@@ -497,18 +486,12 @@ export async function executeMunshiProposal(
 
     case 'branch_order_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
-      const targetBranchId =
-        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
-          ? WARRAICH_MINI_MAZDA_BRANCH_ID
-          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
-      const targetBranch =
-        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
-          ? DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
-          : DEFAULT_HEAD_OFFICE_BRANCH;
-      const branchLabel =
-        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
-          ? 'Warraich Mini Mazda'
-          : 'Warraich Goods (Head Office)';
+      if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
+        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+      }
+      const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const targetBranch = DEFAULT_HEAD_OFFICE_BRANCH;
+      const branchLabel = 'Warraich Goods Transport Company (Head Office)';
 
       const customerName = s('customerName');
       const dropoffLocation = s('dropoffLocation');

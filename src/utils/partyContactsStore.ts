@@ -545,7 +545,6 @@ export function buildPartyContactsMunshiSnapshot() {
       }));
 
   return {
-    head: summarize(DEFAULT_HEAD_OFFICE_BRANCH_ID, 'Warraich Goods'),
-    miniMazda: summarize(WARRAICH_MINI_MAZDA_BRANCH_ID, 'Warraich Mini Mazda')
+    head: summarize(DEFAULT_HEAD_OFFICE_BRANCH_ID, 'Warraich Goods Transport Company')
   };
 }

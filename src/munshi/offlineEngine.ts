@@ -581,27 +581,32 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  // 10b. Branch-Isolated Driver Register & Order Register (Head Office + Mini Mazda)
+  // 10a. Head Office Scope Guard (Munshi works strictly with Warraich Goods Transport Company)
   const branchReg = context.branchRegisters;
   const mentionsMiniMazda = /(mini\s*mazda|منی\s*مزدا|mazda\s*adda)/i.test(lower);
   const mentionsHeadOffice = /(head\s*office|warraich\s*goods|وڑائچ\s*گڈز|ہیڈ\s*آفس)/i.test(lower);
-  const targetBranchId: 'head' | 'warraich_mini_mazda' = mentionsMiniMazda
-    ? 'warraich_mini_mazda'
-    : 'head';
-  const branchFilter: 'all' | 'head' | 'warraich_mini_mazda' =
-    mentionsMiniMazda && !mentionsHeadOffice
-      ? 'warraich_mini_mazda'
-      : mentionsHeadOffice && !mentionsMiniMazda
-        ? 'head'
-        : 'all';
+  if (mentionsMiniMazda && !isWritingOrAnalysis) {
+    return {
+      reply: pick(
+        'Munshi only works with **Warraich Goods Transport Company (Head Office)**. Please open the **Warraich Mini Mazda** Adda workspace directly to view or edit its records.',
+        'منشی صرف **وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)** کے لیے کام کرتا ہے۔ براہِ کرم منی مزدا کے ریکارڈ کے لیے الگ سے **وڑائچ منی مزدا** اڈہ کھولیں۔',
+        'Munshi sirf **Warraich Goods Transport Company (Head Office)** ke liye kaam karta hai. Mini Mazda records ke liye direct Mini Mazda Adda kholein.'
+      ),
+      detectedLang: lang,
+      proposals: [],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
 
-  const mentionsDriverReg = /(driver\s*register|available\s*driver|ڈرائیور\s*رجسٹر|dastiyab\s*gari|mini\s*mazda\s*driver|head\s*office\s*driver)/i.test(lower) ||
-    ((mentionsMiniMazda || mentionsHeadOffice) && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
-  const mentionsOrderReg = /(order\s*register|pending\s*order|active\s*order|delivered\s*order|آرڈر\s*رجسٹر|mini\s*mazda\s*order|head\s*office\s*order)/i.test(lower) ||
-    ((mentionsMiniMazda || mentionsHeadOffice) && /(order|آرڈر)/i.test(lower));
+  const headBranchLabel = 'Warraich Goods Transport Company (Head Office)';
+  const mentionsDriverReg = /(driver\s*register|available\s*driver|ڈرائیور\s*رجسٹر|dastiyab\s*gari|head\s*office\s*driver)/i.test(lower) ||
+    (mentionsHeadOffice && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
+  const mentionsOrderReg = /(order\s*register|pending\s*order|active\s*order|delivered\s*order|آرڈر\s*رجسٹر|head\s*office\s*order)/i.test(lower) ||
+    (mentionsHeadOffice && /(order|آرڈر)/i.test(lower));
   const isRegWrite = /(add|new|log|register|create|update|change|mark|set|assign|save|شامل|درج|نیا|اپڈیٹ|تبدیل|لکھ|محفوظ)/i.test(lower);
 
-  // 10a. Branch-Isolated Party Contacts Database (Head Office + Mini Mazda)
+  // 10b. Head Office Party Contacts Database
   const partyContactsSnap = context.partyContacts;
   const mentionsPartyContacts =
     /(party\s*contact|party\s*register|party\s*database|party\s*list|party\s*record|party\s*directory|پارٹی\s*رابطہ|پارٹی\s*رجسٹر|پارٹی\s*لسٹ|پارٹی\s*فون|پارٹی\s*ریکارڈ)/i.test(lower) ||
@@ -613,20 +618,14 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     const route = extractRouteCities(text);
     const freight = extractAmount(text);
     const phone = extractPhone(text);
-    const allContacts = partyContactsSnap
-      ? [
-          ...(branchFilter === 'warraich_mini_mazda' ? [] : partyContactsSnap.head),
-          ...(branchFilter === 'head' ? [] : partyContactsSnap.miniMazda)
-        ]
-      : [];
+    const headContacts = partyContactsSnap?.head ?? [];
     const matched = isUpdate
-      ? allContacts.find(
+      ? headContacts.find(
           (c) =>
             (phone && c.phone && c.phone.replace(/\D/g, '').endsWith(phone.replace(/\D/g, '').slice(-7))) ||
             (c.name && lower.includes(c.name.toLowerCase()))
         )
       : undefined;
-    const effectiveBranch = matched?.branchId || targetBranchId;
     const dateMatch = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
@@ -635,7 +634,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         ? pick('Update Party Contact', 'پارٹی ریکارڈ اپڈیٹ کریں', 'Party Contact Update')
         : pick('Add Party Contact', 'نئی پارٹی شامل کریں', 'Add Party Contact'),
       fields: {
-        branchId: effectiveBranch,
+        branchId: 'head',
         ...(matched ? { id: matched.id } : {}),
         name: matched?.name || extractPartyName(text) || '',
         phone: phone || matched?.phone || '',
@@ -651,19 +650,11 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       },
       status: 'pending'
     };
-    const branchLabelEn =
-      effectiveBranch === 'warraich_mini_mazda'
-        ? 'Warraich Mini Mazda'
-        : 'Warraich Goods (Head Office)';
-    const branchLabelUr =
-      effectiveBranch === 'warraich_mini_mazda'
-        ? 'وڑائچ منی مزدا'
-        : 'وڑائچ گڈز (ہیڈ آفس)';
     return {
       reply: pick(
-        `I drafted a Party Contact ${matched ? 'update' : 'entry'} for ${branchLabelEn}. Review and tap Confirm & Save.`,
-        `پارٹی رابطہ رجسٹر (${branchLabelUr}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
-        `Party Contacts (${branchLabelEn}) ka card tayyar hai. Check kar ke save karein.`
+        `I drafted a Party Contact ${matched ? 'update' : 'entry'} for ${headBranchLabel}. Review and tap Confirm & Save.`,
+        'پارٹی رابطہ رجسٹر (وڑائچ گڈز ٹرانسپورٹ کمپنی، ہیڈ آفس) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔',
+        'Party Contacts (Warraich Goods Head Office) ka card tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
       proposals: [proposal],
@@ -673,10 +664,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   }
 
   if (partyContactsSnap && mentionsPartyContacts && !isWritingOrAnalysis) {
-    const combined = [
-      ...(branchFilter === 'warraich_mini_mazda' ? [] : partyContactsSnap.head),
-      ...(branchFilter === 'head' ? [] : partyContactsSnap.miniMazda)
-    ];
+    const combined = partyContactsSnap.head;
     const wantsOverdueOnly = /(overdue|no\s*order|اوورڈیو|بقایا\s*آرڈر)/i.test(lower);
     const wantsRemindersOnly = /(reminder|follow\s*up|ریمائنڈر|فالو\s*اپ)/i.test(lower);
     const filtered = combined.filter((c) => {
@@ -689,14 +677,14 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       return {
         reply: pick(
           wantsOverdueOnly
-            ? 'No overdue party contacts found right now across the selected branch(es).'
-            : 'No matching party contacts found in the selected branch(es).',
+            ? 'No overdue party contacts found right now for Warraich Goods Transport Company.'
+            : 'No matching party contacts found for Warraich Goods Transport Company.',
           wantsOverdueOnly
-            ? 'منتخب برانچ میں فی الحال کوئی اوورڈیو پارٹی موجود نہیں۔'
-            : 'منتخب برانچ میں کوئی پارٹی ریکارڈ نہیں ملا۔',
+            ? 'وڑائچ گڈز ٹرانسپورٹ کمپنی میں فی الحال کوئی اوورڈیو پارٹی موجود نہیں۔'
+            : 'وڑائچ گڈز ٹرانسپورٹ کمپنی میں کوئی پارٹی ریکارڈ نہیں ملا۔',
           wantsOverdueOnly
-            ? 'Is branch mein filhaal koi overdue party nahi hai.'
-            : 'Is branch mein koi party contact nahi mila.'
+            ? 'Warraich Goods mein filhaal koi overdue party nahi hai.'
+            : 'Warraich Goods mein koi party contact nahi mila.'
         ),
         detectedLang: lang,
         proposals: [],
@@ -717,9 +705,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     return {
       reply: [
         pick(
-          `Found **${list.length}** party contact(s):`,
-          `**${list.length}** پارٹی ریکارڈ ملے:`,
-          `**${list.length}** party contacts mile:`
+          `Found **${list.length}** party contact(s) in Warraich Goods Transport Company:`,
+          `وڑائچ گڈز ٹرانسپورٹ کمپنی میں **${list.length}** پارٹی ریکارڈ ملے:`,
+          `Warraich Goods mein **${list.length}** party contacts mile:`
         ),
         ...lines
       ].join('\n'),
@@ -738,12 +726,11 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     const matchedDriver = isUpdate && branchReg
       ? branchReg.drivers.find(
           (d) =>
-            (branchFilter === 'all' || d.branchId === branchFilter) &&
+            d.branchId === 'head' &&
             ((vehicleNo && d.gariNumber.toUpperCase() === vehicleNo) ||
               (d.driverName && lower.includes(d.driverName.toLowerCase())))
         )
       : undefined;
-    const effectiveBranch = matchedDriver?.branchId || targetBranchId;
     const statusVal = statusMatch
       ? statusMatch[1].replace(/\b\w/g, (c) => c.toUpperCase())
       : matchedDriver?.status || 'Available';
@@ -751,10 +738,10 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       id: makeProposalId(),
       type: 'branch_driver_upsert',
       title: matchedDriver
-        ? pick('Update Branch Driver Entry', 'برانچ ڈرائیور اپڈیٹ کریں', 'Branch Driver Update')
+        ? pick('Update Driver Register Entry', 'ڈرائیور رجسٹر اپڈیٹ کریں', 'Driver Register Update')
         : pick('Add to Driver Register', 'ڈرائیور رجسٹر میں شامل کریں', 'Driver Register Entry'),
       fields: {
-        branchId: effectiveBranch,
+        branchId: 'head',
         ...(matchedDriver ? { id: matchedDriver.id } : {}),
         driverName: matchedDriver?.driverName || extractPartyName(text) || '',
         driverPhone: phone || matchedDriver?.driverPhone || '',
@@ -770,9 +757,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
     return {
       reply: pick(
-        `I drafted a Driver Register ${matchedDriver ? 'update' : 'entry'} for ${effectiveBranch === 'warraich_mini_mazda' ? 'Warraich Mini Mazda' : 'Warraich Goods (Head Office)'}. Review and tap Confirm & Save.`,
-        `ڈرائیور رجسٹر (${effectiveBranch === 'warraich_mini_mazda' ? 'وڑائچ منی مزدا' : 'وڑائچ گڈز ہیڈ آفس'}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
-        `Driver Register (${effectiveBranch === 'warraich_mini_mazda' ? 'Mini Mazda' : 'Head Office'}) ka card tayyar hai. Check kar ke save karein.`
+        `I drafted a Driver Register ${matchedDriver ? 'update' : 'entry'} for ${headBranchLabel}. Review and tap Confirm & Save.`,
+        'ڈرائیور رجسٹر (وڑائچ گڈز ہیڈ آفس) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔',
+        'Driver Register (Warraich Goods Head Office) ka card tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
       proposals: [proposal],
@@ -790,20 +777,19 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     const matchedOrder = isUpdate && branchReg
       ? branchReg.orders.find(
           (o) =>
-            (branchFilter === 'all' || o.branchId === branchFilter) &&
+            o.branchId === 'head' &&
             o.customerName &&
             lower.includes(o.customerName.toLowerCase())
         )
       : undefined;
-    const effectiveBranch = matchedOrder?.branchId || targetBranchId;
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
       type: 'branch_order_upsert',
       title: matchedOrder
-        ? pick('Update Branch Order Entry', 'برانچ آرڈر اپڈیٹ کریں', 'Branch Order Update')
+        ? pick('Update Order Register Entry', 'آرڈر رجسٹر اپڈیٹ کریں', 'Order Register Update')
         : pick('Add to Order Register', 'آرڈر رجسٹر میں شامل کریں', 'Order Register Entry'),
       fields: {
-        branchId: effectiveBranch,
+        branchId: 'head',
         ...(matchedOrder ? { id: matchedOrder.id } : {}),
         customerName: matchedOrder?.customerName || extractPartyName(text) || '',
         customerMobile: phone || matchedOrder?.customerMobile || '',
@@ -824,9 +810,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
     return {
       reply: pick(
-        `I drafted an Order Register ${matchedOrder ? 'update' : 'entry'} for ${effectiveBranch === 'warraich_mini_mazda' ? 'Warraich Mini Mazda' : 'Warraich Goods (Head Office)'}. Review and tap Confirm & Save.`,
-        `آرڈر رجسٹر (${effectiveBranch === 'warraich_mini_mazda' ? 'وڑائچ منی مزدا' : 'وڑائچ گڈز ہیڈ آفس'}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
-        `Order Register (${effectiveBranch === 'warraich_mini_mazda' ? 'Mini Mazda' : 'Head Office'}) ka card tayyar hai. Check kar ke save karein.`
+        `I drafted an Order Register ${matchedOrder ? 'update' : 'entry'} for ${headBranchLabel}. Review and tap Confirm & Save.`,
+        'آرڈر رجسٹر (وڑائچ گڈز ہیڈ آفس) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔',
+        'Order Register (Warraich Goods Head Office) ka card tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
       proposals: [proposal],
@@ -841,7 +827,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       const wantAvail = /(available|dastiyab|free|دستیاب)/i.test(lower);
       const list = branchReg.drivers.filter(
         (d) =>
-          (branchFilter === 'all' || d.branchId === branchFilter) &&
+          d.branchId === 'head' &&
           (!wantAvail || d.status === 'Available')
       );
       out.push(
@@ -851,7 +837,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
                 .slice(0, 20)
                 .map((d) => `• [${d.branchLabel}] ${d.driverName || '—'} · ${d.gariNumber || '—'} (${d.gariFeet || '—'}) · ${d.city || '—'} [${d.status}]${d.driverPhone ? ` · ${d.driverPhone}` : ''}`)
                 .join('\n')
-          : pick('No matching drivers found in the selected branch register.', 'منتخب برانچ کے ڈرائیور رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Driver Register mein koi record nahi mila.')
+          : pick('No matching drivers found in Warraich Goods Driver Register.', 'وڑائچ گڈز کے ڈرائیور رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Warraich Goods Driver Register mein koi record nahi mila.')
       );
     }
     if (mentionsOrderReg) {
@@ -859,7 +845,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       const wantDelivered = /(delivered|مکمل)/i.test(lower);
       const list = branchReg.orders.filter(
         (o) =>
-          (branchFilter === 'all' || o.branchId === branchFilter) &&
+          o.branchId === 'head' &&
           (!wantPending || !['delivered', 'cancelled'].includes(o.status)) &&
           (!wantDelivered || o.status === 'delivered')
       );
@@ -870,7 +856,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
                 .slice(0, 20)
                 .map((o) => `• [${o.branchLabel}] ${o.customerName || '—'} | ${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'} | ${o.goodsType || '—'} | PKR ${o.estimateFare.toLocaleString()} [${o.status}]${o.linkedBiltyNo ? ` · Bilty #${o.linkedBiltyNo}` : ''}`)
                 .join('\n')
-          : pick('No matching orders found in the selected branch register.', 'منتخب برانچ کے آرڈر رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Order Register mein koi record nahi mila.')
+          : pick('No matching orders found in Warraich Goods Order Register.', 'وڑائچ گڈز کے آرڈر رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Warraich Goods Order Register mein koi record nahi mila.')
       );
     }
     return {

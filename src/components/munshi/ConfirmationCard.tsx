@@ -169,18 +169,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     }
   ],
   branch_driver_upsert: [
-    {
-      key: 'branchId',
-      labelEn: 'Branch / Adda',
-      labelUr: 'برانچ / اڈہ',
-      type: 'select',
-      required: true,
-      fullWidth: true,
-      options: [
-        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
-        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
-      ]
-    },
     { key: 'driverName', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام', required: true },
     { key: 'driverPhone', labelEn: 'Mobile Number', labelUr: 'موبائل نمبر' },
     { key: 'gariNumber', labelEn: 'Vehicle No.', labelUr: 'گاڑی نمبر' },
@@ -211,18 +199,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'notes', labelEn: 'Notes', labelUr: 'نوٹ', type: 'textarea', fullWidth: true }
   ],
   branch_order_upsert: [
-    {
-      key: 'branchId',
-      labelEn: 'Branch / Adda',
-      labelUr: 'برانچ / اڈہ',
-      type: 'select',
-      required: true,
-      fullWidth: true,
-      options: [
-        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
-        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
-      ]
-    },
     { key: 'customerName', labelEn: 'Customer / Party Name', labelUr: 'پارٹی کا نام', required: true },
     { key: 'customerMobile', labelEn: 'Mobile Number', labelUr: 'موبائل نمبر' },
     { key: 'pickupLocation', labelEn: 'Pickup Location', labelUr: 'اٹھانے کی جگہ' },
@@ -292,18 +268,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'note', labelEn: 'Note', labelUr: 'تفصیل', fullWidth: true }
   ],
   party_contact_upsert: [
-    {
-      key: 'branchId',
-      labelEn: 'Branch / Adda',
-      labelUr: 'برانچ / اڈہ',
-      type: 'select',
-      required: true,
-      fullWidth: true,
-      options: [
-        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
-        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
-      ]
-    },
     { key: 'name', labelEn: 'Party Name', labelUr: 'پارٹی کا نام', required: true },
     { key: 'phone', labelEn: 'Phone Number', labelUr: 'فون نمبر' },
     { key: 'itemName', labelEn: 'Item / Goods Name', labelUr: 'مال کا نام' },
@@ -553,13 +517,9 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             proposal.type === 'branch_order_upsert' ||
             proposal.type === 'party_contact_upsert') && (
             <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5 font-semibold">
-              {String(fields.branchId || 'head') === 'warraich_mini_mazda'
-                ? isUr
-                  ? 'برانچ: وڑائچ منی مزدا گڈز'
-                  : 'Branch: Warraich Mini Mazda Goods'
-                : isUr
-                  ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)'
-                  : 'Branch: Warraich Goods Transport Company (Head Office)'}
+              {isUr
+                ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)'
+                : 'Warraich Goods Transport Company (Head Office)'}
             </p>
           )}
         </div>

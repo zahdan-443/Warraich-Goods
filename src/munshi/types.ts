@@ -411,7 +411,6 @@ export interface MunshiPartyContactSummary {
 
 export interface MunshiPartyContactsSnapshot {
   head: MunshiPartyContactSummary[];
-  miniMazda: MunshiPartyContactSummary[];
 }
 
 export interface MunshiContextSnapshot {

@@ -189,7 +189,7 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     expect(aboutIdx).toBeGreaterThan(-1);
     expect(accountIdx).toBeGreaterThan(aboutIdx);
     expect(footerCommentIdx).toBeGreaterThan(accountIdx);
-    expect(APP_VERSION).toBe('1.3.5');
+    expect(APP_VERSION).toBe('1.3.6');
 
     // Mobile Saved Bilty card keeps amount cleanly separated from wrapping advance/fees row
     const biltyMakerSrc = fs.readFileSync(

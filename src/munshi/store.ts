@@ -3,12 +3,10 @@ import { auth, db } from '../utils/firebase';
 import {
   isOwnerEmail,
   verifyEmailVerifiedOwner,
-  DEFAULT_HEAD_OFFICE_BRANCH_ID,
-  WARRAICH_MINI_MAZDA_BRANCH_ID
+  DEFAULT_HEAD_OFFICE_BRANCH_ID
 } from '../utils/authUtils';
 import {
-  DEFAULT_HEAD_OFFICE_BRANCH,
-  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
+  DEFAULT_HEAD_OFFICE_BRANCH
 } from '../utils/branchContext';
 import { readQuickLedgerSnapshot } from '../miniMazda/storage';
 import { normalizeOrderStatus } from '../miniMazda/orderMatch';
@@ -766,12 +764,7 @@ export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
     {
       branchId: DEFAULT_HEAD_OFFICE_BRANCH_ID,
       branch: DEFAULT_HEAD_OFFICE_BRANCH,
-      label: 'Warraich Goods (Head Office)'
-    },
-    {
-      branchId: WARRAICH_MINI_MAZDA_BRANCH_ID,
-      branch: DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
-      label: 'Warraich Mini Mazda'
+      label: 'Warraich Goods Transport Company (Head Office)'
     }
   ];
 

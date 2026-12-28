@@ -254,7 +254,7 @@ describe('Branch-Isolated Party Contacts Register', () => {
     });
   });
 
-  it('exposes both branches to Munshi offline engine for overdue checks and party_contact_upsert drafts', () => {
+  it('exposes only Head Office party contacts to Munshi offline engine and declines Mini Mazda requests', () => {
     upsertPartyContact(
       DEFAULT_HEAD_OFFICE_BRANCH_ID,
       {
@@ -286,7 +286,7 @@ describe('Branch-Isolated Party Contacts Register', () => {
 
     const partyContacts = buildPartyContactsMunshiSnapshot();
     expect(partyContacts.head).toHaveLength(1);
-    expect(partyContacts.miniMazda).toHaveLength(1);
+    expect(Object.keys(partyContacts)).toEqual(['head']);
 
     const buildInput = {
       uiLang: 'en' as const,
@@ -303,19 +303,25 @@ describe('Branch-Isolated Party Contacts Register', () => {
     };
     const ctx = buildMunshiContextSnapshot(buildInput);
     expect(ctx.partyContacts?.head).toHaveLength(1);
-    expect(ctx.partyContacts?.miniMazda).toHaveLength(1);
 
     const overdueRes = runOfflineMunshiEngine('Show overdue party contacts', buildInput);
     expect(overdueRes.reply).toContain('Pak Sugar Mills');
     expect(overdueRes.reply).toContain('OVERDUE');
     expect(overdueRes.reply).not.toContain('Fast Furniture');
 
-    const addRes = runOfflineMunshiEngine(
+    const mmRefusal = runOfflineMunshiEngine(
       'Add party contact Ali Traders 03001234567 Mini Mazda from Samundri to Lahore freight 25000',
       buildInput
     );
+    expect(mmRefusal.proposals).toHaveLength(0);
+    expect(mmRefusal.reply).toContain('Warraich Goods Transport Company');
+
+    const addRes = runOfflineMunshiEngine(
+      'Add party contact Ali Traders 03001234567 from Samundri to Lahore freight 25000',
+      buildInput
+    );
     expect(addRes.proposals?.[0]?.type).toBe('party_contact_upsert');
-    expect(addRes.proposals?.[0]?.fields.branchId).toBe(WARRAICH_MINI_MAZDA_BRANCH_ID);
+    expect(addRes.proposals?.[0]?.fields.branchId).toBe(DEFAULT_HEAD_OFFICE_BRANCH_ID);
     expect(addRes.proposals?.[0]?.fields.phone).toBe('03001234567');
   });
 
