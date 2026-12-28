@@ -106,7 +106,7 @@ footer a{margin:0 8px;text-decoration:none}
   <section class="card">
     <h2><span class="num">2</span><span>آن لائن ڈیلیشن فارم (Submit Deletion Request)</span></h2>
     <p class="ur">
-      اگر آپ نے ڈرائیور دوست ایپ میں گوگل اکاؤنٹ کے ذریعے سائن ان کیا تھا، تو نیچے اپنا رجسٹرڈ ای میل درج کر کے براہ راست کلاؤڈ ڈیٹا بیس میں درخواست جمع کروائیں:
+      سیکیورٹی کے لیے درخواست صرف تصدیق شدہ اکاؤنٹ سے قبول ہوتی ہے: ایپ میں سائن ان کر کے سیٹنگز سے درخواست دیں، یا نیچے اپنا رجسٹرڈ ای میل درج کریں — آپ کی میل ایپ کھلے گی اور درخواست اسی رجسٹرڈ ای میل سے بھیجنا ضروری ہے (موصول ہونے پر تصدیق کی جاتی ہے):
     </p>
 
     <form id="deletionForm" onsubmit="handleFormSubmit(event)">
@@ -149,19 +149,19 @@ footer a{margin:0 8px;text-decoration:none}
         <strong style="font-size:1.05rem">درخواست کامیابی سے فائر بیس کلاؤڈ میں رجسٹر ہو گئی ہے</strong>
       </div>
       <p class="ur" style="margin:0 0 12px">
-        آپ کے اکاؤنٹ کے لیے 30 دن کی رعایتی مدت کا باقاعدہ آغاز ہو چکا ہے۔ اس ریفرنس نمبر کو اپنے ریکارڈ کے لیے محفوظ رکھیں۔
+        30 دن کی مدت اس وقت شروع ہوگی جب درخواست آپ کے رجسٹرڈ ای میل سے موصول ہو یا ایپ میں تصدیق شدہ سائن ان کے ساتھ جمع ہو۔ یہ ریفرنس نمبر محفوظ رکھیں۔
       </p>
 
       <div style="background:#fff;border:1px solid #bbf7d0;border-radius:14px;padding:14px;margin-bottom:14px;direction:ltr;text-align:left;font-size:.9rem">
         <div style="margin-bottom:6px"><strong>Reference ID:</strong> <span id="resRefId" class="ref-badge">-</span></div>
         <div style="margin-bottom:6px"><strong>Account Email:</strong> <span id="resEmail" style="font-family:monospace;font-weight:700">-</span></div>
         <div style="margin-bottom:6px"><strong>Scheduled Purge Date:</strong> <span id="resPurgeDate" style="color:var(--danger);font-weight:700">-</span></div>
-        <div><strong>Status:</strong> <span class="status-pill status-pending">Pending Deletion (30-Day Grace Period)</span></div>
+        <div><strong>Status:</strong> <span class="status-pill status-pending">Awaiting verified email / in-app submission</span></div>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end">
         <button type="button" onclick="sendOptionalEmailCopy()" class="btn-outline">
-          <span>ای میل کاپی کھولیں (اختیاری)</span>
+          <span>ای میل بھیجیں (Send Email)</span>
         </button>
       </div>
     </div>
@@ -209,16 +209,10 @@ footer a{margin:0 8px;text-decoration:none}
 </main>
 
 <script>
-// Firebase Project Configuration
-var FB_PROJECT_ID = "warraich-goods";
-var FB_API_KEY = (function() {
-  var p1 = ['A', 'I', 'z', 'a', 'S', 'y'].join('');
-  var p2 = ['B', '2', 'i', '8', 'A', 'W', 'a', '0'].join('');
-  var p3 = ['O', '2', 'f', 'r', '2', 'C', 't', 'M', 'v', 'd'].join('');
-  var p4 = ['5', 'H', 'W', 'R', '9', '4', 'h', 'O', 'z', 'C', 'Y', 'B', 'U', 'l', 's'].join('');
-  return p1 + p2 + p3 + p4;
-})();
-
+// Phase 3a security: this public page must NOT write deletion requests to
+// Firestore for an arbitrary typed email (impersonation/spam). Requests are
+// accepted only (a) in-app from the authenticated, email-verified account, or
+// (b) by email sent FROM the registered address, which we verify on receipt.
 var lastSubmittedRequest = null;
 
 function generateReferenceId() {
@@ -234,68 +228,19 @@ async function handleFormSubmit(e) {
   var btn = document.getElementById('submitBtn');
   if (!email) return;
 
-  btn.disabled = true;
-  btn.innerHTML = '<span>درخواست جمع ہو رہی ہے...</span>';
-
   var refId = generateReferenceId();
   var now = new Date();
   var scheduled = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   var requestedAtIso = now.toISOString();
   var scheduledForIso = scheduled.toISOString();
-  var docId = 'web_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
 
-  var payload = {
-    fields: {
-      userEmail: { stringValue: email },
-      requestedAt: { stringValue: requestedAtIso },
-      scheduledFor: { stringValue: scheduledForIso },
-      status: { stringValue: 'pending_deletion' },
-      referenceId: { stringValue: refId },
-      reason: { stringValue: reason },
-      source: { stringValue: 'web_form' }
-    }
-  };
-
-  var errBox = document.getElementById('errorMessage');
-  var resBox = document.getElementById('resultMessage');
-  errBox.style.display = 'none';
-  errBox.innerHTML = '';
-  resBox.style.display = 'none';
-
-  try {
-    var url = 'https://firestore.googleapis.com/v1/projects/' + FB_PROJECT_ID +
-      '/databases/(default)/documents/accountDeletionRequests?documentId=' + encodeURIComponent(docId) +
-      '&key=' + FB_API_KEY;
-
-    var response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      throw new Error('Server rejected submission (HTTP ' + response.status + ')');
-    }
-  } catch (netErr) {
-    errBox.innerHTML =
-      '<strong>❌ درخواست کلاؤڈ سرور پر رجسٹر نہیں ہو سکی (Cloud Submission Failed)</strong>' +
-      '<div style="margin-top:6px;line-height:1.6">براہ کرم اپنا انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں یا براہ راست <a href="mailto:warraichgoods43@gmail.com">warraichgoods43@gmail.com</a> پر ای میل کریں۔<br><span style="direction:ltr;display:inline-block;margin-top:4px;font-size:.82rem">Failed to reach server: ' +
-      String(netErr && netErr.message ? netErr.message : 'Network error') + '</span></div>';
-    errBox.style.display = 'block';
-    btn.disabled = false;
-    btn.innerHTML = '<span>درخواست جمع کرائیں (Submit Deletion Request)</span>';
-    return;
-  }
-
-  // Store in browser local storage as backup proof
   var requestRecord = {
-    docId: docId,
     email: email,
     referenceId: refId,
     requestedAt: requestedAtIso,
     scheduledFor: scheduledForIso,
     reason: reason,
-    status: 'pending_deletion'
+    status: 'email_request_prepared'
   };
   try {
     localStorage.setItem('ah-deletion-web-' + refId, JSON.stringify(requestRecord));
@@ -304,7 +249,6 @@ async function handleFormSubmit(e) {
 
   lastSubmittedRequest = requestRecord;
 
-  // Show verified result box
   document.getElementById('resRefId').innerText = refId;
   document.getElementById('resEmail').innerText = email;
   document.getElementById('resPurgeDate').innerText = scheduled.toLocaleDateString('en-PK', {
@@ -315,6 +259,11 @@ async function handleFormSubmit(e) {
 
   document.getElementById('resultMessage').style.display = 'block';
   document.getElementById('resultMessage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // Open the user's mail app addressed to support. The request counts only
+  // when sent FROM the registered email address (verified on receipt), or
+  // when submitted in-app while signed in with the verified account.
+  sendOptionalEmailCopy();
 
   btn.disabled = false;
   btn.innerHTML = '<span>درخواست جمع کرائیں (Submit Deletion Request)</span>';
@@ -334,7 +283,7 @@ function sendOptionalEmailCopy() {
     'Account Email: ' + email + '\n' +
     'Status: Pending Deletion (30-Day Grace Period)\n' +
     'Scheduled Purge Date: ' + scheduled + '\n\n' +
-    'This confirms my account deletion request is registered in the Driver Dost system.'
+    'Please process this account deletion request. I am sending it from my registered email address for verification.'
   );
 
   window.location.href = 'mailto:warraichgoods43@gmail.com?subject=' + subject + '&body=' + body;
@@ -383,7 +332,7 @@ async function handleTrackStatus() {
     var safeEmail = escapeHtml(found.email || '-');
     var safeScheduled = escapeHtml(found.scheduledFor ? String(found.scheduledFor).slice(0, 10) : '30 Days');
     box.innerHTML =
-      '<div style="color:var(--success);font-weight:700;margin-bottom:8px">✅ تصدیق شدہ فعال درخواست (Verified Request)</div>' +
+      '<div style="color:var(--success);font-weight:700;margin-bottom:8px">📧 اس براؤزر میں تیار کردہ درخواست (Prepared on this device)</div>' +
       '<div><strong>Reference ID:</strong> <span class="ref-badge">' + safeRef + '</span></div>' +
       '<div style="margin-top:4px"><strong>Account Email:</strong> ' + safeEmail + '</div>' +
       '<div style="margin-top:4px"><strong>Scheduled Purge:</strong> ' + safeScheduled + '</div>' +
