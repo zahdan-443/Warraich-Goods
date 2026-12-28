@@ -12,6 +12,7 @@ import {
 } from '../utils/branchContext';
 import { readQuickLedgerSnapshot } from '../miniMazda/storage';
 import { normalizeOrderStatus } from '../miniMazda/orderMatch';
+import { buildPartyContactsMunshiSnapshot } from '../utils/partyContactsStore';
 import { safeStorage } from '../utils/storageCore';
 import { sendSystemNotification } from '../utils/notifications';
 import {
@@ -873,6 +874,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
 
   const khataSummary = input.khataSummary ?? buildKhataSnapshotFromLocalStores();
   const branchRegisters = input.branchRegisters ?? buildBranchRegistersSnapshot();
+  const partyContacts = input.partyContacts ?? buildPartyContactsMunshiSnapshot();
 
   const recentBilties = [...input.bilties]
     .filter((b) => !b._deleted)
@@ -958,6 +960,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     websiteExcerpts,
     khataSummary,
     branchRegisters,
+    partyContacts,
     openOrders: openOrders.slice(0, 12).map((o) => ({
       orderNo: o.orderNo,
       partyName: o.partyName,

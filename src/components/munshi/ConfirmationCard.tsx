@@ -291,6 +291,31 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'date', labelEn: 'Date', labelUr: 'تاریخ' },
     { key: 'note', labelEn: 'Note', labelUr: 'تفصیل', fullWidth: true }
   ],
+  party_contact_upsert: [
+    {
+      key: 'branchId',
+      labelEn: 'Branch / Adda',
+      labelUr: 'برانچ / اڈہ',
+      type: 'select',
+      required: true,
+      fullWidth: true,
+      options: [
+        { value: 'head', label: 'Warraich Goods Transport Company (Head Office)' },
+        { value: 'warraich_mini_mazda', label: 'Warraich Mini Mazda Goods' }
+      ]
+    },
+    { key: 'name', labelEn: 'Party Name', labelUr: 'پارٹی کا نام', required: true },
+    { key: 'phone', labelEn: 'Phone Number', labelUr: 'فون نمبر' },
+    { key: 'itemName', labelEn: 'Item / Goods Name', labelUr: 'مال کا نام' },
+    { key: 'weight', labelEn: 'Weight', labelUr: 'وزن' },
+    { key: 'fromCity', labelEn: 'From City', labelUr: 'روانگی شہر' },
+    { key: 'toCity', labelEn: 'To City', labelUr: 'منزل شہر' },
+    { key: 'lastFreight', labelEn: 'Last Freight (PKR)', labelUr: 'آخری کرایہ', type: 'number' },
+    { key: 'lastOrderDate', labelEn: 'Last Order Date', labelUr: 'آخری آرڈر تاریخ' },
+    { key: 'nextReminderDate', labelEn: 'Next Reminder Date', labelUr: 'اگلا ریمائنڈر' },
+    { key: 'overdueDaysThreshold', labelEn: 'Overdue Alert (Days)', labelUr: 'اوورڈیو دن', type: 'number' },
+    { key: 'notes', labelEn: 'Notes', labelUr: 'نوٹ', type: 'textarea', fullWidth: true }
+  ],
   fuel_log: [
     { key: 'diesel', labelEn: 'Diesel (PKR/L)', labelUr: 'ڈیزل ریٹ', type: 'number' },
     { key: 'petrol', labelEn: 'Petrol (PKR/L)', labelUr: 'پیٹرول ریٹ', type: 'number' },
@@ -524,7 +549,9 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
                 : 'Warraich Goods Transport Company · Head Office'}
             </p>
           )}
-          {(proposal.type === 'branch_driver_upsert' || proposal.type === 'branch_order_upsert') && (
+          {(proposal.type === 'branch_driver_upsert' ||
+            proposal.type === 'branch_order_upsert' ||
+            proposal.type === 'party_contact_upsert') && (
             <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5 font-semibold">
               {String(fields.branchId || 'head') === 'warraich_mini_mazda'
                 ? isUr

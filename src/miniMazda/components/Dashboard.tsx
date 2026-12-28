@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -7,6 +7,7 @@ import {
   Lock,
   Plus,
   Truck,
+  Users,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n';
 import {
@@ -17,6 +18,12 @@ import {
   RooznamchaEntry,
   WorkspaceTab,
 } from '../types';
+import { WARRAICH_MINI_MAZDA_BRANCH_ID } from '../../utils/authUtils';
+import {
+  PARTY_CONTACTS_UPDATED_EVENT,
+  getPartyContacts,
+  isPartyOverdue,
+} from '../../utils/partyContactsStore';
 
 interface DashboardProps {
   lang: Language;
@@ -31,6 +38,7 @@ interface DashboardProps {
   canAccessCashbook?: boolean;
   canEditCashbook?: boolean;
   canManageSettings?: boolean;
+  branchId?: string;
   onNavigate: (tab: WorkspaceTab, startWizard?: boolean) => void;
   onOpenMainCashbook?: () => void;
 }
@@ -48,11 +56,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
   canAccessCashbook: _canAccessCashbook = true,
   canEditCashbook: _canEditCashbook = true,
   canManageSettings: _canManageSettings = true,
+  branchId = WARRAICH_MINI_MAZDA_BRANCH_ID,
   onNavigate,
   onOpenMainCashbook,
 }) => {
   const t = TRANSLATIONS[lang];
   const today = new Date().toISOString().slice(0, 10);
+  const [partyVersion, setPartyVersion] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = () => setPartyVersion((v) => v + 1);
+    window.addEventListener(PARTY_CONTACTS_UPDATED_EVENT, onUpdate);
+    return () => window.removeEventListener(PARTY_CONTACTS_UPDATED_EVENT, onUpdate);
+  }, []);
+
+  const partyStats = useMemo(() => {
+    void partyVersion;
+    const list = getPartyContacts(branchId);
+    const overdue = list.filter((c) => isPartyOverdue(c)).length;
+    return { total: list.length, overdue };
+  }, [branchId, partyVersion]);
 
   const todayDriversCount = useMemo(
     () => drivers.filter((d) => d.date === today).length,
@@ -119,12 +142,31 @@ export const Dashboard: React.FC<DashboardProps> = ({
       canStart: canViewBilty && canCreateBilty,
       canOpen: canViewBilty,
     },
+    {
+      id: 'parties' as WorkspaceTab,
+      title: t.dashBtnPartiesTitle,
+      desc: t.dashBtnPartiesSub,
+      shortMetric: canViewDriversOrders
+        ? (lang === 'ur'
+            ? `کل ${partyStats.total}${partyStats.overdue > 0 ? ` · ${partyStats.overdue}!` : ''}`
+            : `${partyStats.total}${partyStats.overdue > 0 ? ` · ${partyStats.overdue} Due` : ''}`)
+        : '—',
+      metricLabel: canViewDriversOrders
+        ? (lang === 'ur'
+            ? `کل ${partyStats.total} · اوورڈیو ${partyStats.overdue}`
+            : `Total ${partyStats.total} · Overdue ${partyStats.overdue}`)
+        : '—',
+      icon: <Users className="h-5 w-5 text-teal-800 sm:h-7 sm:w-7" />,
+      accentBg: 'bg-teal-50 border-teal-200',
+      canStart: false,
+      canOpen: canViewDriversOrders,
+    },
   ];
 
   return (
     <div className="wmm-dashboard-wrap flex flex-col gap-3 sm:gap-6">
-      {/* Fit-to-Screen 3-Card Counter Tiles (Drivers, Orders, Bilty) */}
-      <div className="wmm-dashboard-grid grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
+      {/* Fit-to-Screen Counter Tiles (Drivers, Orders, Bilty, Party Contacts) */}
+      <div className="wmm-dashboard-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
         {cards.map((card) => (
           <div
             key={card.id}

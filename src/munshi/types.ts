@@ -188,6 +188,7 @@ export type MunshiProposalType =
   | 'driver'
   | 'branch_driver_upsert'
   | 'branch_order_upsert'
+  | 'party_contact_upsert'
   | 'gbp_review_reply'
   | 'gmail_draft'
   | 'gmail_send'
@@ -388,6 +389,31 @@ export interface MunshiBranchRegistersSnapshot {
   orders: MunshiBranchOrderSummary[];
 }
 
+export interface MunshiPartyContactSummary {
+  id: string;
+  branchId: string;
+  branchName: string;
+  name: string;
+  phone: string;
+  itemName: string;
+  weight: string;
+  fromCity: string;
+  toCity: string;
+  lastFreight: number;
+  lastOrderDate: string;
+  nextReminderDate: string;
+  overdueDaysThreshold: number;
+  daysSinceLastOrder: number;
+  isOverdue: boolean;
+  isReminderDue: boolean;
+  notes: string;
+}
+
+export interface MunshiPartyContactsSnapshot {
+  head: MunshiPartyContactSummary[];
+  miniMazda: MunshiPartyContactSummary[];
+}
+
 export interface MunshiContextSnapshot {
   branchId: 'head';
   branchNameEn: string;
@@ -435,6 +461,7 @@ export interface MunshiContextSnapshot {
   websiteExcerpts: Array<{ title: string; url: string; fetchedAt: string; excerpt: string }>;
   khataSummary?: MunshiKhataSnapshot;
   branchRegisters?: MunshiBranchRegistersSnapshot;
+  partyContacts?: MunshiPartyContactsSnapshot;
   openOrders: Array<{
     orderNo: string;
     partyName: string;
@@ -470,5 +497,6 @@ export interface BuildContextInput {
   websiteSnapshots?: MunshiWebsiteSnapshot[];
   khataSummary?: MunshiKhataSnapshot;
   branchRegisters?: MunshiBranchRegistersSnapshot;
+  partyContacts?: MunshiPartyContactsSnapshot;
   googleConnected?: boolean;
 }

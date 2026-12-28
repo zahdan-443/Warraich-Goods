@@ -103,6 +103,7 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
 import type { HeadOfficeOrderBiltyPrefill } from '../../miniMazda/orderMatch';
 import { AddaBranchRegisters } from './adda/AddaBranchRegisters';
+import { PartyContactsRegister } from './adda/PartyContactsRegister';
 
 const LazyMiniMazdaWorkspace = React.lazy(() =>
   import('../../miniMazda/components/MiniMazdaWorkspace').then(m => ({
@@ -120,7 +121,8 @@ export type AddaSubModule =
   | 'branches'
   | 'report'
   | 'drivers'
-  | 'orders';
+  | 'orders'
+  | 'parties';
 
 interface AddaPanelViewProps {
   lang: Language;
@@ -1640,6 +1642,33 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                 </p>
               </div>
             </button>
+
+            {/* 11. Party Contacts Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-parties"
+              onClick={() => openSubModule('parties')}
+              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-teal-200 dark:border-teal-800/60 hover:border-teal-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 text-[10px] font-bold">
+                  {isUr ? 'برانچ' : 'Branch'}
+                </span>
+              </div>
+              <div>
+                <h2 className="text-sm font-black text-teal-950 dark:text-teal-200">
+                  {isUr ? '11. پارٹی رابطہ رجسٹر' : '11. Party Contacts'}
+                </h2>
+                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'پارٹی کی تفصیلات، آخری کرایہ، واٹس ایپ فالو اپ اور منشی ریمائنڈر'
+                    : 'Saved party details, last freight, WhatsApp follow-ups & reminders'}
+                </p>
+              </div>
+            </button>
           </div>
         </div>
       )}
@@ -1658,6 +1687,65 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
             isCreator={isCreator}
             isBranchOwnerUser={isBranchOwnerUser}
             onConvertOrderToBilty={onConvertOrderToBilty}
+          />
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODULE 11: BRANCH-ISOLATED PARTY CONTACTS REGISTER                  */}
+      {/* =================================================================== */}
+      {subModule === 'parties' && (
+        <div className="rounded-3xl border border-[#ecece0] dark:border-slate-700 bg-white dark:bg-slate-900 p-3 sm:p-5 shadow-xs">
+          <PartyContactsRegister
+            branchId={branchId}
+            branchName={
+              isUr
+                ? activeBranch?.nameUr || 'ہیڈ آفس'
+                : activeBranch?.nameEn || 'Head Office'
+            }
+            lang={lang}
+            canEdit={
+              isCreator ||
+              isBranchOwnerUser ||
+              Boolean(
+                branchPermissions?.fleetAccess ||
+                  branchPermissions?.createBilty ||
+                  branchPermissions?.editDeleteBilty ||
+                  branchPermissions?.khataAccess
+              )
+            }
+            canDelete={
+              isCreator ||
+              isBranchOwnerUser ||
+              Boolean(branchPermissions?.editDeleteBilty)
+            }
+            canCreateBilty={
+              Boolean(onConvertOrderToBilty) &&
+              (isCreator ||
+                isBranchOwnerUser ||
+                Boolean(branchPermissions?.createBilty || branchPermissions?.editDeleteBilty))
+            }
+            onUseInBilty={
+              onConvertOrderToBilty
+                ? (prefill) =>
+                    onConvertOrderToBilty({
+                      sourceBranchId: prefill.branchId,
+                      sourceOrderId: '',
+                      sendingCity: prefill.fromCity || 'Samundri',
+                      receivingCity: prefill.toCity || '',
+                      senderName: prefill.partyName || '',
+                      senderMobile: prefill.partyPhone || '',
+                      itemDescription: prefill.itemName || '',
+                      weight: prefill.weight || '',
+                      vehicleNo: '',
+                      driverName: '',
+                      mobileNo: '',
+                      total: prefill.lastFreight || 0,
+                      remarks: ''
+                    })
+                : undefined
+            }
+            onBack={() => setSubModule('hub')}
           />
         </div>
       )}

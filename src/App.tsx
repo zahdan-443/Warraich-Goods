@@ -134,7 +134,11 @@ const PrivacyPolicyView = React.lazy(() => import('./components/views/PrivacyPol
 const AboutUsView = React.lazy(() => import('./components/views/AboutUsView').then(m => ({ default: m.AboutUsView })));
 const MunshiView = React.lazy(() => import('./components/munshi/MunshiView').then(m => ({ default: m.MunshiView })));
 const MunshiFloatingDrawer = React.lazy(() => import('./components/munshi/MunshiFloatingDrawer').then(m => ({ default: m.MunshiFloatingDrawer })));
-import { clearMunshiWorkspaceToken } from './munshi/googleWorkspace';
+import {
+  clearMunshiWorkspaceToken,
+  connectMunshiWorkspace,
+  isWorkspaceConnected
+} from './munshi/googleWorkspace';
 import { checkAndNotifyDueMunshiReminders } from './munshi/store';
 import { DEFAULT_HEAD_OFFICE_BRANCH } from './utils/branchContext';
 import { ViewHeader } from './components/ViewHeader';
@@ -1098,6 +1102,37 @@ export default function App() {
             lang === 'ur' ? `گوگل اکاؤنٹ (${email}) کامیابی سے لاگ ان ہو گیا۔` : `Successfully signed in as ${email}.`,
             'system'
           );
+
+          // Auto-open Google Workspace prompt strictly for the verified App Creator
+          // so regular driver accounts never see extra Workspace scopes or warnings.
+          if (verifyEmailVerifiedOwner(user) && !isWorkspaceConnected()) {
+            try {
+              await connectMunshiWorkspace({ loginHint: email, prompt: 'select_account' });
+              pushAppNotification(
+                lang === 'ur' ? 'منشی گوگل ہب منسلک' : 'Munshi Workspace Connected',
+                lang === 'ur'
+                  ? 'آپ کا گوگل ورک سپیس منشی کے لیے بھی ساتھ ہی منسلک ہو گیا ہے۔'
+                  : 'Google Workspace is connected for Munshi AI automatically.',
+                'system'
+              );
+            } catch (wsErr: any) {
+              const wsCode = String(wsErr?.code || '');
+              const wsMsg = String(wsErr?.message || '').toLowerCase();
+              const isDismissed =
+                wsCode === 'auth/popup-closed-by-user' ||
+                wsCode === 'auth/cancelled-popup-request' ||
+                wsMsg.includes('cancel');
+              if (!isDismissed) {
+                pushAppNotification(
+                  lang === 'ur' ? 'منشی گوگل کنکشن' : 'Munshi Workspace',
+                  lang === 'ur'
+                    ? 'براؤزر نے منشی گوگل ونڈو روک دی۔ منشی گوگل ہب میں جا کر ایک بار Connect دبائیں۔'
+                    : 'Could not auto-connect Google Workspace. Open Munshi Google Hub and tap Connect once.',
+                  'system'
+                );
+              }
+            }
+          }
         }
       }
     } catch (err: any) {

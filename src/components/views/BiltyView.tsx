@@ -23,6 +23,7 @@ import {
   syncBiltyAddaLinks,
   syncBiltyDeleteAddaCleanup
 } from '../../utils/addaBillingStorage';
+import { autoUpsertPartyContactFromBilty } from '../../utils/partyContactsStore';
 import {
   Receipt,
   Search,
@@ -1188,6 +1189,22 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
       }
     }
 
+    // Auto-update branch-isolated Party Contacts register from saved bilty
+    try {
+      autoUpsertPartyContactFromBilty(finalSavedRecord.branchId || effectiveBranch.id, {
+        senderName: finalSavedRecord.senderName,
+        senderMobile: finalSavedRecord.senderMobile,
+        itemDescription: finalSavedRecord.itemDescription,
+        weight: finalSavedRecord.weight,
+        sendingCity: finalSavedRecord.sendingCity,
+        receivingCity: finalSavedRecord.receivingCity,
+        total: finalSavedRecord.total,
+        date: finalSavedRecord.date
+      });
+    } catch {
+      // Non-blocking: never prevent bilty save completion
+    }
+
     const orderRef = activeOrderPrefillRef.current;
     if (orderRef?.sourceBranchId && orderRef?.sourceOrderId && finalSavedRecord.biltyNo) {
       onOrderLinkedToBilty?.(
@@ -1195,6 +1212,10 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
         orderRef.sourceOrderId,
         finalSavedRecord.biltyNo
       );
+      activeOrderPrefillRef.current = null;
+      onClearOrderPrefill?.();
+    } else if (orderRef) {
+      activeOrderPrefillRef.current = null;
       onClearOrderPrefill?.();
     }
 

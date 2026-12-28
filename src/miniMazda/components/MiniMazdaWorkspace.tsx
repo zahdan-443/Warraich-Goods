@@ -95,6 +95,11 @@ import {
   MiniMazdaBiltyDraftFromOrder,
   normalizeOrderStatus,
 } from '../orderMatch';
+import { PartyContactsRegister } from '../../components/views/adda/PartyContactsRegister';
+import {
+  autoUpsertPartyContactFromBilty,
+  type PartyContactBiltyPrefill,
+} from '../../utils/partyContactsStore';
 
 interface MiniMazdaWorkspaceProps {
   lang: Language;
@@ -213,7 +218,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
   const isTabAllowed = useCallback(
     (tab: WorkspaceTab): boolean => {
       if (tab === 'dashboard') return true;
-      if (tab === 'drivers' || tab === 'orders') return canViewDriversOrders;
+      if (tab === 'drivers' || tab === 'orders' || tab === 'parties') return canViewDriversOrders;
       if (tab === 'rooznamcha') return false;
       if (tab === 'bilty') return canViewBilty;
       if (tab === 'drive') return canManageSettings;
@@ -1162,6 +1167,21 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       }
     })();
 
+    try {
+      autoUpsertPartyContactFromBilty(branchId, {
+        senderName: created.senderName,
+        senderPhone: created.senderPhone,
+        goodsDescription: created.goodsDescription,
+        weight: created.weight,
+        fromCity: created.fromCity,
+        toCity: created.toCity,
+        freightAmount: created.freightAmount,
+        date: created.date,
+      });
+    } catch {
+      // Non-blocking: never prevent bilty save
+    }
+
     return created;
   };
 
@@ -1283,6 +1303,30 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
     [canCreateBilty, applyWorkspaceHistory]
   );
 
+  const handleUsePartyInBilty = useCallback(
+    (prefill: PartyContactBiltyPrefill) => {
+      if (!canCreateBilty) return;
+      setOrderBiltyDraft({
+        sourceOrderId: '',
+        date: new Date().toISOString().slice(0, 10),
+        senderName: prefill.partyName || '',
+        senderPhone: prefill.partyPhone || '',
+        fromCity: prefill.fromCity || '',
+        toCity: prefill.toCity || '',
+        goodsDescription: prefill.itemName || '',
+        weight: prefill.weight || '',
+        freightAmount: Math.max(0, Number(prefill.lastFreight) || 0),
+      });
+      const nextStack = pushWorkspaceRoute(historyRef.current, {
+        tab: 'bilty',
+        subView: 'wizard',
+      });
+      pushUserActivatedBackSlot('wmm:bilty:wizard');
+      applyWorkspaceHistory(nextStack, 'bilty');
+    },
+    [canCreateBilty, applyWorkspaceHistory]
+  );
+
   const handleOrderConvertedToBilty = useCallback(
     (orderId: string, biltyNumber: string, biltyId: string) => {
       const target = ledgerRef.current.orders.find((o) => o.id === orderId);
@@ -1384,6 +1428,12 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
       label: t.navBilty,
       icon: <FileSpreadsheet className="h-4 w-4" />,
       visible: canViewBilty,
+    },
+    {
+      id: 'parties',
+      label: t.navParties,
+      icon: <Users className="h-4 w-4" />,
+      visible: canViewDriversOrders,
     },
     {
       id: 'drive',
@@ -1789,6 +1839,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 canAccessCashbook={canAccessCashbook}
                 canEditCashbook={canEditCashbook}
                 canManageSettings={canManageSettings}
+                branchId={branchId}
                 onNavigate={handleDashboardNavigate}
                 onOpenMainCashbook={onOpenMainCashbook}
               />
@@ -1837,6 +1888,19 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
                 onConvertOrderToBilty={handleConvertOrderToBilty}
                 onSavePdfToDrive={handleSavePdfToDrive}
                 onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'parties' && canViewDriversOrders && (
+              <PartyContactsRegister
+                branchId={branchId}
+                branchName={branchDisplayName}
+                lang={lang}
+                canEdit={canEditDriversOrders}
+                canDelete={canDeleteDriversOrders}
+                canCreateBilty={canCreateBilty}
+                onUseInBilty={handleUsePartyInBilty}
+                onBack={() => handleDashboardNavigate('dashboard', false)}
               />
             )}
 

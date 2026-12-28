@@ -43,6 +43,7 @@ import {
   WARRAICH_COMPANY_SITE_URL
 } from '../../munshi/defaults';
 import {
+  MUNSHI_WORKSPACE_CHANGED_EVENT,
   clearMunshiWorkspaceToken,
   connectMunshiWorkspace,
   createGoogleDoc,
@@ -50,6 +51,10 @@ import {
   getWorkspaceTokenEmail,
   isWorkspaceConnected
 } from '../../munshi/googleWorkspace';
+import {
+  PARTY_CONTACTS_UPDATED_EVENT,
+  buildPartyContactsMunshiSnapshot
+} from '../../utils/partyContactsStore';
 import {
   detectMunshiLang,
   generateLocalBriefing,
@@ -337,13 +342,21 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     };
     const onOffline = () => setIsOnline(false);
     const onBranchRegisterSynced = () => setKhataVersion((v) => v + 1);
+    const onWorkspaceChanged = () => {
+      setGoogleConnected(isWorkspaceConnected());
+      setGoogleEmail(getWorkspaceTokenEmail());
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener('driverdost:mini_mazda_synced', onBranchRegisterSynced);
+    window.addEventListener(PARTY_CONTACTS_UPDATED_EVENT, onBranchRegisterSynced);
+    window.addEventListener(MUNSHI_WORKSPACE_CHANGED_EVENT, onWorkspaceChanged);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('driverdost:mini_mazda_synced', onBranchRegisterSynced);
+      window.removeEventListener(PARTY_CONTACTS_UPDATED_EVENT, onBranchRegisterSynced);
+      window.removeEventListener(MUNSHI_WORKSPACE_CHANGED_EVENT, onWorkspaceChanged);
       speechRef.current?.stop();
       stopSpeaking();
       abortRef.current?.abort();
@@ -392,6 +405,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const khataSummary = useMemo(() => buildKhataSnapshotFromLocalStores(), [khataVersion, bilties.length, orders.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const branchRegisters = useMemo(() => buildBranchRegistersSnapshot(), [khataVersion]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const partyContacts = useMemo(() => buildPartyContactsMunshiSnapshot(), [khataVersion]);
 
   const buildInput: BuildContextInput = useMemo(
     () => ({
@@ -409,9 +424,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       websiteSnapshots,
       khataSummary,
       branchRegisters,
+      partyContacts,
       googleConnected
     }),
-    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, memories, websiteSnapshots, khataSummary, branchRegisters, googleConnected]
+    [lang, bilties, trips, vehicles, drivers, routes, fuelLogs, orders, tasks, notes, memories, websiteSnapshots, khataSummary, branchRegisters, partyContacts, googleConnected]
   );
 
   if (!authorized) {

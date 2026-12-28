@@ -242,7 +242,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   if (
     !isWritingOrAnalysis &&
     /(party|khata|balance|ledger|receivable|payable|udhar|unpaid bill|کھاتہ|بقایا|وصول|بل)/i.test(lower) &&
-    !/(add|new|log|paid|gave|got|receive|remind|reminder|yaad|alarm|task|todo|bilty|order|booking|note|lagao|banao|شامل|درج|دیا|لیا|یاد|کام|بلٹی|آرڈر|نوٹ)/i.test(lower)
+    !/(add|new|log|paid|gave|got|receive|remind|reminder|yaad|alarm|task|todo|bilty|order|booking|note|lagao|banao|contact|register|database|directory|overdue|follow\s*up|last\s*freight|شامل|درج|دیا|لیا|یاد|کام|بلٹی|آرڈر|نوٹ|رابطہ|رجسٹر)/i.test(lower)
   ) {
     const khata = context.khataSummary;
     if (khata) {
@@ -372,7 +372,8 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   if (
     /(rate|fare|freight|kiraya|کرایہ|ریٹ|estimate|kitna)/i.test(lower) &&
     !/(bilty|بلٹی)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower) &&
-    !/(notice|letter|circular|خط|نوٹس)/i.test(lower)
+    !/(notice|letter|circular|خط|نوٹس)/i.test(lower) &&
+    !/(party\s*(contact|register|database|list|record|directory)|پارٹی\s*(رابطہ|رجسٹر|لسٹ|ریکارڈ))/i.test(lower)
   ) {
     const { origin, destination } = extractRouteCities(text);
     if (origin && destination) {
@@ -598,7 +599,136 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     ((mentionsMiniMazda || mentionsHeadOffice) && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
   const mentionsOrderReg = /(order\s*register|pending\s*order|active\s*order|delivered\s*order|آرڈر\s*رجسٹر|mini\s*mazda\s*order|head\s*office\s*order)/i.test(lower) ||
     ((mentionsMiniMazda || mentionsHeadOffice) && /(order|آرڈر)/i.test(lower));
-  const isRegWrite = /(add|new|log|register|create|update|change|mark|set|assign|شامل|درج|نیا|اپڈیٹ|تبدیل|لکھ)/i.test(lower);
+  const isRegWrite = /(add|new|log|register|create|update|change|mark|set|assign|save|شامل|درج|نیا|اپڈیٹ|تبدیل|لکھ|محفوظ)/i.test(lower);
+
+  // 10a. Branch-Isolated Party Contacts Database (Head Office + Mini Mazda)
+  const partyContactsSnap = context.partyContacts;
+  const mentionsPartyContacts =
+    /(party\s*contact|party\s*register|party\s*database|party\s*list|party\s*record|party\s*directory|پارٹی\s*رابطہ|پارٹی\s*رجسٹر|پارٹی\s*لسٹ|پارٹی\s*فون|پارٹی\s*ریکارڈ)/i.test(lower) ||
+    (/(overdue|due\s*reminder|follow\s*up|order\s*reminder|no\s*order|last\s*freight|آخری\s*کرایہ|فالو\s*اپ|اوورڈیو)/i.test(lower) &&
+      /(part(?:y|ies)|customer|پارٹی|پارٹیاں|گاہک)/i.test(lower));
+
+  if (mentionsPartyContacts && isRegWrite && !isWritingOrAnalysis) {
+    const isUpdate = /(update|change|edit|set|reminder|اپڈیٹ|تبدیل)/i.test(lower);
+    const route = extractRouteCities(text);
+    const freight = extractAmount(text);
+    const phone = extractPhone(text);
+    const allContacts = partyContactsSnap
+      ? [
+          ...(branchFilter === 'warraich_mini_mazda' ? [] : partyContactsSnap.head),
+          ...(branchFilter === 'head' ? [] : partyContactsSnap.miniMazda)
+        ]
+      : [];
+    const matched = isUpdate
+      ? allContacts.find(
+          (c) =>
+            (phone && c.phone && c.phone.replace(/\D/g, '').endsWith(phone.replace(/\D/g, '').slice(-7))) ||
+            (c.name && lower.includes(c.name.toLowerCase()))
+        )
+      : undefined;
+    const effectiveBranch = matched?.branchId || targetBranchId;
+    const dateMatch = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+    const proposal: MunshiActionProposal = {
+      id: makeProposalId(),
+      type: 'party_contact_upsert',
+      title: matched
+        ? pick('Update Party Contact', 'پارٹی ریکارڈ اپڈیٹ کریں', 'Party Contact Update')
+        : pick('Add Party Contact', 'نئی پارٹی شامل کریں', 'Add Party Contact'),
+      fields: {
+        branchId: effectiveBranch,
+        ...(matched ? { id: matched.id } : {}),
+        name: matched?.name || extractPartyName(text) || '',
+        phone: phone || matched?.phone || '',
+        itemName: matched?.itemName || '',
+        weight: extractWeight(text) || matched?.weight || '',
+        fromCity: route.origin || matched?.fromCity || '',
+        toCity: route.destination || matched?.toCity || '',
+        lastFreight: freight || matched?.lastFreight || 0,
+        lastOrderDate: matched?.lastOrderDate || getTodayIso(),
+        nextReminderDate: dateMatch ? dateMatch[1] : matched?.nextReminderDate || '',
+        overdueDaysThreshold: matched?.overdueDaysThreshold || 14,
+        notes: matched?.notes || ''
+      },
+      status: 'pending'
+    };
+    const branchLabelEn =
+      effectiveBranch === 'warraich_mini_mazda'
+        ? 'Warraich Mini Mazda'
+        : 'Warraich Goods (Head Office)';
+    const branchLabelUr =
+      effectiveBranch === 'warraich_mini_mazda'
+        ? 'وڑائچ منی مزدا'
+        : 'وڑائچ گڈز (ہیڈ آفس)';
+    return {
+      reply: pick(
+        `I drafted a Party Contact ${matched ? 'update' : 'entry'} for ${branchLabelEn}. Review and tap Confirm & Save.`,
+        `پارٹی رابطہ رجسٹر (${branchLabelUr}) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔`,
+        `Party Contacts (${branchLabelEn}) ka card tayyar hai. Check kar ke save karein.`
+      ),
+      detectedLang: lang,
+      proposals: [proposal],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
+
+  if (partyContactsSnap && mentionsPartyContacts && !isWritingOrAnalysis) {
+    const combined = [
+      ...(branchFilter === 'warraich_mini_mazda' ? [] : partyContactsSnap.head),
+      ...(branchFilter === 'head' ? [] : partyContactsSnap.miniMazda)
+    ];
+    const wantsOverdueOnly = /(overdue|no\s*order|اوورڈیو|بقایا\s*آرڈر)/i.test(lower);
+    const wantsRemindersOnly = /(reminder|follow\s*up|ریمائنڈر|فالو\s*اپ)/i.test(lower);
+    const filtered = combined.filter((c) => {
+      if (wantsOverdueOnly && !c.isOverdue) return false;
+      if (wantsRemindersOnly && !wantsOverdueOnly && !c.isReminderDue && !c.nextReminderDate) return false;
+      return true;
+    });
+    const list = (filtered.length > 0 || wantsOverdueOnly || wantsRemindersOnly ? filtered : combined).slice(0, 12);
+    if (list.length === 0) {
+      return {
+        reply: pick(
+          wantsOverdueOnly
+            ? 'No overdue party contacts found right now across the selected branch(es).'
+            : 'No matching party contacts found in the selected branch(es).',
+          wantsOverdueOnly
+            ? 'منتخب برانچ میں فی الحال کوئی اوورڈیو پارٹی موجود نہیں۔'
+            : 'منتخب برانچ میں کوئی پارٹی ریکارڈ نہیں ملا۔',
+          wantsOverdueOnly
+            ? 'Is branch mein filhaal koi overdue party nahi hai.'
+            : 'Is branch mein koi party contact nahi mila.'
+        ),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'offline',
+        confident: true
+      };
+    }
+    const lines = list.map((c) => {
+      const route = [c.fromCity, c.toCity].filter(Boolean).join(' → ');
+      const tag = c.isOverdue
+        ? ` [OVERDUE ${c.daysSinceLastOrder}d]`
+        : c.isReminderDue
+          ? ' [REMINDER DUE]'
+          : '';
+      const freight = c.lastFreight > 0 ? ` · Rs ${c.lastFreight.toLocaleString('en-PK')}` : '';
+      return `• **[${c.branchName}]** ${c.name}${c.phone ? ` (${c.phone})` : ''}${c.itemName ? ` · ${c.itemName}` : ''}${route ? ` · ${route}` : ''}${freight}${c.nextReminderDate ? ` · Rem: ${c.nextReminderDate}` : ''}${tag}`;
+    });
+    return {
+      reply: [
+        pick(
+          `Found **${list.length}** party contact(s):`,
+          `**${list.length}** پارٹی ریکارڈ ملے:`,
+          `**${list.length}** party contacts mile:`
+        ),
+        ...lines
+      ].join('\n'),
+      detectedLang: lang,
+      proposals: [],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
 
   if (mentionsDriverReg && isRegWrite && !isWritingOrAnalysis) {
     const isUpdate = /(update|change|mark|set|اپڈیٹ|تبدیل)/i.test(lower);

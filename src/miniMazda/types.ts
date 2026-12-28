@@ -4,6 +4,7 @@ export type WorkspaceTab =
   | 'dashboard'
   | 'drivers'
   | 'orders'
+  | 'parties'
   | 'rooznamcha'
   | 'bilty'
   | 'drive';

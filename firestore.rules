@@ -614,6 +614,26 @@ service cloud.firestore {
         allow delete: if hasMiniMazdaRecordDelete(branchId);
       }
 
+      // Branch-scoped Party Contacts database/register (Head Office & Mini Mazda isolated)
+      match /partyContacts/{contactId} {
+        allow read: if hasBranchAddaRead(branchId);
+        allow create: if hasMiniMazdaFleetWrite(branchId) &&
+                        isValidMiniMazdaBase(branchId, contactId) &&
+                        request.resource.data.name is string &&
+                        request.resource.data.name.size() >= 1 &&
+                        request.resource.data.name.size() <= 160 &&
+                        (!('lastFreight' in request.resource.data) || (request.resource.data.lastFreight is number && request.resource.data.lastFreight >= 0)) &&
+                        (!('_deleted' in request.resource.data) || request.resource.data._deleted == false);
+        allow update: if isValidMiniMazdaBase(branchId, contactId) &&
+                        (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 160)) &&
+                        (!('lastFreight' in request.resource.data) || (request.resource.data.lastFreight is number && request.resource.data.lastFreight >= 0)) &&
+                        (
+                          (hasMiniMazdaFleetWrite(branchId) && (!('_deleted' in request.resource.data) || request.resource.data._deleted == false)) ||
+                          (hasMiniMazdaRecordDelete(branchId) && '_deleted' in request.resource.data && request.resource.data._deleted == true)
+                        );
+        allow delete: if hasMiniMazdaRecordDelete(branchId);
+      }
+
       match /miniMazdaRooznamcha/{entryId} {
         allow read: if hasMiniMazdaCashbookRead(branchId);
         allow create: if hasMiniMazdaCashbookWrite(branchId) &&

@@ -21,6 +21,7 @@ import {
   saveOrUpdateLedgerAccount,
   saveOrUpdateLedgerEntry
 } from '../utils/ledgerStorage';
+import { upsertPartyContact } from '../utils/partyContactsStore';
 import {
   appendGoogleSheetRow,
   createCalendarEvent,
@@ -297,6 +298,42 @@ export async function executeMunshiProposal(
       return {
         savedRefId: entry.id,
         savedRefLabel: `${partyName}: PKR ${amount.toLocaleString()} (${entryType === 'got' ? 'Received' : 'Given'}) saved to Khata`
+      };
+    }
+
+    case 'party_contact_upsert': {
+      const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
+      const targetBranchId =
+        rawBranch === WARRAICH_MINI_MAZDA_BRANCH_ID || rawBranch === 'mini_mazda'
+          ? WARRAICH_MINI_MAZDA_BRANCH_ID
+          : DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const branchLabel =
+        targetBranchId === WARRAICH_MINI_MAZDA_BRANCH_ID
+          ? 'Warraich Mini Mazda'
+          : 'Warraich Goods (Head Office)';
+      const name = s('name') || s('partyName');
+      if (!name) throw new Error('Party name is required.');
+      const saved = upsertPartyContact(targetBranchId, {
+        id: s('id') || undefined,
+        name,
+        phone: s('phone') || s('partyPhone') || undefined,
+        itemName: s('itemName') || undefined,
+        weight: s('weight') || undefined,
+        fromCity: s('fromCity') || undefined,
+        toCity: s('toCity') || undefined,
+        lastFreight: editedFields.lastFreight !== undefined ? Math.max(0, n('lastFreight', 0)) : undefined,
+        lastOrderDate: s('lastOrderDate') || undefined,
+        nextReminderDate: editedFields.nextReminderDate !== undefined ? s('nextReminderDate') : undefined,
+        overdueDaysThreshold:
+          editedFields.overdueDaysThreshold !== undefined
+            ? Math.max(1, n('overdueDaysThreshold', 14))
+            : undefined,
+        notes: editedFields.notes !== undefined ? s('notes') : undefined
+      });
+      ctx.onRefreshKhata?.();
+      return {
+        savedRefId: saved.id,
+        savedRefLabel: `Saved party ${saved.name} in ${branchLabel} Party Contacts`
       };
     }
 

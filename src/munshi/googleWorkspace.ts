@@ -32,10 +32,19 @@ export const MUNSHI_WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/classroom.coursework.me'
 ] as const;
 
+export const MUNSHI_WORKSPACE_CHANGED_EVENT = 'driverdost:munshi_workspace_changed';
+
+function dispatchWorkspaceChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MUNSHI_WORKSPACE_CHANGED_EVENT));
+  }
+}
+
 export function clearMunshiWorkspaceToken(): void {
   cachedAccessToken = null;
   cachedTokenExpiresAt = 0;
   cachedTokenEmail = null;
+  dispatchWorkspaceChanged();
 }
 
 export function isWorkspaceConnected(): boolean {
@@ -46,12 +55,25 @@ export function getWorkspaceTokenEmail(): string | null {
   return isWorkspaceConnected() ? cachedTokenEmail : null;
 }
 
-export async function connectMunshiWorkspace(): Promise<{ email: string }> {
+export interface ConnectWorkspaceOptions {
+  loginHint?: string;
+  prompt?: 'select_account' | 'consent select_account' | 'consent' | '';
+}
+
+export async function connectMunshiWorkspace(
+  options?: ConnectWorkspaceOptions
+): Promise<{ email: string }> {
   const provider = new GoogleAuthProvider();
   for (const scope of MUNSHI_WORKSPACE_SCOPES) {
     provider.addScope(scope);
   }
-  provider.setCustomParameters({ prompt: 'consent select_account' });
+  const params: Record<string, string> = {
+    prompt: options?.prompt ?? 'select_account'
+  };
+  if (options?.loginHint) {
+    params.login_hint = options.loginHint;
+  }
+  provider.setCustomParameters(params);
 
   const result = await signInWithPopup(auth, provider);
   const userEmail = result.user?.email || '';
@@ -69,6 +91,7 @@ export async function connectMunshiWorkspace(): Promise<{ email: string }> {
   cachedAccessToken = accessToken;
   cachedTokenExpiresAt = Date.now() + 50 * 60 * 1000;
   cachedTokenEmail = userEmail;
+  dispatchWorkspaceChanged();
   return { email: userEmail };
 }
 
