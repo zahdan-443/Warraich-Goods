@@ -2,6 +2,7 @@ import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { auth, db } from '../utils/firebase';
 import {
   isOwnerEmail,
+  verifyEmailVerifiedOwner,
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   WARRAICH_MINI_MAZDA_BRANCH_ID
 } from '../utils/authUtils';
@@ -522,7 +523,7 @@ export function upsertMunshiWebsiteSnapshot(snapshot: MunshiWebsiteSnapshot): Mu
 function canSyncCloud(): boolean {
   const user = auth.currentUser;
   if (!user || !user.email) return false;
-  if (!isOwnerEmail(user.email)) return false;
+  if (!verifyEmailVerifiedOwner(user)) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   return true;
 }

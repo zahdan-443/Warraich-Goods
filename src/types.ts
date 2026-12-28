@@ -463,6 +463,8 @@ export interface BiltyRecord {
   consignee?: string;
   receivedBy?: string;
   pendingOnlineNumber?: boolean;
+  /** Unguessable public-verification token for new QR/links (Phase 3a). Legacy bilties may not have one. */
+  verificationToken?: string;
   branch?: BiltyBranch;
   branchId?: string;
   branchNameUr?: string;

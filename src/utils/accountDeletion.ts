@@ -20,7 +20,7 @@ import {
   where
 } from 'firebase/firestore';
 import { getScopedStorageKey } from './calculator';
-import { isOwnerEmail, normalizeEmail } from './authUtils';
+import { isOwnerEmail, isVerifiedCallerUser, normalizeEmail, verifyEmailVerifiedOwner } from './authUtils';
 import { clearLocalBranchAndAddaCaches, getActiveBranchId, getCachedBranches } from './branchContext';
 import {
   deletePreRestoreSnapshotIdbOnly,
@@ -135,7 +135,25 @@ export async function requestAccountDeletion(
   };
 
   const currentUser = auth.currentUser;
-  const hasAuthenticatedSession = Boolean(currentUser && currentUser.uid === userId);
+  // Phase 3a: a deletion request is only registered for an authenticated,
+  // email-verified user whose uid AND email match the request. Unauthenticated
+  // requests for someone else's email are rejected (impersonation/spam).
+  const hasAuthenticatedSession = Boolean(
+    currentUser &&
+      currentUser.uid === userId &&
+      isVerifiedCallerUser(currentUser) &&
+      normalizeEmail(currentUser.email) === normalizeEmail(userEmail)
+  );
+
+  if (!hasAuthenticatedSession) {
+    return {
+      success: false,
+      scheduledFor,
+      referenceId,
+      message:
+        'Sign in with your verified account first. Account deletion requests are only accepted from the authenticated account owner.'
+    };
+  }
 
   if (hasAuthenticatedSession) {
     const isOnline = typeof navigator === 'undefined' || navigator.onLine;
@@ -593,7 +611,7 @@ export async function purgeExpiredAccountData(userId: string): Promise<boolean> 
  * Fetches all account deletion requests (in-app & web form) for the App Owner.
  */
 export async function fetchAllAccountDeletionRequestsForOwner(): Promise<OwnerDeletionQueueItem[]> {
-  if (!db || !isOwnerEmail(auth.currentUser?.email)) return [];
+  if (!db || !verifyEmailVerifiedOwner(auth.currentUser)) return [];
   try {
     const snap = await withTimeout(getDocs(collection(db, 'accountDeletionRequests')), 8000);
     const nowMs = Date.now();
@@ -630,7 +648,7 @@ export async function processOwnerDeletionQueueItem(
   action: 'complete' | 'remove',
   targetUserId?: string
 ): Promise<{ success: boolean; message: string }> {
-  if (!db || !isOwnerEmail(auth.currentUser?.email)) {
+  if (!db || !verifyEmailVerifiedOwner(auth.currentUser)) {
     return { success: false, message: 'Owner authorization required.' };
   }
 

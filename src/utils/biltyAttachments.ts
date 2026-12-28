@@ -27,7 +27,7 @@ import JSZip from 'jszip';
 import * as firestoreModule from 'firebase/firestore';
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import { isOwnerEmail } from './authUtils';
+import { isOwnerEmail, verifyEmailVerifiedOwner } from './authUtils';
 import {
   BiltyAttachmentKind,
   BiltyAttachmentRecord,
@@ -728,7 +728,7 @@ export async function flushBiltyAttachmentSyncQueue(uidOverride?: string): Promi
   if (!uid || !db || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return { synced: 0, remaining: 0 };
   }
-  if (user && !isOwnerEmail(user.email)) {
+  if (user && !verifyEmailVerifiedOwner(user)) {
     return { synced: 0, remaining: 0 };
   }
 
@@ -891,7 +891,7 @@ export async function saveBiltyAttachment(
   const nowIso = new Date(nowMs).toISOString();
   const legalHold = Boolean(bilty.legalHold);
   const expireAtMs = computeAttachmentExpireAtMs(nowMs, legalHold);
-  const ownerUid = auth.currentUser && isOwnerEmail(auth.currentUser.email) ? auth.currentUser.uid : undefined;
+  const ownerUid = verifyEmailVerifiedOwner(auth.currentUser) ? auth.currentUser.uid : undefined;
 
   let localOnly = input.kind === 'audio';
   let localOnlyReason: BiltyAttachmentRecord['localOnlyReason'] = input.kind === 'audio' ? 'audio_local_only' : undefined;
@@ -960,7 +960,7 @@ export async function deleteBiltyAttachment(
     updateLocalBiltyAttachmentMetadata(biltyKey, { attachmentCount: remaining.length });
   }
 
-  const uid = uidOverride || (auth.currentUser && isOwnerEmail(auth.currentUser.email) ? auth.currentUser.uid : undefined);
+  const uid = uidOverride || (verifyEmailVerifiedOwner(auth.currentUser) ? auth.currentUser.uid : undefined);
   if (uid) {
     void deleteSingleAttachmentFromCloud(uid, attachmentId);
   }
@@ -976,7 +976,7 @@ export async function deleteAllAttachmentsForBilty(
 
   updateLocalBiltyAttachmentMetadata(biltyKey, { attachmentCount: 0, stripLegacyVault: true });
 
-  const uid = uidOverride || (auth.currentUser && isOwnerEmail(auth.currentUser.email) ? auth.currentUser.uid : undefined);
+  const uid = uidOverride || (verifyEmailVerifiedOwner(auth.currentUser) ? auth.currentUser.uid : undefined);
   if (uid) {
     for (const id of deletedIds) {
       void deleteSingleAttachmentFromCloud(uid, id);
@@ -1008,7 +1008,7 @@ export async function setBiltyLegalHold(
   const biltyKey = getBiltyAttachmentKey(bilty);
   const items = await idbGetAttachmentsByBiltyKey<BiltyAttachmentRecord>(biltyKey);
   const nowIso = new Date().toISOString();
-  const uid = uidOverride || (auth.currentUser && isOwnerEmail(auth.currentUser.email) ? auth.currentUser.uid : undefined);
+  const uid = uidOverride || (verifyEmailVerifiedOwner(auth.currentUser) ? auth.currentUser.uid : undefined);
 
   const updatedItems: BiltyAttachmentRecord[] = [];
   for (const item of items) {
@@ -1038,7 +1038,7 @@ export async function setBiltyLegalHold(
 export async function pullRemoteBiltyAttachmentsForOwner(uid: string): Promise<number> {
   if (!uid || !db || (typeof navigator !== 'undefined' && !navigator.onLine)) return 0;
   const user = auth.currentUser;
-  if (user && !isOwnerEmail(user.email)) return 0;
+  if (user && !verifyEmailVerifiedOwner(user)) return 0;
 
   let pulled = 0;
   try {
@@ -1105,7 +1105,7 @@ export async function runDailyBiltyAttachmentCleanup(
 ): Promise<{ executed: boolean; deletedCount: number; skippedHoldCount: number }> {
   if (!uid) return { executed: false, deletedCount: 0, skippedHoldCount: 0 };
   const user = auth.currentUser;
-  if (user && !isOwnerEmail(user.email)) {
+  if (user && !verifyEmailVerifiedOwner(user)) {
     return { executed: false, deletedCount: 0, skippedHoldCount: 0 };
   }
 
@@ -1265,7 +1265,7 @@ export async function migrateLegacyBiltyLegalVaults(uidOverride?: string): Promi
 }> {
   const scope = uidOverride || getActiveUserScope();
   const user = auth.currentUser;
-  const uid = uidOverride || (user && isOwnerEmail(user.email) ? user.uid : undefined);
+  const uid = uidOverride || (verifyEmailVerifiedOwner(user) ? user!.uid : undefined);
 
   const rawBilties = getScopedItem('bilties');
   let bilties: BiltyRecord[] = [];

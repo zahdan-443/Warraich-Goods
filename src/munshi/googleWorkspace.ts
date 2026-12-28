@@ -1,6 +1,6 @@
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '../utils/firebase';
-import { isOwnerEmail } from '../utils/authUtils';
+import { isOwnerEmail, verifyEmailVerifiedOwner } from '../utils/authUtils';
 
 /**
  * Strictly in-memory OAuth access token cache for Google Workspace.
@@ -55,7 +55,7 @@ export async function connectMunshiWorkspace(): Promise<{ email: string }> {
 
   const result = await signInWithPopup(auth, provider);
   const userEmail = result.user?.email || '';
-  if (!isOwnerEmail(userEmail)) {
+  if (!verifyEmailVerifiedOwner(result.user)) {
     clearMunshiWorkspaceToken();
     throw new Error('Only warraichgoods43@gmail.com may connect Munshi Google Workspace.');
   }
