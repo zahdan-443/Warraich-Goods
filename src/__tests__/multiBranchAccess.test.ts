@@ -112,7 +112,10 @@ describe('Multi-Branch & Multi-User Role System', () => {
   });
 
   it('resolves effective permissions cleanly for App Creator, active staff, revoked staff, and inactive branches', () => {
-    expect(resolveEffectivePermissions(OWNER_EMAIL, null, LAHORE_BRANCH)).toEqual(FULL_OWNER_PERMISSIONS);
+    expect(resolveEffectivePermissions(OWNER_EMAIL, null, LAHORE_BRANCH, true)).toEqual(FULL_OWNER_PERMISSIONS);
+    // Phase 3a: unverified/cached identity grants nothing
+    expect(resolveEffectivePermissions(OWNER_EMAIL, null, LAHORE_BRANCH)).toEqual(EMPTY_BRANCH_PERMISSIONS);
+    expect(resolveEffectivePermissions(OWNER_EMAIL, null, LAHORE_BRANCH, false)).toEqual(EMPTY_BRANCH_PERMISSIONS);
 
     const activeAccess: UserBranchAccess = {
       email: 'munshi@gmail.com',
@@ -124,7 +127,7 @@ describe('Multi-Branch & Multi-User Role System', () => {
       updatedAt: '2026-11-23T00:00:00Z'
     };
 
-    const resolvedActive = resolveEffectivePermissions('Munshi@Gmail.com', activeAccess, LAHORE_BRANCH);
+    const resolvedActive = resolveEffectivePermissions('Munshi@Gmail.com', activeAccess, LAHORE_BRANCH, true);
     expect(resolvedActive.createBilty).toBe(true);
     expect(hasAnyBiltyPermission(resolvedActive)).toBe(true);
 
@@ -132,7 +135,8 @@ describe('Multi-Branch & Multi-User Role System', () => {
     const revoked = resolveEffectivePermissions(
       'munshi@gmail.com',
       { ...activeAccess, status: 'revoked' },
-      LAHORE_BRANCH
+      LAHORE_BRANCH,
+      true
     );
     expect(revoked).toEqual(EMPTY_BRANCH_PERMISSIONS);
     expect(hasAnyBiltyPermission(revoked)).toBe(false);
@@ -141,12 +145,13 @@ describe('Multi-Branch & Multi-User Role System', () => {
     const inactiveBranchAccess = resolveEffectivePermissions(
       'munshi@gmail.com',
       activeAccess,
-      { ...LAHORE_BRANCH, active: false }
+      { ...LAHORE_BRANCH, active: false },
+      true
     );
     expect(inactiveBranchAccess).toEqual(EMPTY_BRANCH_PERMISSIONS);
 
     // Mismatched email never inherits access
-    expect(resolveEffectivePermissions('other@gmail.com', activeAccess, LAHORE_BRANCH)).toEqual(
+    expect(resolveEffectivePermissions('other@gmail.com', activeAccess, LAHORE_BRANCH, true)).toEqual(
       EMPTY_BRANCH_PERMISSIONS
     );
   });
