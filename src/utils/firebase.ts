@@ -65,8 +65,21 @@ export const resolveOptionalAppCheckSiteKey = (rawKey?: unknown): string | null 
 export const appCheck: AppCheck | null = (() => {
   if (typeof window === 'undefined') return null;
   const siteKey = resolveOptionalAppCheckSiteKey(import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY);
+  // Local development without a site key must keep working: App Check is
+  // simply inactive until Zahdan registers the web app in the Firebase
+  // Console (App Check > reCAPTCHA v3) and sets the site key secret.
+  // See docs/SECURITY_PHASE3A.md. Never hardcode a site key here.
   if (!siteKey) return null;
   try {
+    const debugToken = resolveOptionalAppCheckSiteKey(
+      import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN
+    );
+    if (debugToken) {
+      // Local/emulator debugging only; register this token in the Firebase
+      // Console (App Check > Manage debug tokens). Never set in production.
+      (window as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+        debugToken;
+    }
     return initializeAppCheck(app, {
       provider: new ReCaptchaV3Provider(siteKey),
       isTokenAutoRefreshEnabled: true
@@ -261,16 +274,21 @@ export const getNativeCurrentUser = async (): Promise<{
   uid: string | null;
   email: string | null;
   displayName: string | null;
+  emailVerified: boolean;
 } | null> => {
   if (!Capacitor.isNativePlatform()) return null;
   try {
     const res = await FirebaseAuthentication.getCurrentUser();
     const u = res?.user;
     if (!u || !u.email) return null;
+    const raw = u as unknown as { isEmailVerified?: unknown; emailVerified?: unknown };
     return {
       uid: u.uid || null,
       email: u.email,
-      displayName: u.displayName || null
+      displayName: u.displayName || null,
+      // Fail closed: unknown verification state is treated as unverified,
+      // so native state alone cannot unlock owner/branch UI.
+      emailVerified: raw.isEmailVerified === true || raw.emailVerified === true
     };
   } catch {
     return null;

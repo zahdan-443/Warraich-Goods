@@ -15,7 +15,7 @@ export const MunshiFloatingDrawer: React.FC<MunshiFloatingDrawerProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
 
-  if (hidden || !isOwnerEmail(viewProps.userEmail)) {
+  if (hidden || !viewProps.isVerifiedOwner || !isOwnerEmail(viewProps.userEmail)) {
     return null;
   }
 

@@ -43,7 +43,8 @@ import {
   isOwnerEmail,
   normalizeBranchPermissions,
   normalizeEmail,
-  normalizeSalutation
+  normalizeSalutation,
+  verifyEmailVerifiedOwner
 } from './authUtils';
 import {
   DEFAULT_HEAD_OFFICE_BRANCH,
@@ -245,7 +246,7 @@ function setCachedBranchStaff(branchId: string, staff: BranchStaffMember[]): voi
  * Ensures the canonical Head Office branch (`branches/head`) exists in Firestore for the App Creator.
  */
 export async function ensureHeadOfficeBranchInFirestore(): Promise<void> {
-  if (!db || !auth.currentUser || !isOwnerEmail(auth.currentUser.email)) return;
+  if (!db || !auth.currentUser || !verifyEmailVerifiedOwner(auth.currentUser)) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
   const headRef = doc(db, 'branches', DEFAULT_HEAD_OFFICE_BRANCH_ID);
@@ -310,7 +311,7 @@ function normalizeFetchedBranch(raw: BranchConfig, fallbackId?: string): BranchC
  * Ensures the canonical Warraich Mini Mazda branch (`branches/warraich_mini_mazda`) exists in Firestore for the App Creator.
  */
 export async function ensureWarraichMiniMazdaBranchInFirestore(): Promise<void> {
-  if (!db || !auth.currentUser || !isOwnerEmail(auth.currentUser.email)) return;
+  if (!db || !auth.currentUser || !verifyEmailVerifiedOwner(auth.currentUser)) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
   const miniRef = doc(db, 'branches', WARRAICH_MINI_MAZDA_BRANCH_ID);
@@ -359,7 +360,7 @@ export async function fetchAllBranches(): Promise<BranchConfig[]> {
   }
 
   try {
-    if (isOwnerEmail(auth.currentUser.email)) {
+    if (verifyEmailVerifiedOwner(auth.currentUser)) {
       const snap = await getDocs(collection(db, 'branches'));
       const list: BranchConfig[] = [];
       snap.forEach(d => {
@@ -476,7 +477,7 @@ export async function fetchBranchById(branchId: string): Promise<BranchConfig | 
 export function subscribeToBranchesForOwner(
   onUpdate: (branches: BranchConfig[]) => void
 ): Unsubscribe {
-  if (!db || !auth.currentUser || !isOwnerEmail(auth.currentUser.email)) {
+  if (!db || !auth.currentUser || !verifyEmailVerifiedOwner(auth.currentUser)) {
     return () => {};
   }
   return onSnapshot(
@@ -744,7 +745,7 @@ export async function toggleBranchActive(branchId: string, active: boolean): Pro
   });
 
   // Keep branchActive mirror on members docs in sync so single-get() rules react immediately
-  if (db && auth.currentUser && isOwnerEmail(auth.currentUser.email)) {
+  if (db && auth.currentUser && verifyEmailVerifiedOwner(auth.currentUser)) {
     try {
       const memSnap = await getDocs(collection(db, 'branches', saved.id, 'members'));
       if (!memSnap.empty) {

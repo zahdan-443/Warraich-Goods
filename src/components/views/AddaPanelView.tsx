@@ -129,6 +129,7 @@ interface AddaPanelViewProps {
   branches?: BranchConfig[];
   branchPermissions: BranchPermissions;
   userEmail?: string | null;
+  isVerifiedOwner?: boolean;
   userBranchAccess?: UserBranchAccess | null;
   companyProfile?: CompanyProfile | null;
   onNavigate: (tab: ActiveTab, subSection?: string) => void;
@@ -172,6 +173,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   branches = [],
   branchPermissions,
   userEmail,
+  isVerifiedOwner = false,
   userBranchAccess,
   companyProfile,
   onNavigate,
@@ -185,7 +187,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   onConvertOrderToBilty
 }) => {
   const isUr = lang === 'ur';
-  const isCreator = isOwnerEmail(userEmail);
+  const isCreator = Boolean(isVerifiedOwner && isOwnerEmail(userEmail));
   const callerCleanEmail = normalizeEmail(userEmail);
   const branchId = activeBranch?.id || DEFAULT_HEAD_OFFICE_BRANCH_ID;
 

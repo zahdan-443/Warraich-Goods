@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const suiteMockState = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
-  mockUser: null as null | { uid: string; email: string },
+  mockUser: null as null | { uid: string; email: string; emailVerified?: boolean },
   notifyCalls: [] as Array<{ title: string; body?: string; tag?: string }>
 }));
 
@@ -343,7 +343,7 @@ describe('Audit Remediation Regression Suite (Phases 1–4)', () => {
 
   it('rejects authenticated account deletion requests when offline rather than returning false success', async () => {
     const uid = 'uid_offline_delete';
-    suiteMockState.mockUser = { uid, email: 'offline@example.com' };
+    suiteMockState.mockUser = { uid, email: 'offline@example.com', emailVerified: true };
     Object.defineProperty(globalThis, 'navigator', {
       value: { onLine: false, userAgent: 'vitest' },
       configurable: true

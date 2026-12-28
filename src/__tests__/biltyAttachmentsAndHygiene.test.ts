@@ -14,7 +14,8 @@ const mockState = vi.hoisted(() => {
     sharedBlobs: [] as Array<{ filename: string; size: number }>,
     mockUser: {
       uid: 'uid_owner_test',
-      email: 'warraichgoods43@gmail.com'
+      email: 'warraichgoods43@gmail.com',
+      emailVerified: true
     },
     reset() {
       docs.clear();
@@ -26,7 +27,8 @@ const mockState = vi.hoisted(() => {
       mockState.sharedBlobs = [];
       mockState.mockUser = {
         uid: 'uid_owner_test',
-        email: 'warraichgoods43@gmail.com'
+        email: 'warraichgoods43@gmail.com',
+        emailVerified: true
       };
     }
   };

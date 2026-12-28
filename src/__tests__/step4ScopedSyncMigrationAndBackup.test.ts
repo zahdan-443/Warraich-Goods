@@ -19,8 +19,9 @@ const mockState = vi.hoisted(() => {
     mockUser: {
       uid: 'creator_uid_1',
       email: 'warraichgoods43@gmail.com',
+      emailVerified: true,
       metadata: { lastSignInTime: new Date().toISOString() }
-    } as { uid: string; email: string; metadata?: { lastSignInTime?: string } } | null,
+    } as { uid: string; email: string; emailVerified?: boolean; metadata?: { lastSignInTime?: string } } | null,
     reset() {
       docs.clear();
       writeLog.length = 0;
@@ -32,6 +33,7 @@ const mockState = vi.hoisted(() => {
       this.mockUser = {
         uid: 'creator_uid_1',
         email: 'warraichgoods43@gmail.com',
+        emailVerified: true,
         metadata: { lastSignInTime: new Date().toISOString() }
       };
     }
@@ -557,7 +559,7 @@ describe('Step 4: Scoped Sync Engine, Incremental Cursors, Head Migration, Wipe-
     const exportJson = JSON.stringify({ branchBackups: creatorBackups });
 
     // Branch Owner (Lahore) sees/restores ONLY lahore_badami, ignoring head
-    mockState.mockUser = { uid: 'lhr_owner_uid', email: 'lhr.owner@gmail.com' };
+    mockState.mockUser = { uid: 'lhr_owner_uid', email: 'lhr.owner@gmail.com', emailVerified: true };
     safeStorage.setItem('ah-gmail-user', 'lhr.owner@gmail.com');
     setActiveBranchId(LAHORE_BRANCH.id);
     safeStorage.setItem(
@@ -583,7 +585,7 @@ describe('Step 4: Scoped Sync Engine, Incremental Cursors, Head Migration, Wipe-
     expect(getAddaBills(LAHORE_BRANCH.id)).toEqual([]);
 
     // Regular Munshi / Guest ignores branchBackups inside restoreFullBackupFromJson
-    mockState.mockUser = { uid: 'munshi_uid', email: 'munshi@gmail.com' };
+    mockState.mockUser = { uid: 'munshi_uid', email: 'munshi@gmail.com', emailVerified: true };
     safeStorage.setItem('ah-gmail-user', 'munshi@gmail.com');
     safeStorage.setItem(
       'wg_user_branch_access_v1_munshi@gmail.com',

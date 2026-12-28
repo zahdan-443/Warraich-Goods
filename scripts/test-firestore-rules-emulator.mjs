@@ -173,6 +173,35 @@ check('signedInDirectory and userBranchAccess are deleted; members subcollection
   assert.ok(rulesSrc.includes("'updatedAt' in data"));
 });
 
+check('Phase 3a: accountDeletionRequests requires verified matching self, no unauthenticated web_ create', () => {
+  const block = extractBlock('match /accountDeletionRequests/{requestId}');
+  assert.ok(!block.includes("requestId.matches('^(web_|app_)"), 'unauthenticated web_ create must be removed');
+  assert.ok(block.includes('isVerifiedCaller()'));
+  assert.ok(block.includes('requestId == request.auth.uid'));
+  assert.ok(block.includes('request.resource.data.userEmail.lower() == callerEmailLower()'));
+  assert.ok(block.includes("request.resource.data.status == 'pending_deletion'"));
+  assert.ok(block.includes('allow read: if isOwner()'));
+});
+
+check('Phase 3a: Creator has no cross-user personal-data read (users/usersData/entries)', () => {
+  assert.ok(!rulesSrc.includes('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);'));
+  assert.ok(!rulesSrc.includes('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);'));
+  const entries = extractBlock('match /{path=**}/entries/{entryId}');
+  assert.ok(entries.includes('allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;'));
+  const usersData = extractBlock('match /usersData/{userId}');
+  assert.ok(usersData.includes('isOwner() && userId.lower() == callerEmailLower()'));
+});
+
+check('Phase 3a: publicBiltyVerificationTokens get-only public, branch-scoped writes', () => {
+  const block = extractBlock('match /publicBiltyVerificationTokens/{tokenId}');
+  assert.ok(block.includes('allow get:'));
+  assert.ok(block.includes('allow list: if isOwner();'));
+  assert.ok(!block.includes('allow read: if true;'));
+  assert.ok(block.includes('hasOnlyPublicBiltyFields()'));
+  assert.ok(block.includes('hasBranchBiltyWrite(request.resource.data.branchId)'));
+  assert.ok(block.includes('hasBranchBiltyDelete(resource.data.branchId)'));
+});
+
 // ---------------------------------------------------------------------------
 // 2. Behavioral 11-Persona x Multi-Branch RBAC Matrix Simulation
 // ---------------------------------------------------------------------------
@@ -434,6 +463,30 @@ async function runLiveEmulatorSmokeIfConfigured() {
     })
   });
   assert.equal(crashRes.status, 403, 'Expected 403 Permission Denied on unauthenticated crashReports create');
+
+  // Phase 3a: unauthenticated deletion request for an arbitrary email denied
+  const delRes = await fetch(`${baseUrl}/accountDeletionRequests?documentId=web_spam123`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        userId: { stringValue: 'victim-uid' },
+        userEmail: { stringValue: 'victim@example.com' },
+        requestedAt: { stringValue: '2026-12-28T00:00:00.000Z' },
+        scheduledFor: { stringValue: '2027-01-27T00:00:00.000Z' },
+        status: { stringValue: 'pending_deletion' },
+        referenceId: { stringValue: 'DEL-SPAM' },
+        source: { stringValue: 'in_app' }
+      }
+    })
+  });
+  assert.equal(delRes.status, 403, 'Expected 403 on unauthenticated accountDeletionRequests create');
+
+  const tokenListRes = await fetch(`${baseUrl}/publicBiltyVerificationTokens`);
+  assert.equal(tokenListRes.status, 403, 'Expected 403 on unauthenticated publicBiltyVerificationTokens list');
+
+  const usersRes = await fetch(`${baseUrl}/users/some-other-uid`);
+  assert.equal(usersRes.status, 403, 'Expected 403 on unauthenticated users/{uid} read');
   results.push({ name: `Live Firestore Emulator HTTP checks (${host})`, pass: true });
 }
 

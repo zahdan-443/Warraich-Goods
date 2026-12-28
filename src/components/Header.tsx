@@ -31,6 +31,8 @@ interface HeaderProps {
   lang: Language;
   onToggleLang: () => void;
   userEmail: string | null;
+  /** True only for a verified Firebase Auth owner session (cached email alone grants nothing). */
+  isVerifiedOwner?: boolean;
   userId?: string | null;
   onSignIn?: () => void;
   onSignOut: () => void;
@@ -59,6 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   lang,
   onToggleLang,
   userEmail,
+  isVerifiedOwner = false,
   userId = null,
   onSignIn,
   onSignOut,
@@ -307,7 +310,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
-  const isOwnerUser = isOwnerEmail(userEmail);
+  const isOwnerUser = Boolean(isVerifiedOwner && isOwnerEmail(userEmail));
 
   return (
     <>

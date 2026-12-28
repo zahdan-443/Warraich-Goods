@@ -11,14 +11,16 @@ const testMockState = vi.hoisted(() => {
     isNative: false,
     mockUser: {
       uid: 'uid_owner_test',
-      email: 'warraichgoods43@gmail.com'
+      email: 'warraichgoods43@gmail.com',
+      emailVerified: true
     },
     reset() {
       docs.clear();
       testMockState.isNative = false;
       testMockState.mockUser = {
         uid: 'uid_owner_test',
-        email: 'warraichgoods43@gmail.com'
+        email: 'warraichgoods43@gmail.com',
+        emailVerified: true
       };
     }
   };
@@ -223,7 +225,8 @@ describe('Final A-to-Z Audit Remediation Regressions', () => {
         onClose: () => {},
         lang: 'en',
         currentUserUid: 'uid_owner_test',
-        currentUserEmail: 'warraichgoods43@gmail.com'
+        currentUserEmail: 'warraichgoods43@gmail.com',
+        isVerifiedOwner: true
       })
     );
     expect(openOwnerHtml).toContain('Owner Control');
@@ -360,7 +363,7 @@ describe('Final A-to-Z Audit Remediation Regressions', () => {
     expect(rules).not.toContain('match /signedInDirectory/');
     expect(rules).not.toContain('match /userBranchAccess/');
     expect(rules).toContain("match /accountDeletionRequests/{requestId}");
-    expect(rules).toContain("request.resource.data.keys().hasAll(['userEmail', 'requestedAt', 'scheduledFor', 'status', 'referenceId'])");
+    expect(rules).toContain("request.resource.data.keys().hasAll(['userId', 'userEmail', 'requestedAt', 'scheduledFor', 'status', 'referenceId'])");
 
     expect(fs.existsSync(path.join(rootDir, 'public/sw.js'))).toBe(true);
 

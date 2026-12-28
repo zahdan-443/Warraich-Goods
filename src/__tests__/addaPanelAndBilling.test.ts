@@ -8,6 +8,7 @@ const mockFirebase = vi.hoisted(() => ({
   currentUser: {
     uid: 'uid_creator',
     email: 'warraichgoods43@gmail.com',
+    emailVerified: true,
     displayName: 'Zahdan Nasar'
   } as { uid: string; email: string; displayName?: string } | null
 }));
@@ -509,6 +510,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
         branches: [DEFAULT_SAMUNDRI_BRANCH, MULTAN_BRANCH],
         branchPermissions: FULL_OWNER_PERMISSIONS,
         userEmail: OWNER_EMAIL,
+        isVerifiedOwner: true,
         onNavigate: () => {}
       })
     );
@@ -519,7 +521,7 @@ describe('Adda Panel, Isolated Pending Billing, Welcome Note & Attachment Gating
       path.resolve(__dirname, '../components/views/BiltyView.tsx'),
       'utf8'
     );
-    expect(biltyViewSrc).toContain('const isCreatorUser = isOwnerEmail(currentUserEmail);');
+    expect(biltyViewSrc).toContain('const isCreatorUser = Boolean(isVerifiedOwner && isOwnerEmail(currentUserEmail));');
     expect(biltyViewSrc).toContain('{isCreatorUser && (');
     expect(biltyViewSrc).toContain('{isCreatorUser && vaultModalBilty && (');
     expect(biltyViewSrc).toContain('canManageAttachments={isCreatorUser}');

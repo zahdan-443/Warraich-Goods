@@ -9,7 +9,9 @@ import {
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   LEGACY_HEAD_OFFICE_BRANCH_ID,
   isOwnerEmail,
-  normalizeEmail
+  isVerifiedCallerUser,
+  normalizeEmail,
+  verifyEmailVerifiedOwner
 } from './authUtils';
 import {
   getActiveBranchId,
@@ -58,8 +60,9 @@ export interface BranchBackupAuthority {
 }
 
 export function resolveBranchBackupAuthority(): BranchBackupAuthority {
-  const email = auth.currentUser?.email || safeStorage.getItem('ah-gmail-user');
-  if (isOwnerEmail(email)) {
+  // Verified Firebase Auth only; cached email grants no backup authority.
+  const email = isVerifiedCallerUser(auth.currentUser) ? auth.currentUser?.email : null;
+  if (verifyEmailVerifiedOwner(auth.currentUser)) {
     return { role: 'creator', allowAllBranches: true, allowedBranchId: null };
   }
   if (!email) {

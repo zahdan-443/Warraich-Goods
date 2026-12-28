@@ -167,6 +167,8 @@ npm run validate
 npm run pipeline
 ```
 
+> **Phase 3a security (2026-12-28):** verified-email owner/branch gating, verified-only account-deletion requests, App Check secret wiring, no Creator cross-user personal-data read, and unguessable bilty verification tokens are documented in [`docs/SECURITY_PHASE3A.md`](docs/SECURITY_PHASE3A.md), including the manual Firebase Console steps.
+>
 > **Firebase security & API key hardening:** Restrict the browser API key in Google Cloud Console by HTTP referrers (`zahdan-443.github.io/*`, `warraichgoods.eu.cc/*`, and `localhost/*`), restrict Android keys by package name + SHA-1 (`com.warraichgoods.driverdost`), enable **Firebase App Check** (reCAPTCHA v3 / Play Integrity), and keep `firestore.rules` deployed. Never commit private keystores or service account credentials.
 
 ---

@@ -39,7 +39,8 @@ export const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({
     setErrorMessage(null);
 
     try {
-      const effectiveUid = userId || auth.currentUser?.uid || '';
+      const effectiveUid = auth.currentUser?.uid || '';
+      const effectiveEmail = auth.currentUser?.email || userEmail;
       if (!effectiveUid) {
         setErrorMessage(
           isUrdu
@@ -69,7 +70,7 @@ export const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({
         }
       } else {
         // 30-Day Grace Period Deletion Request
-        const res = await requestAccountDeletion(effectiveUid, userEmail, reason);
+        const res = await requestAccountDeletion(effectiveUid, effectiveEmail, reason);
         if (!res.success) {
           setErrorMessage(res.message);
           return;

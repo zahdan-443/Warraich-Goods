@@ -28,7 +28,7 @@ import {
 import { BiltyVerificationCard } from './BiltyVerificationCard';
 import { PublicImage } from '../PublicImage';
 import { getStoredBilties, extractPublicBiltyVerification, PublicBiltyVerification } from '../../utils/storage';
-import { buildBiltyVerificationCandidates, getBiltyVerificationUrl } from '../../utils/biltyHelpers';
+import { buildBiltyVerificationCandidates, getBiltyVerificationUrl, isValidBiltyVerificationToken } from '../../utils/biltyHelpers';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../utils/firebase';
 
@@ -94,6 +94,45 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
 
     const cleanLower = rawTerm.toLowerCase();
     const normalizedTerm = cleanLower.replace(/[^a-z0-9]/g, '');
+
+    // Phase 3a: new QR links carry an unguessable token; resolve it first.
+    if (isValidBiltyVerificationToken(token)) {
+      try {
+        const tokenSnap = await getDoc(doc(db, 'publicBiltyVerificationTokens', token.trim()));
+        if (tokenSnap.exists() && tokenSnap.data()) {
+          const data = tokenSnap.data();
+          setVerifiedBilty(extractPublicBiltyVerification({
+            biltyNo: data.biltyNo || rawTerm.toUpperCase(),
+            ...data
+          }));
+          setIsBiltyLoading(false);
+          return;
+        }
+      } catch {
+        // Fall through to legacy lookup (rules may not be deployed yet).
+      }
+    } else if (rawTerm) {
+      // Legacy number-only lookup is kept for already-printed bilties, with
+      // client friction against enumeration: max 8 manual lookups / 10 min
+      // on this device. Direct QR/token links are not throttled. This is a
+      // mitigation only; retiring legacy docs needs website token support.
+      try {
+        const KEY = 'wg_bilty_lookup_attempts_v1';
+        const now = Date.now();
+        const prior = JSON.parse(localStorage.getItem(KEY) || '[]') as number[];
+        const recent = prior.filter(t => typeof t === 'number' && now - t < 10 * 60 * 1000);
+        if (recent.length >= 8) {
+          setScanStatus(isUrdu
+            ? 'بہت زیادہ کوششیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں یا QR کوڈ اسکین کریں۔'
+            : 'Too many lookup attempts. Please wait a few minutes or scan the QR code on the bilty.');
+          setIsBiltyLoading(false);
+          return;
+        }
+        localStorage.setItem(KEY, JSON.stringify([...recent, now]));
+      } catch {
+        // Storage unavailable: do not block verification.
+      }
+    }
 
     // 2. Check local getStoredBilties (creator's device, offline capable)
     const upper = rawTerm.toUpperCase().trim();
@@ -163,11 +202,11 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
       try {
         const url = new URL(clean, 'https://example.com');
         extractedBilty = url.searchParams.get('bilty') || url.searchParams.get('biltyNo') || '';
-        extractedToken = url.searchParams.get('vdata') || url.searchParams.get('data') || url.searchParams.get('d') || '';
+        extractedToken = url.searchParams.get('t') || url.searchParams.get('vdata') || url.searchParams.get('data') || url.searchParams.get('d') || '';
       } catch {
         const matchBilty = clean.match(/[?&](bilty|biltyNo)=([^&]+)/i);
         if (matchBilty) extractedBilty = decodeURIComponent(matchBilty[2]);
-        const matchToken = clean.match(/[?&](vdata|data|d)=([^&]+)/i);
+        const matchToken = clean.match(/[?&](t|vdata|data|d)=([^&]+)/i);
         if (matchToken) extractedToken = decodeURIComponent(matchToken[2]);
       }
     } else {

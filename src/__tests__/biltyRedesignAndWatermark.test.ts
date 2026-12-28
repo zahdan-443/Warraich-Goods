@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { formatBiltyWhatsAppSummary } from '../utils/pdfHelper';
 import { sanitizeContactOrCnic } from '../utils/biltyHelpers';
 import { BiltyView } from '../components/views/BiltyView';
+import { FULL_OWNER_PERMISSIONS } from '../utils/authUtils';
 import { PrintableBilty } from '../components/PrintableBilty';
 import type { BiltyRecord } from '../types';
 
@@ -404,6 +405,8 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
       React.createElement(BiltyView, {
         lang: 'en',
         initialSubTab: 'all',
+        branchPermissions: FULL_OWNER_PERMISSIONS,
+        isVerifiedOwner: true,
         bilties: [sampleUr, sampleEn],
         onAddBilty: () => {},
         onNavigate: () => {},
@@ -424,6 +427,8 @@ describe('Warraich Goods Bilty PDF Edits, Watermark Sync & BiltyView Form Contro
       React.createElement(BiltyView, {
         lang: 'en',
         initialSubTab: 'create',
+        branchPermissions: FULL_OWNER_PERMISSIONS,
+        isVerifiedOwner: true,
         bilties: [sampleUr, sampleEn],
         drivers: [{
           id: 1,

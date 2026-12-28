@@ -73,31 +73,37 @@ describe('Google Play Readiness & Security Hardening Suite', () => {
   });
 
   describe('Account Deletion 30-Day Grace Period & Cancellation', () => {
-    it('should record 30-day grace period and allow instant cancellation', async () => {
+    it('rejects unauthenticated deletion requests and allows cancelling a recorded request', async () => {
       const testUid = 'user_test_compliance_999';
       const testEmail = 'driver@example.com';
 
-      // 1. Request deletion
+      // Phase 3a: unauthenticated request for an arbitrary email is rejected
       const res = await requestAccountDeletion(testUid, testEmail, 'Switching devices');
-      expect(res.success).toBe(true);
+      expect(res.success).toBe(false);
+      expect(getAccountDeletionStatus(testUid)).toBeNull();
 
+      // A recorded (verified in-app) request can be cancelled in grace period
+      const scheduledFor = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      localStorage.setItem(
+        `ah-deletion-${testUid}`,
+        JSON.stringify({
+          userId: testUid,
+          userEmail: testEmail,
+          requestedAt: new Date().toISOString(),
+          scheduledFor,
+          status: 'pending_deletion',
+          referenceId: res.referenceId
+        })
+      );
       const status = getAccountDeletionStatus(testUid);
-      expect(status).not.toBeNull();
       expect(status?.status).toBe('pending_deletion');
-      expect(status?.scheduledFor).toBe(res.scheduledFor);
-
-      // Verify scheduled date is ~30 days in future
-      const scheduledTime = new Date(res.scheduledFor).getTime();
-      const diffDays = Math.round((scheduledTime - Date.now()) / (24 * 60 * 60 * 1000));
+      const diffDays = Math.round((new Date(scheduledFor).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
       expect(diffDays).toBeGreaterThanOrEqual(29);
       expect(diffDays).toBeLessThanOrEqual(31);
 
-      // 2. Cancel deletion
       const cancelRes = await cancelAccountDeletion(testUid);
       expect(cancelRes.success).toBe(true);
-
-      const postStatus = getAccountDeletionStatus(testUid);
-      expect(postStatus).toBeNull();
+      expect(getAccountDeletionStatus(testUid)).toBeNull();
     });
   });
 

@@ -81,8 +81,10 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     expect(rulesContent).toContain('subcollection[0] != \'biltyAttachments\'');
     expect(rulesContent).not.toContain('match /users/warraichgoods43@gmail.com');
     expect(rulesContent).toContain('isOwner() && userId.lower() == callerEmailLower()');
-    expect(rulesContent).toContain('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);');
-    expect(rulesContent).toContain('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);');
+    // Phase 3a: no Creator cross-user personal read
+    expect(rulesContent).not.toContain('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);');
+    expect(rulesContent).not.toContain('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);');
+    expect(rulesContent).toContain('allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;');
   });
 
   it('should explicitly deny top-level bilties collection and scope publicBiltyVerifications by branchId (#23)', () => {

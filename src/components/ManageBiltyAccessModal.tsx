@@ -78,6 +78,7 @@ interface ManageBiltyAccessModalProps {
   lang: Language;
   currentUserUid?: string | null;
   currentUserEmail?: string | null;
+  isVerifiedOwner?: boolean;
   onUpdated?: (config: { allowedUIDs: string[]; allowedEmails: string[] }) => void;
   activeBranchId?: string | null;
   onSelectActiveBranch?: (branchId: string) => void;
@@ -91,11 +92,12 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
   onClose,
   lang,
   currentUserEmail,
+  isVerifiedOwner = false,
   activeBranchId,
   onSelectActiveBranch,
   onBranchesUpdated
 }) => {
-  const isOwner = isOwnerEmail(currentUserEmail);
+  const isOwner = Boolean(isVerifiedOwner && isOwnerEmail(currentUserEmail));
 
   const [activeTab, setActiveTab] = useState<PanelTab>('reports');
 

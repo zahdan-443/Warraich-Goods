@@ -58,10 +58,13 @@ import {
   hasAnyBiltyPermission,
   isMiniMazdaBranch,
   isOwnerEmail,
+  isVerifiedCallerUser,
   normalizeEmail,
-  resolveEffectivePermissions
+  resolveEffectivePermissions,
+  verifyEmailVerifiedOwner
 } from './utils/authUtils';
 import { clearDriveAccessToken } from './miniMazda/driveAuth';
+import { ensureBiltyVerificationToken } from './utils/biltyHelpers';
 import type { HeadOfficeOrderBiltyPrefill } from './miniMazda/orderMatch';
 import {
   dispatchMiniMazdaLedgerChanged,
@@ -265,34 +268,25 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [showBiltyAccessModal, setShowBiltyAccessModal] = useState(false);
   const [authInitialized, setAuthInitialized] = useState(false);
+  // Phase 3a security: the cached localStorage email/uid are display and
+  // local-storage-scope hints ONLY. Owner/branch authorization is derived
+  // exclusively from a verified Firebase Auth user (emailVerified === true)
+  // delivered by onAuthStateChanged / native auth below. Anyone who can set
+  // localStorage keys on a shared device therefore gets guest mode, not the
+  // owner panels. Offline owner/branch access fails closed until Firebase
+  // Auth emits the persisted verified session (an offline PIN/biometric
+  // unlock is a documented follow-up, not implemented here).
   const [userEmail, setUserEmail] = useState<string | null>(() => {
     return localStorage.getItem('ah-gmail-user') || null;
   });
   const [currentUid, setCurrentUid] = useState<string | null>(() => {
     return localStorage.getItem('ah-gmail-user-uid') || null;
   });
-  const [biltyAllowedUIDs, setBiltyAllowedUIDs] = useState<string[]>(() => {
-    try {
-      if (!isOwnerEmail(localStorage.getItem('ah-gmail-user'))) return [];
-      const cached = localStorage.getItem('wg_global_bilty_allowed_uids') || localStorage.getItem('ah-bilty-allowed-uids');
-      const parsed = cached ? JSON.parse(cached) : null;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-  const [biltyAllowedEmails, setBiltyAllowedEmails] = useState<string[]>(() => {
-    try {
-      if (!isOwnerEmail(localStorage.getItem('ah-gmail-user'))) return [];
-      const cached = localStorage.getItem('wg_global_bilty_allowed_emails') || localStorage.getItem('ah-bilty-allowed-emails');
-      const parsed = cached ? JSON.parse(cached) : null;
-      const emails = Array.isArray(parsed) ? parsed.map((e: string) => String(e).toLowerCase().trim()) : [];
-      return Array.from(new Set([...MASTER_EMAILS, ...emails]));
-    } catch {
-      return [...MASTER_EMAILS];
-    }
-  });
-  const [role, setRole] = useState<UserRole>(() => getStoredRole());
+  const [verifiedAuth, setVerifiedAuth] = useState<{ uid: string; email: string } | null>(null);
+  const [authenticatedEmail, setAuthenticatedEmail] = useState<string | null>(null);
+  const [biltyAllowedUIDs, setBiltyAllowedUIDs] = useState<string[]>([]);
+  const [biltyAllowedEmails, setBiltyAllowedEmails] = useState<string[]>([]);
+  const [role, setRole] = useState<UserRole>('driver');
   const [offlineQueue, setOfflineQueue] = useState<OfflineAction[]>(() => getStoredOfflineQueue());
   const [notifications, setNotifications] = useState<AppNotification[]>(() => getStoredNotifications());
   const [isOffline, setIsOffline] = useState(false);
@@ -301,21 +295,19 @@ export default function App() {
   const [selectedOwnerBranchId, setSelectedOwnerBranchId] = useState<string>(() => {
     return getActiveBranchId() || DEFAULT_HEAD_OFFICE_BRANCH_ID;
   });
-  const [userBranchAccess, setUserBranchAccess] = useState<UserBranchAccess | null>(() => {
-    const email = localStorage.getItem('ah-gmail-user');
-    return email && !isOwnerEmail(email) ? getCachedUserBranchAccess(email) : null;
-  });
-  const [staffBranchConfig, setStaffBranchConfig] = useState<BranchConfig | null>(() => {
-    const email = localStorage.getItem('ah-gmail-user');
-    const cached = email && !isOwnerEmail(email) ? getCachedUserBranchAccess(email) : null;
-    return cached?.status === 'active' ? getCachedBranchById(cached.branchId) : null;
-  });
+  // Branch access is only populated after a verified auth session arrives;
+  // a cached access record alone grants nothing.
+  const [userBranchAccess, setUserBranchAccess] = useState<UserBranchAccess | null>(null);
+  const [staffBranchConfig, setStaffBranchConfig] = useState<BranchConfig | null>(null);
   const [showBranchStaffModal, setShowBranchStaffModal] = useState(false);
   const [userDisplayName, setUserDisplayName] = useState<string | null>(() => auth.currentUser?.displayName || null);
   const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(() => getCachedCompanyProfile());
 
-  // Authorization & active branch resolution
-  const isOwner = isOwnerEmail(userEmail);
+  // Authorization & active branch resolution (verified Firebase Auth only)
+  const isOwner = verifyEmailVerifiedOwner(
+    verifiedAuth ? { uid: verifiedAuth.uid, email: verifiedAuth.email, emailVerified: true } : null
+  );
+  const isVerifiedCaller = Boolean(verifiedAuth);
   const activeBranch: BranchConfig | null = React.useMemo(() => {
     if (isOwner) {
       return (
@@ -349,11 +341,17 @@ export default function App() {
 
   const effectiveBranchPermissions: BranchPermissions = React.useMemo(() => {
     if (isOwner) return { ...FULL_OWNER_PERMISSIONS };
-    return resolveEffectivePermissions(userEmail, userBranchAccess, activeBranch);
-  }, [isOwner, userEmail, userBranchAccess, activeBranch]);
+    return resolveEffectivePermissions(
+      verifiedAuth?.email || null,
+      userBranchAccess,
+      activeBranch,
+      isVerifiedCaller
+    );
+  }, [isOwner, verifiedAuth, isVerifiedCaller, userBranchAccess, activeBranch]);
 
   const isActiveMiniMazdaMember =
     !isOwner &&
+    isVerifiedCaller &&
     Boolean(
       userBranchAccess &&
       userBranchAccess.status === 'active' &&
@@ -564,7 +562,7 @@ export default function App() {
     const urlParams = new URLSearchParams(window.location.search);
     const paramPage = urlParams.get('page') || urlParams.get('view') || urlParams.get('tab');
     const paramBilty = urlParams.get('bilty') || urlParams.get('biltyNo') || urlParams.get('id');
-    const paramToken = urlParams.get('vdata') || urlParams.get('data') || urlParams.get('d');
+    const paramToken = urlParams.get('t') || urlParams.get('vdata') || urlParams.get('data') || urlParams.get('d');
 
     let resolvedInitialTab: ActiveTab = 'home';
 
@@ -1143,9 +1141,16 @@ export default function App() {
 
   const handleAuthSuccess = async (email: string, explicitUid?: string) => {
     try {
-      const isOwnerEmailAccount = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+      // Owner status requires the live Firebase Auth user to match this
+      // email AND have a verified email; the email argument alone (or a
+      // cached copy of it) never grants owner access.
+      const liveUser = auth.currentUser;
+      const liveVerified =
+        isVerifiedCallerUser(liveUser) &&
+        normalizeEmail(liveUser?.email) === normalizeEmail(email);
+      const isOwnerEmailAccount = liveVerified && isOwnerEmail(email);
       const finalRole: UserRole = isOwnerEmailAccount ? 'owner' : 'driver';
-      const uid = auth.currentUser?.uid || explicitUid || currentUid || null;
+      const uid = liveUser?.uid || explicitUid || null;
       const prevEmail = localStorage.getItem('ah-gmail-user');
       const prevUid = localStorage.getItem('ah-gmail-user-uid');
       const switchedAccount =
@@ -1167,6 +1172,8 @@ export default function App() {
         localStorage.removeItem('ah-explicit-signout');
       } catch {}
       setUserEmail(email);
+      setAuthenticatedEmail(liveUser ? email : null);
+      setVerifiedAuth(liveVerified && uid ? { uid, email } : null);
       setRole(finalRole);
       saveStoredRole(finalRole);
       localStorage.setItem('ah-gmail-user', email);
@@ -1259,6 +1266,8 @@ export default function App() {
     clearDriveAccessToken();
     clearMunshiWorkspaceToken();
     logoutUser();
+    setVerifiedAuth(null);
+    setAuthenticatedEmail(null);
     setUserEmail(null);
     setCurrentUid(null);
     setBiltyAllowedUIDs([]);
@@ -1605,12 +1614,17 @@ export default function App() {
         }
 
         setUserEmail(userMail);
+        setAuthenticatedEmail(user.email || null);
         setUserDisplayName(user.displayName || null);
         setCurrentUid(user.uid);
         localStorage.setItem('ah-gmail-user', userMail);
         localStorage.setItem('ah-gmail-user-uid', user.uid);
 
-        const ownerAccount = isOwnerEmail(userMail);
+        // Owner/branch authorization requires a verified email claim.
+        // An unverified account keeps personal/guest features only.
+        const callerVerified = isVerifiedCallerUser(user);
+        setVerifiedAuth(callerVerified && user.email ? { uid: user.uid, email: user.email } : null);
+        const ownerAccount = callerVerified && isOwnerEmail(userMail);
         const activeRole: UserRole = ownerAccount ? 'owner' : 'driver';
         setRole(activeRole);
         saveStoredRole(activeRole);
@@ -1667,6 +1681,11 @@ export default function App() {
             unsubUserAccess = null;
           }
 
+          if (!callerVerified) {
+            setUserBranchAccess(null);
+            setStaffBranchConfig(null);
+            setActiveBranchId(null);
+          } else {
           unsubUserAccess = subscribeToUserBranchAccess(userMail, async (access, fetchedBranch) => {
             setUserBranchAccess(access);
             if (access && access.status === 'active' && fetchedBranch && fetchedBranch.active !== false) {
@@ -1693,6 +1712,7 @@ export default function App() {
               window.dispatchEvent(new CustomEvent('driverdost:storage_hydrated'));
             }
           });
+          }
         }
 
         // Sync user profile in Firestore
@@ -1753,9 +1773,14 @@ export default function App() {
           const nativeUser = await getNativeCurrentUser();
           if (nativeUser?.email) {
             const nativeEmail = nativeUser.email;
-            const ownerAccount = isOwnerEmail(nativeEmail);
+            // Native session counts only when the plugin reports a verified
+            // email; unknown/unverified native state is display-only.
+            const nativeVerified = nativeUser.emailVerified === true && Boolean(nativeUser.uid);
+            const ownerAccount = nativeVerified && isOwnerEmail(nativeEmail);
             const activeRole: UserRole = ownerAccount ? 'owner' : 'driver';
             setUserEmail(nativeEmail);
+            setAuthenticatedEmail(nativeEmail);
+            setVerifiedAuth(nativeVerified && nativeUser.uid ? { uid: nativeUser.uid, email: nativeEmail } : null);
             setUserDisplayName(nativeUser.displayName || null);
             if (nativeUser.uid) setCurrentUid(nativeUser.uid);
             setRole(activeRole);
@@ -1765,7 +1790,7 @@ export default function App() {
               if (nativeUser.uid) localStorage.setItem('ah-gmail-user-uid', nativeUser.uid);
             } catch {}
 
-            if (!ownerAccount) {
+            if (!ownerAccount && nativeVerified) {
               const cachedAccess = getCachedUserBranchAccess(nativeEmail);
               if (cachedAccess && cachedAccess.status === 'active' && cachedAccess.branchActive !== false) {
                 setUserBranchAccess(cachedAccess);
@@ -1783,8 +1808,11 @@ export default function App() {
             return;
           }
 
-          // 2. When offline on another phone (or when offline Web Auth fails to emit a user),
-          // preserve the previously signed-in user's cached branch/Adda session so Adda Panel remains accessible offline.
+          // 2. Offline with no Firebase Auth user: the cached email is
+          // display/scope-only and grants NO owner or branch access
+          // (fail closed). Guest/personal tools keep working; owner-only
+          // bilty creation/printing waits for a verified session. An
+          // offline PIN/biometric unlock is a documented follow-up.
           const cachedEmail = (() => {
             try {
               return localStorage.getItem('ah-gmail-user');
@@ -1792,22 +1820,16 @@ export default function App() {
               return null;
             }
           })();
-          const cachedAccess = cachedEmail && !isOwnerEmail(cachedEmail)
-            ? getCachedUserBranchAccess(cachedEmail)
-            : null;
           const isDeviceOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-          if (
-            isDeviceOffline &&
-            cachedEmail &&
-            (isOwnerEmail(cachedEmail) ||
-              (cachedAccess && cachedAccess.status === 'active' && cachedAccess.branchActive !== false))
-          ) {
+          if (isDeviceOffline && cachedEmail) {
             setUserEmail(cachedEmail);
-            if (!isOwnerEmail(cachedEmail) && cachedAccess) {
-              setUserBranchAccess(cachedAccess);
-              setActiveBranchId(cachedAccess.branchId);
-              setStaffBranchConfig(getCachedBranchById(cachedAccess.branchId));
-            }
+            setAuthenticatedEmail(null);
+            setVerifiedAuth(null);
+            setUserBranchAccess(null);
+            setStaffBranchConfig(null);
+            setBiltyAllowedUIDs([]);
+            setBiltyAllowedEmails([]);
+            setRole('driver');
             setBilties(getStoredBilties());
             setAuthInitialized(true);
             return;
@@ -1827,6 +1849,8 @@ export default function App() {
           unsubUserAccess = null;
         }
         clearDriveAccessToken();
+        setVerifiedAuth(null);
+        setAuthenticatedEmail(null);
         setBiltyAllowedUIDs([]);
         setBiltyAllowedEmails([]);
         setUserBranchAccess(null);
@@ -2124,10 +2148,13 @@ export default function App() {
       createdByEmail: recordObj.createdByEmail || userEmail || undefined,
       createdByUid: recordObj.createdByUid || currentUid || undefined,
       biltyNo: finalBiltyNo,
+      verificationToken: recordObj.verificationToken,
       id: Date.now(),
       createdAt: recordObj.createdAt || nowIso,
       updatedAt: nowIso
     };
+
+    ensureBiltyVerificationToken(newRecord);
 
     // Deduplicate strictly by record ID so colliding numbers are preserved and flagged (`numberConflict`) rather than lost
     const filtered = current.filter((b) => b.id !== newRecord.id);
@@ -2171,6 +2198,7 @@ export default function App() {
     }
     const stampedRecord: BiltyRecord = {
       ...updatedRecord,
+      verificationToken: updatedRecord.verificationToken || existing?.verificationToken,
       updatedAt: new Date().toISOString()
     };
 
@@ -2182,7 +2210,7 @@ export default function App() {
       existing?.biltyNo &&
       existing.biltyNo.trim().toUpperCase() !== stampedRecord.biltyNo.trim().toUpperCase()
     ) {
-      deletePublicBiltyVerification(existing.biltyNo).catch(() => {});
+      deletePublicBiltyVerification(existing.biltyNo, existing.verificationToken).catch(() => {});
     }
     syncPublicBiltyVerification(stampedRecord).catch(() => {});
 
@@ -2208,7 +2236,7 @@ export default function App() {
       void deleteAllAttachmentsForBilty(target);
     }
     if (target?.biltyNo) {
-      deletePublicBiltyVerification(target.biltyNo).catch(() => {});
+      deletePublicBiltyVerification(target.biltyNo, target.verificationToken).catch(() => {});
     }
 
     pushAppNotification(
@@ -2331,6 +2359,7 @@ export default function App() {
               lang={lang}
               onToggleLang={handleToggleLang}
               userEmail={userEmail}
+              isVerifiedOwner={isOwner}
               userId={currentUid}
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
@@ -2415,6 +2444,7 @@ export default function App() {
                   bilties={bilties}
                   userRole={role}
                   userEmail={userEmail}
+                  isVerifiedOwner={isOwner}
                   userDisplayName={userDisplayName}
                   userBranchAccess={userBranchAccess}
                   authInitialized={authInitialized}
@@ -2534,6 +2564,7 @@ export default function App() {
               activeBranch={activeBranch}
               branchPermissions={effectiveBranchPermissions}
               currentUserEmail={userEmail}
+              isVerifiedOwner={isOwner}
               currentUserUid={currentUid}
               initialOrderPrefill={orderBiltyPrefill}
               onClearOrderPrefill={() => setOrderBiltyPrefill(null)}
@@ -2589,7 +2620,7 @@ export default function App() {
               bilties={isBiltyAuthorized ? bilties : []}
               isBiltyAuthorized={isBiltyAuthorized}
               onNavigate={handleNavigate}
-              userEmail={userEmail}
+              userEmail={authenticatedEmail}
               currentUserUid={currentUid}
               activeBranch={activeBranch}
               khataAllowed={khataAllowed}
@@ -2604,6 +2635,7 @@ export default function App() {
               branches={isOwner ? branches : (activeBranch ? [activeBranch] : [])}
               branchPermissions={effectiveBranchPermissions}
               userEmail={userEmail}
+              isVerifiedOwner={isOwner}
               userBranchAccess={userBranchAccess}
               companyProfile={companyProfile}
               onNavigate={handleNavigate}
@@ -2637,6 +2669,7 @@ export default function App() {
             <MunshiView
               lang={lang}
               userEmail={userEmail}
+              isVerifiedOwner={isOwner}
               bilties={bilties}
               trips={trips}
               vehicles={vehicles}
@@ -2667,10 +2700,11 @@ export default function App() {
       <React.Suspense fallback={null}>
 
         <ManageBiltyAccessModal
-          isOpen={showBiltyAccessModal && isOwnerEmail(userEmail)}
+          isOpen={showBiltyAccessModal && isOwner}
           onClose={() => setShowBiltyAccessModal(false)}
           currentUserUid={currentUid}
           currentUserEmail={userEmail}
+          isVerifiedOwner={isOwner}
           onUpdated={({ allowedUIDs, allowedEmails }) => {
             setBiltyAllowedUIDs(allowedUIDs);
             setBiltyAllowedEmails(allowedEmails);
@@ -2793,6 +2827,7 @@ export default function App() {
           <MunshiFloatingDrawer
             lang={lang}
             userEmail={userEmail}
+            isVerifiedOwner={isOwner}
             bilties={bilties}
             trips={trips}
             vehicles={vehicles}

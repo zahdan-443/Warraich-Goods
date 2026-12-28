@@ -144,18 +144,54 @@ export function buildBiltyVerificationCandidates(rawTerm: string): string[] {
 export const OFFICIAL_APP_BASE_URL = 'https://warraichgoods.eu.cc/';
 
 /**
- * Generates official verification URL in the required secure format:
- * https://warraichgoods.eu.cc/?page=verify&bilty={BILTY_NUMBER}
- * 
- * Contains ONLY the company website verification URL and normalized bilty number.
- * Excludes party details, financial amounts, Base64 records, or vdata tokens.
+ * Generates official verification URL:
+ * https://warraichgoods.eu.cc/?page=verify&bilty={BILTY_NUMBER}[&t={TOKEN}]
+ *
+ * New bilties include the unguessable `t` token; legacy records without a
+ * token keep the number-only URL so printed QR codes keep working.
+ * Excludes party details, financial amounts, and Base64 records.
  */
+/**
+ * Unguessable verification token for new bilty QR codes/links (Phase 3a).
+ * 128 bits from WebCrypto, base64url-encoded. Sequential bilty numbers alone
+ * are enumerable, so new QR codes carry this token; legacy number-only
+ * lookup stays available for already-printed bilties (with client friction)
+ * until the website verifier supports tokens and legacy docs can be retired.
+ */
+export function generateBiltyVerificationToken(): string {
+  const bytes = new Uint8Array(16);
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    cryptoObj.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function isValidBiltyVerificationToken(token?: string | null): boolean {
+  return typeof token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(token.trim());
+}
+
+export function ensureBiltyVerificationToken<T extends Partial<BiltyRecord>>(record: T): T {
+  if (!isValidBiltyVerificationToken(record.verificationToken)) {
+    record.verificationToken = generateBiltyVerificationToken();
+  }
+  return record;
+}
+
 export function getBiltyVerificationUrl(biltyInput: string | Partial<BiltyRecord>): string {
   const isObj = typeof biltyInput === 'object' && biltyInput !== null;
   const rawBiltyNo = (isObj ? (biltyInput.biltyNo || '') : String(biltyInput || '')).trim();
   const normalizedNo = rawBiltyNo.toUpperCase();
+  const token = isObj && isValidBiltyVerificationToken(biltyInput.verificationToken)
+    ? biltyInput.verificationToken!.trim()
+    : '';
 
-  return `https://warraichgoods.eu.cc/?page=verify&bilty=${encodeURIComponent(normalizedNo)}`;
+  const base = `https://warraichgoods.eu.cc/?page=verify&bilty=${encodeURIComponent(normalizedNo)}`;
+  return token ? `${base}&t=${encodeURIComponent(token)}` : base;
 }
 
 /**

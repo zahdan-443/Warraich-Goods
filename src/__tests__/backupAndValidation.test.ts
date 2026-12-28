@@ -9,7 +9,8 @@ const backupMockState = vi.hoisted(() => {
     writeSequence,
     mockUser: {
       uid: 'uid_backup_1',
-      email: 'warraichgoods43@gmail.com'
+      email: 'warraichgoods43@gmail.com',
+      emailVerified: true
     },
     reset() {
       docs.clear();

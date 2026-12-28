@@ -11,7 +11,9 @@ import type { BranchConfig, BranchPermissions } from '../types';
 import {
   isMiniMazdaBranch,
   isOwnerEmail,
+  isVerifiedCallerUser,
   resolveEffectivePermissions,
+  verifyEmailVerifiedOwner,
   WARRAICH_MINI_MAZDA_BRANCH_ID,
 } from '../utils/authUtils';
 import {
@@ -590,8 +592,9 @@ export function resolveMiniMazdaSyncPermissions(
     };
   }
 
-  const email = auth.currentUser?.email || safeStorage.getItem('ah-gmail-user');
-  if (isOwnerEmail(email)) {
+  // Verified Firebase Auth only: a cached email grants no Mini Mazda access.
+  const email = isVerifiedCallerUser(auth.currentUser) ? auth.currentUser?.email : null;
+  if (verifyEmailVerifiedOwner(auth.currentUser)) {
     return {
       canViewDriversOrders: true,
       canEditDriversOrders: true,
@@ -608,23 +611,23 @@ export function resolveMiniMazdaSyncPermissions(
 
   const cachedAccess = email ? getCachedUserBranchAccess(email) : null;
   if (!cachedAccess) {
-    const allowFallbackForTestOnly = !email;
+    // Fail closed for guests/unverified/no-access callers.
     return {
-      canViewDriversOrders: allowFallbackForTestOnly,
-      canEditDriversOrders: allowFallbackForTestOnly,
-      canDeleteDriversOrders: allowFallbackForTestOnly,
-      canAccessCashbook: allowFallbackForTestOnly,
-      canEditCashbook: allowFallbackForTestOnly,
-      canDeleteCashbook: allowFallbackForTestOnly,
-      canViewBilty: allowFallbackForTestOnly,
-      canCreateBilty: allowFallbackForTestOnly,
-      canEditDeleteBilty: allowFallbackForTestOnly,
-      canManageSettings: allowFallbackForTestOnly,
+      canViewDriversOrders: false,
+      canEditDriversOrders: false,
+      canDeleteDriversOrders: false,
+      canAccessCashbook: false,
+      canEditCashbook: false,
+      canDeleteCashbook: false,
+      canViewBilty: false,
+      canCreateBilty: false,
+      canEditDeleteBilty: false,
+      canManageSettings: false,
     };
   }
 
   const resolvedBranch = branch ?? getCachedBranchById(cachedAccess.branchId);
-  const perms: BranchPermissions = resolveEffectivePermissions(email, cachedAccess, resolvedBranch);
+  const perms: BranchPermissions = resolveEffectivePermissions(email, cachedAccess, resolvedBranch, true);
   const isBranchAdmin =
     cachedAccess.status === 'active' &&
     (cachedAccess.presetRole === 'branch_owner' || Boolean(perms.manageBranchStaff));
@@ -717,7 +720,7 @@ async function handleMiniMazdaPermissionDenied(
   console.warn('[MiniMazdaSync] Permission denied:', JSON.stringify(errInfo));
 
   const userEmail = auth.currentUser?.email;
-  if (!userEmail || isOwnerEmail(userEmail)) {
+  if (!userEmail || verifyEmailVerifiedOwner(auth.currentUser)) {
     return false;
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -1486,7 +1489,7 @@ export async function reconcileActiveMiniMazdaBranch(): Promise<boolean> {
   if (activeBranch && isMiniMazdaBranch(activeBranch)) {
     targetBranchIds.add(activeBranch.id);
   }
-  if (isOwnerEmail(userEmail)) {
+  if (verifyEmailVerifiedOwner(auth.currentUser)) {
     const miniSnapshot = readQuickLedgerSnapshot(WARRAICH_MINI_MAZDA_BRANCH_ID);
     if (miniSnapshot && miniSnapshot.syncMeta.pendingChanges > 0) {
       targetBranchIds.add(WARRAICH_MINI_MAZDA_BRANCH_ID);

@@ -388,30 +388,9 @@ export async function getAllRegisteredUsers(): Promise<UserProfile[]> {
     }
   });
 
-  if (isOwnerEmail(auth.currentUser?.email) && (typeof navigator === 'undefined' || navigator.onLine)) {
-    try {
-      const usersRef = collection(db, 'users');
-      const snap = await withTimeout(getDocs(usersRef), 2500);
-      snap.forEach(docSnap => {
-        const data = docSnap.data();
-        if (data && (data.uid || data.email)) {
-          const email = normalizeEmail(String(data.email || ''));
-          const key = email || String(data.uid);
-          if (key) {
-            userMap.set(key, {
-              uid: String(data.uid || key),
-              name: String(data.name || email || 'User'),
-              email,
-              role: (data.role as UserRole) || 'driver',
-              lastLogin: data.lastLogin ? String(data.lastLogin) : undefined
-            });
-          }
-        }
-      });
-    } catch {
-      // Offline fallback
-    }
-  }
+  // Phase 3a privacy: no cross-user read of users/{uid}. Firestore rules now
+  // restrict personal records to their owner, so this helper only returns
+  // locally known profiles (this device) plus the owner entry above.
 
   const cachedEmailsStr = getScopedItem('bilty-allowed-emails');
   if (cachedEmailsStr) {

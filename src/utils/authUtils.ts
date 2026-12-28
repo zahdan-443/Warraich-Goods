@@ -144,16 +144,24 @@ export function isOwnerEmail(email?: string | null): boolean {
   return normalizeEmail(email) === OWNER_EMAIL;
 }
 
-export function isOwnerUser(user?: AuthUserLike | null): boolean {
-  if (!user) return false;
-  if (isOwnerEmail(user.email)) return true;
-  return user.role === 'owner';
+/**
+ * A caller is only trusted for owner/branch authorization when Firebase Auth
+ * reports a verified email. A cached/localStorage email string, a stored
+ * role, or an unverified account must never unlock owner or branch UI.
+ * (Phase 3a security fix, 2026-12-28: previously `emailVerified !== false`
+ * treated a missing flag as verified and `role === 'owner'` was trusted.)
+ */
+export function isVerifiedCallerUser(user?: AuthUserLike | null): boolean {
+  return Boolean(user && normalizeEmail(user.email) && user.emailVerified === true);
 }
 
 export function verifyEmailVerifiedOwner(user?: AuthUserLike | null): boolean {
-  if (!user) return false;
-  if (!isOwnerEmail(user.email)) return false;
-  return user.emailVerified !== false;
+  if (!isVerifiedCallerUser(user)) return false;
+  return isOwnerEmail(user?.email);
+}
+
+export function isOwnerUser(user?: AuthUserLike | null): boolean {
+  return verifyEmailVerifiedOwner(user);
 }
 
 export function getPresetPermissions(role: BranchPresetRole): BranchPermissions {
@@ -191,8 +199,14 @@ export function filterStaffRosterExcludingCreator<T extends { email?: string | n
 export function resolveEffectivePermissions(
   userEmail?: string | null,
   access?: UserBranchAccess | null,
-  branch?: BranchConfig | null
+  branch?: BranchConfig | null,
+  emailVerified: boolean = false
 ): BranchPermissions {
+  // Fail closed: without a verified Firebase Auth email there are no
+  // owner or branch permissions, whatever a cached email/access record says.
+  if (emailVerified !== true) {
+    return { ...EMPTY_BRANCH_PERMISSIONS };
+  }
   if (isOwnerEmail(userEmail)) {
     return { ...FULL_OWNER_PERMISSIONS };
   }
@@ -221,10 +235,10 @@ export function verifyOwnerOrStaffClaim(
   branchAccess?: UserBranchAccess | null,
   branch?: BranchConfig | null
 ): boolean {
-  if (!user) return false;
+  if (!isVerifiedCallerUser(user)) return false;
   if (isOwnerUser(user)) return true;
   if (branchAccess) {
-    const perms = resolveEffectivePermissions(user.email, branchAccess, branch);
+    const perms = resolveEffectivePermissions(user?.email, branchAccess, branch, true);
     if (hasAnyBiltyPermission(perms)) return true;
   }
   if (user.uid && allowedUIDs.includes(user.uid)) return true;
