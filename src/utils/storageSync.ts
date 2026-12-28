@@ -37,11 +37,14 @@ import {
   Unsubscribe
 } from 'firebase/firestore';
 import { getScopedStorageKey } from './calculator';
+import { isValidBiltyVerificationToken } from './biltyHelpers';
 import {
   DEFAULT_AUTHORIZED_EMAILS,
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
   isOwnerEmail,
-  normalizeEmail
+  isVerifiedCallerUser,
+  normalizeEmail,
+  verifyEmailVerifiedOwner
 } from './authUtils';
 import {
   clearLocalBranchAndAddaCaches,
@@ -600,7 +603,7 @@ export function getActiveSyncScopeKey(uid: string): string {
   if (isUsingSharedBranchScope() && branchId) {
     return `user:${uid}|branch:${branchId}`;
   }
-  if (branchId && isOwnerEmail(auth.currentUser?.email)) {
+  if (branchId && verifyEmailVerifiedOwner(auth.currentUser)) {
     return `user:${uid}|ownerBranch:${branchId}`;
   }
   return `user:${uid}`;
@@ -667,7 +670,8 @@ function resolveCollectionSyncTarget(
 function isCurrentUserBiltyAuthorizedForSync(): boolean {
   const user = auth.currentUser;
   if (!user) return false;
-  if (isOwnerEmail(user.email)) return true;
+  if (verifyEmailVerifiedOwner(user)) return true;
+  if (!isVerifiedCallerUser(user)) return false;
   try {
     const cleanEmail = normalizeEmail(user.email);
     if (cleanEmail) {
@@ -698,7 +702,7 @@ function isCurrentUserBiltyAuthorizedForSync(): boolean {
 export function enqueueOfflineAction(type: OfflineAction['type'], data: unknown): void {
   try {
     const user = auth.currentUser;
-    const isOwner = isOwnerEmail(user?.email);
+    const isOwner = verifyEmailVerifiedOwner(user);
 
     // Prevent poison pills: do not enqueue owner/authorized-only cloud writes for unauthorized users
     if (type === 'settings' && !isOwner) {
@@ -997,7 +1001,7 @@ export async function syncToFirestore<T>(
       if (
         collName === 'bilties' &&
         target.cloudRoot[0] === 'users' &&
-        isOwnerEmail(user.email)
+        verifyEmailVerifiedOwner(user)
       ) {
         const kill = await getRemoteSyncKillSwitchState();
         if (!kill.branchDisabled) {
@@ -1068,6 +1072,8 @@ export interface PublicBiltyVerification {
   status: string;
   branchId?: string;
   biltyId?: number | string;
+  /** Client-side only: stripped before writing the legacy doc; used as the token-doc id. */
+  verificationToken?: string;
 }
 
 export function extractPublicBiltyVerification(
@@ -1128,7 +1134,36 @@ export function buildPublicBiltyCloudPayload(
   } else if (bilty.biltyId !== undefined && bilty.biltyId !== null && String(bilty.biltyId) !== '') {
     payload.biltyId = bilty.biltyId as number | string;
   }
+  if (isValidBiltyVerificationToken(bilty.verificationToken as string | undefined)) {
+    payload.verificationToken = String(bilty.verificationToken).trim();
+  }
   return payload;
+}
+
+/**
+ * Writes public verification docs (Phase 3a):
+ * - legacy `publicBiltyVerifications/{BILTY_NO}` (kept so already-printed
+ *   QR codes and the current website verifier keep working), and
+ * - `publicBiltyVerificationTokens/{TOKEN}` for new unguessable QR links.
+ * The token itself is never stored inside either document.
+ */
+export async function writePublicBiltyVerificationDocs(
+  safeData: PublicBiltyVerification
+): Promise<void> {
+  const { verificationToken, ...legacyPayload } = safeData;
+  await withTimeout(
+    setDoc(doc(db, 'publicBiltyVerifications', safeData.biltyNo), legacyPayload),
+    8000
+  );
+  if (isValidBiltyVerificationToken(verificationToken)) {
+    await withTimeout(
+      setDoc(doc(db, 'publicBiltyVerificationTokens', verificationToken!.trim()), legacyPayload),
+      8000
+    ).catch(() => {
+      // Token doc is additive; legacy verification must not fail because of it
+      // (e.g. rules not yet deployed). It retries on the next sync.
+    });
+  }
 }
 
 export async function syncPublicBiltyVerification(bilty: Partial<BiltyRecord>): Promise<boolean> {
@@ -1153,8 +1188,7 @@ export async function syncPublicBiltyVerification(bilty: Partial<BiltyRecord>): 
   }
 
   try {
-    const docRef = doc(db, 'publicBiltyVerifications', normalizedNo);
-    await withTimeout(setDoc(docRef, safeData), 8000);
+    await writePublicBiltyVerificationDocs(safeData);
     return true;
   } catch (err) {
     if (!isPermissionDeniedError(err)) {
@@ -1164,7 +1198,7 @@ export async function syncPublicBiltyVerification(bilty: Partial<BiltyRecord>): 
   }
 }
 
-export async function deletePublicBiltyVerification(biltyNo: string): Promise<boolean> {
+export async function deletePublicBiltyVerification(biltyNo: string, verificationToken?: string): Promise<boolean> {
   const normalizedNo = String(biltyNo || '').trim().toUpperCase();
   if (!normalizedNo) return false;
 
@@ -1190,7 +1224,7 @@ export async function deletePublicBiltyVerification(biltyNo: string): Promise<bo
 
   const isOnline = typeof navigator === 'undefined' || navigator.onLine;
   if (!isOnline || !db) {
-    enqueueOfflineAction('delete_public_bilty', { biltyNo: normalizedNo });
+    enqueueOfflineAction('delete_public_bilty', { biltyNo: normalizedNo, verificationToken });
     return false;
   }
 
@@ -1201,9 +1235,15 @@ export async function deletePublicBiltyVerification(biltyNo: string): Promise<bo
     if (cleanId && cleanId !== normalizedNo) {
       await withTimeout(deleteDoc(doc(db, 'publicBiltyVerifications', cleanId)), 4000).catch(() => {});
     }
+    if (isValidBiltyVerificationToken(verificationToken)) {
+      await withTimeout(
+        deleteDoc(doc(db, 'publicBiltyVerificationTokens', verificationToken!.trim())),
+        4000
+      ).catch(() => {});
+    }
     return true;
   } catch {
-    enqueueOfflineAction('delete_public_bilty', { biltyNo: normalizedNo });
+    enqueueOfflineAction('delete_public_bilty', { biltyNo: normalizedNo, verificationToken });
     return false;
   }
 }
@@ -1265,8 +1305,7 @@ export async function processOfflineQueue(): Promise<{
         for (const b of filteredBilties) {
           if (b?.biltyNo) {
             const safeData = buildPublicBiltyCloudPayload(b as Partial<BiltyRecord> & Record<string, unknown>);
-            const pubRef = doc(db, 'publicBiltyVerifications', safeData.biltyNo);
-            await withTimeout(setDoc(pubRef, safeData), 8000);
+            await writePublicBiltyVerificationDocs(safeData);
           }
         }
         processedCount++;
@@ -1274,8 +1313,7 @@ export async function processOfflineQueue(): Promise<{
       } else if (action.type === 'public_bilty' && action.data?.biltyNo) {
         if (!isEntityTombstoned('bilties', action.data, biltyTombstones)) {
           const safeData = buildPublicBiltyCloudPayload(action.data);
-          const pubRef = doc(db, 'publicBiltyVerifications', safeData.biltyNo);
-          await withTimeout(setDoc(pubRef, safeData), 8000);
+          await writePublicBiltyVerificationDocs(safeData);
         }
         processedCount++;
         saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
@@ -1284,14 +1322,20 @@ export async function processOfflineQueue(): Promise<{
         if (normalizedNo) {
           const pubRef = doc(db, 'publicBiltyVerifications', normalizedNo);
           await withTimeout(deleteDoc(pubRef), 8000);
+          const queuedToken = (action.data as Record<string, unknown>).verificationToken;
+          if (isValidBiltyVerificationToken(queuedToken as string | undefined)) {
+            await withTimeout(
+              deleteDoc(doc(db, 'publicBiltyVerificationTokens', String(queuedToken).trim())),
+              4000
+            ).catch(() => {});
+          }
         }
         processedCount++;
         saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
       } else if ((action.type === 'bilty' || action.type === 'bilties') && !Array.isArray(action.data)) {
         if (action.data?.biltyNo && !isEntityTombstoned('bilties', action.data, biltyTombstones)) {
           const safeData = buildPublicBiltyCloudPayload(action.data);
-          const pubRef = doc(db, 'publicBiltyVerifications', safeData.biltyNo);
-          await withTimeout(setDoc(pubRef, safeData), 8000);
+          await writePublicBiltyVerificationDocs(safeData);
         }
         processedCount++;
         saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
@@ -1312,7 +1356,7 @@ export async function processOfflineQueue(): Promise<{
           processedCount++;
           saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
         } else if (action.type === 'settings') {
-          if (!isOwnerEmail(user.email)) {
+          if (!verifyEmailVerifiedOwner(user)) {
             throw new Error('permission-denied: Only owner can update company profile');
           }
           const docRef = doc(db, 'settings', 'companyProfile');
@@ -1326,8 +1370,7 @@ export async function processOfflineQueue(): Promise<{
               isDelivered: true,
               status: 'Delivered'
             });
-            const pubRef = doc(db, 'publicBiltyVerifications', safeData.biltyNo);
-            await withTimeout(setDoc(pubRef, safeData), 8000);
+            await writePublicBiltyVerificationDocs(safeData);
           }
           processedCount++;
           saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
@@ -1726,7 +1769,7 @@ export async function autoReconcileAllLocalToCloud(
         if (
           collName === 'bilties' &&
           target.cloudRoot[0] === 'users' &&
-          isOwnerEmail(user?.email) &&
+          verifyEmailVerifiedOwner(user) &&
           !killState.branchDisabled
         ) {
           const headItems = mergedList.filter(
@@ -1820,7 +1863,7 @@ export async function autoReconcileAllLocalToCloud(
             }
           }
 
-          if (isOwnerEmail(user?.email)) {
+          if (verifyEmailVerifiedOwner(user)) {
             try {
               const activeBranchId = getActiveBranchId();
               const isCustomBranch = Boolean(
@@ -1933,7 +1976,7 @@ export async function loadBranchBiltiesFromFirestore(
     ? { ambientDisabled: false, branchDisabled: false }
     : await getRemoteSyncKillSwitchState();
   const isCreatorOnHead =
-    isOwnerEmail(user.email) && cleanBranchId === DEFAULT_HEAD_OFFICE_BRANCH_ID;
+    verifyEmailVerifiedOwner(user) && cleanBranchId === DEFAULT_HEAD_OFFICE_BRANCH_ID;
 
   if (killState.branchDisabled && !options.bypassKillSwitch) {
     if (isCreatorOnHead) {
@@ -2120,7 +2163,7 @@ export async function migrateHeadOfficeToBranchesHead(
 }> {
   const user = auth.currentUser;
   const uid = targetUid || user?.uid;
-  if (!uid || !db || !isOwnerEmail(user?.email)) {
+  if (!uid || !db || !verifyEmailVerifiedOwner(user)) {
     return {
       migrated: false,
       copiedBilties: 0,
@@ -2847,8 +2890,7 @@ export async function confirmBiltyDelivery(
   try {
     const normalizedNo = safeData.biltyNo;
     if (normalizedNo) {
-      const pubRef = doc(db, 'publicBiltyVerifications', normalizedNo);
-      await withTimeout(setDoc(pubRef, safeData), 4000);
+      await writePublicBiltyVerificationDocs(safeData);
     }
 
     const user = auth.currentUser;
@@ -3707,7 +3749,7 @@ export function normalizeBiltyConfig(data: unknown): BiltyAccessConfigData {
 }
 
 export async function getBiltyAccessConfig(): Promise<BiltyAccessConfigData> {
-  if (!isOwnerEmail(auth.currentUser?.email)) {
+  if (!verifyEmailVerifiedOwner(auth.currentUser)) {
     return { allowedUIDs: [], allowedEmails: [...DEFAULT_AUTHORIZED_EMAILS] };
   }
 
@@ -3746,7 +3788,7 @@ export async function getBiltyAccessConfig(): Promise<BiltyAccessConfigData> {
 }
 
 export function subscribeToBiltyAccess(onUpdate: (config: BiltyAccessConfigData) => void): Unsubscribe {
-  if (!isOwnerEmail(auth.currentUser?.email)) {
+  if (!verifyEmailVerifiedOwner(auth.currentUser)) {
     return () => {};
   }
   try {
@@ -3776,7 +3818,7 @@ export async function updateBiltyAccessInFirestore(
   allowedUIDs: string[],
   allowedEmails: string[] = []
 ): Promise<void> {
-  if (!isOwnerEmail(auth.currentUser?.email)) {
+  if (!verifyEmailVerifiedOwner(auth.currentUser)) {
     console.warn('Unauthorized attempt to update access configuration.');
     return;
   }
