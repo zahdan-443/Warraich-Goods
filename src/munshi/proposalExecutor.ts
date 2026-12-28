@@ -23,17 +23,9 @@ import { upsertPartyContact } from '../utils/partyContactsStore';
 import {
   appendGoogleSheetRow,
   createCalendarEvent,
-  createGmailDraft,
-  createGoogleContact,
   createGoogleDoc,
-  createGoogleForm,
-  createGoogleMeetSpace,
   createGoogleSheet,
-  createGoogleSlide,
-  createGoogleTask,
-  sendChatMessage,
-  sendGmailMessage,
-  trashDriveFile
+  createGoogleTask
 } from './googleWorkspace';
 import {
   createMunshiId,
@@ -588,24 +580,6 @@ export async function executeMunshiProposal(
       };
     }
 
-    case 'gmail_draft': {
-      const to = s('to');
-      const subject = s('subject');
-      const body = s('body');
-      if (!to || !subject) throw new Error('Recipient email and subject are required.');
-      const res = await createGmailDraft(to, subject, body);
-      return { savedRefId: res.id, savedRefLabel: 'Gmail draft created' };
-    }
-
-    case 'gmail_send': {
-      const to = s('to');
-      const subject = s('subject');
-      const body = s('body');
-      if (!to || !subject) throw new Error('Recipient email and subject are required.');
-      const res = await sendGmailMessage(to, subject, body);
-      return { savedRefId: res.id, savedRefLabel: 'Email sent via Gmail' };
-    }
-
     case 'calendar_event': {
       const summary = s('summary') || s('title');
       const startIso = s('start') || s('startIso') || new Date(Date.now() + 3600_000).toISOString();
@@ -629,18 +603,6 @@ export async function executeMunshiProposal(
         dueIso: s('dueAt') || s('due') || undefined
       });
       return { savedRefId: res.id, savedRefLabel: 'Added to Google Tasks' };
-    }
-
-    case 'contact_create': {
-      const name = s('name');
-      if (!name) throw new Error('Contact name is required.');
-      const res = await createGoogleContact({
-        name,
-        phone: s('phone') || undefined,
-        email: s('email') || undefined,
-        organization: s('organization') || undefined
-      });
-      return { savedRefId: res.resourceName, savedRefLabel: 'Saved to Google Contacts' };
     }
 
     case 'doc_create': {
@@ -670,41 +632,5 @@ export async function executeMunshiProposal(
       };
     }
 
-    case 'slide_create': {
-      const title = s('title');
-      if (!title) throw new Error('Presentation title is required.');
-      const res = await createGoogleSlide(title);
-      return { savedRefId: res.url, savedRefLabel: 'Google Slides deck created' };
-    }
-
-    case 'form_create': {
-      const title = s('title');
-      if (!title) throw new Error('Form title is required.');
-      const res = await createGoogleForm(title);
-      return { savedRefId: res.editUrl, savedRefLabel: 'Google Form created' };
-    }
-
-    case 'meet_create': {
-      const res = await createGoogleMeetSpace();
-      return {
-        savedRefId: res.meetingUri,
-        savedRefLabel: `Google Meet ready${res.meetingCode ? ` (${res.meetingCode})` : ''}`
-      };
-    }
-
-    case 'chat_send': {
-      const spaceName = s('spaceName');
-      const text = s('text') || s('message');
-      if (!spaceName || !text) throw new Error('Chat space and message are required.');
-      const res = await sendChatMessage(spaceName, text);
-      return { savedRefId: res.name, savedRefLabel: 'Message posted to Google Chat' };
-    }
-
-    case 'drive_trash': {
-      const fileId = s('fileId');
-      if (!fileId) throw new Error('Drive file ID is required.');
-      await trashDriveFile(fileId);
-      return { savedRefId: fileId, savedRefLabel: 'Moved Drive file to trash' };
-    }
   }
 }

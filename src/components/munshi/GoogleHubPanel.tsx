@@ -1,43 +1,21 @@
 import React, { useState } from 'react';
 import {
-  BookOpen,
   Calendar,
   ExternalLink,
   FileText,
-  FolderOpen,
   Globe,
   LogOut,
-  Mail,
   MapPin,
-  MessageSquare,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Users,
-  Video
+  Plus
 } from 'lucide-react';
 import type { Language } from '../../types';
 import { fetchOfficialWebsite, type MunshiWebsiteResponse } from '../../munshi/apiClient';
 import {
   createGoogleDoc,
-  createGoogleForm,
-  createGoogleMeetSpace,
   createGoogleSheet,
-  createGoogleSlide,
   listCalendarEvents,
-  listChatSpaces,
-  listClassroomCourses,
-  listDriveFiles,
-  listGmailMessages,
-  listGoogleContacts,
   listGoogleTasks,
-  trashDriveFile,
   type CalendarEventItem,
-  type ChatSpaceItem,
-  type ClassroomCourseItem,
-  type DriveFileItem,
-  type GmailSummaryItem,
-  type GoogleContactItem,
   type GoogleTaskItem
 } from '../../munshi/googleWorkspace';
 import type { MunshiGoogleSubTab } from '../../munshi/types';
@@ -88,15 +66,8 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Live Google data (never pre-seeded with fake items)
-  const [gmailItems, setGmailItems] = useState<GmailSummaryItem[] | null>(null);
-  const [chatSpaces, setChatSpaces] = useState<ChatSpaceItem[] | null>(null);
-  const [meetLink, setMeetLink] = useState<string | null>(null);
   const [events, setEvents] = useState<CalendarEventItem[] | null>(null);
   const [tasks, setTasks] = useState<GoogleTaskItem[] | null>(null);
-  const [contacts, setContacts] = useState<GoogleContactItem[] | null>(null);
-  const [files, setFiles] = useState<DriveFileItem[] | null>(null);
-  const [courses, setCourses] = useState<ClassroomCourseItem[] | null>(null);
-  const [confirmTrashFile, setConfirmTrashFile] = useState<DriveFileItem | null>(null);
   const [quickTitle, setQuickTitle] = useState('');
   const [createdAsset, setCreatedAsset] = useState<{ label: string; url: string } | null>(null);
 
@@ -104,6 +75,10 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
   const [websiteData, setWebsiteData] = useState<MunshiWebsiteResponse | null>(null);
   const [mapsQuery, setMapsQuery] = useState('Warraich Goods Transport Company Samundri');
   const [reviewText, setReviewText] = useState('');
+
+  // Ensure any stale sub-tab resolves safely to 'business'
+  const activeSubTab: MunshiGoogleSubTab =
+    subTab === 'schedule' || subTab === 'files' || subTab === 'business' ? subTab : 'business';
 
   const runTask = async (key: string, fn: () => Promise<void>) => {
     setLoadingKey(key);
@@ -126,8 +101,8 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
         </h3>
         <p className="text-xs text-[#60614c] dark:text-slate-400 leading-relaxed">
           {isUr
-            ? 'Gmail، Calendar، Contacts، Drive، Docs، Sheets، Slides، Forms، Tasks، Meet، Chat اور Classroom تک محفوظ رسائی کے لیے اپنے مالک اکاؤنٹ سے سائن ان کریں۔'
-            : 'Connect your authorized Google account to read and draft across Gmail, Calendar, Contacts, Drive, Docs, Sheets, Slides, Forms, Tasks, Meet, Chat, and Classroom. Access tokens stay strictly in memory.'}
+            ? 'صرف گوگل کیلنڈر، گوگل ٹاسکس، اور اس ایپ کے ذریعے بنائے گئے گوگل ڈاکیومنٹس و شیٹس (app-only drive.file) تک محفوظ رسائی کے لیے اپنے مالک اکاؤنٹ سے سائن ان کریں۔ ٹوکن صرف میموری میں رہتا ہے اور سائن آؤٹ پر ختم ہو جاتا ہے۔'
+            : 'Connect your authorized owner Google account for Google Calendar events, Google Tasks reminders, and creating app-only Google Docs & Sheets (drive.file). Access tokens stay strictly in memory and are cleared on sign-out.'}
         </p>
       </div>
       {authError && <p className="text-xs text-rose-600 font-medium">{authError}</p>}
@@ -172,12 +147,10 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
       <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-[#ecece0] dark:border-[#2a2e38]">
         {([
           { id: 'business', label: isUr ? 'ویب سائٹ و بزنس' : 'Website & Business' },
-          { id: 'comms', label: isUr ? 'کمیونیکیشن' : 'Comms' },
-          { id: 'schedule', label: isUr ? 'شیڈول و رابطے' : 'Schedule & Contacts' },
-          { id: 'files', label: isUr ? 'فائلیں و ڈاکیومنٹس' : 'Files & Docs' },
-          { id: 'notes_learning', label: isUr ? 'نوٹس و کلاس روم' : 'Notes & Learning' }
+          { id: 'schedule', label: isUr ? 'شیڈول و یاد دہانیاں' : 'Schedule' },
+          { id: 'files', label: isUr ? 'ڈاکیومنٹس و شیٹس' : 'Files & Docs' }
         ] as Array<{ id: MunshiGoogleSubTab; label: string }>).map((item) => {
-          const active = subTab === item.id;
+          const active = activeSubTab === item.id;
           return (
             <button
               key={item.id}
@@ -199,7 +172,7 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
       {statusMsg && <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">{statusMsg}</p>}
 
       {/* WEBSITE & BUSINESS (works without Workspace OAuth) */}
-      {subTab === 'business' && (
+      {activeSubTab === 'business' && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
@@ -316,108 +289,10 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
       )}
 
       {/* Workspace-authenticated tabs */}
-      {subTab !== 'business' && !googleConnected && renderConnectGate()}
+      {activeSubTab !== 'business' && !googleConnected && renderConnectGate()}
 
-      {/* COMMS */}
-      {subTab === 'comms' && googleConnected && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                <Mail className="w-4 h-4" /> Gmail
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAskMunshiWithPrompt('Prepare a gmail_draft confirmation card for me to send a business email.')}
-                  className="min-h-[36px] px-3 rounded-lg border border-[#ddd9c6] dark:border-[#343946] text-[11px] font-semibold cursor-pointer"
-                >
-                  New Draft
-                </button>
-                <button
-                  type="button"
-                  disabled={loadingKey === 'gmail'}
-                  onClick={() => void runTask('gmail', async () => setGmailItems(await listGmailMessages('', 12)))}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loadingKey === 'gmail' ? 'animate-spin' : ''}`} />
-                  Load Inbox
-                </button>
-              </div>
-            </div>
-            {gmailItems && gmailItems.length === 0 && <p className="text-xs text-[#7c7d67]">No messages found.</p>}
-            {gmailItems && gmailItems.length > 0 && (
-              <div className="divide-y divide-[#ecece0] dark:divide-[#2a2e38]">
-                {gmailItems.map((m) => (
-                  <div key={m.id} className="py-2.5 space-y-0.5">
-                    <div className="text-xs font-semibold text-[#26271d] dark:text-slate-100 truncate">{m.subject}</div>
-                    <div className="text-[11px] text-[#6f705c] dark:text-slate-400 truncate">{m.from}</div>
-                    <div className="text-[11px] text-[#80816b] dark:text-slate-400 line-clamp-2">{m.snippet}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                  <Video className="w-4 h-4" /> Google Meet
-                </div>
-                <button
-                  type="button"
-                  disabled={loadingKey === 'meet'}
-                  onClick={() =>
-                    void runTask('meet', async () => {
-                      const res = await createGoogleMeetSpace();
-                      setMeetLink(res.meetingUri);
-                      setStatusMsg('Meeting link created.');
-                    })
-                  }
-                  className="min-h-[36px] px-3 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
-                >
-                  Create Link
-                </button>
-              </div>
-              {meetLink && (
-                <a href={meetLink} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0f2942] dark:text-emerald-400 break-all inline-flex items-center gap-1 no-underline">
-                  {meetLink} <ExternalLink className="w-3 h-3 shrink-0" />
-                </a>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                  <MessageSquare className="w-4 h-4" /> Google Chat
-                </div>
-                <button
-                  type="button"
-                  disabled={loadingKey === 'chat'}
-                  onClick={() => void runTask('chat', async () => setChatSpaces(await listChatSpaces()))}
-                  className="min-h-[36px] px-3 rounded-lg border border-[#ddd9c6] dark:border-[#343946] text-[11px] font-semibold cursor-pointer"
-                >
-                  Load Spaces
-                </button>
-              </div>
-              {chatSpaces && (
-                <div className="text-xs text-[#5d5e48] dark:text-slate-300 space-y-1">
-                  {chatSpaces.length === 0 ? 'No Chat spaces available.' : chatSpaces.map((sp) => (
-                    <div key={sp.name} className="truncate">{sp.displayName || sp.name}</div>
-                  ))}
-                </div>
-              )}
-              <p className="text-[11px] text-[#7c7d67] dark:text-slate-400">
-                Google Chat API may require a Workspace organization account.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SCHEDULE & CONTACTS */}
-      {subTab === 'schedule' && googleConnected && (
+      {/* SCHEDULE (Calendar & Tasks only) */}
+      {activeSubTab === 'schedule' && googleConnected && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
             <div className="flex items-center justify-between">
@@ -461,51 +336,26 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
               </div>
             ))}
           </div>
-
-          <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                <Users className="w-4 h-4" /> Google Contacts
-              </div>
-              <button
-                type="button"
-                disabled={loadingKey === 'contacts'}
-                onClick={() => void runTask('contacts', async () => setContacts(await listGoogleContacts('')))}
-                className="min-h-[36px] px-3 rounded-lg border border-[#ddd9c6] dark:border-[#343946] text-[11px] font-semibold cursor-pointer"
-              >
-                Load Contacts
-              </button>
-            </div>
-            {contacts && contacts.length === 0 && <p className="text-xs text-[#7c7d67]">No contacts returned.</p>}
-            {contacts && contacts.map((c) => (
-              <div key={c.resourceName} className="text-xs py-1 border-t border-[#ecece0] dark:border-[#2a2e38] flex justify-between gap-2">
-                <span className="font-medium truncate">{c.name}</span>
-                <span className="text-[#7c7d67] tabular-nums shrink-0">{c.phone || c.email}</span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
-      {/* FILES & DOCS */}
-      {subTab === 'files' && googleConnected && (
+      {/* FILES & DOCS (App-created Docs & Sheets only via drive.file) */}
+      {activeSubTab === 'files' && googleConnected && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-              <FileText className="w-4 h-4" /> Quick Create
+              <FileText className="w-4 h-4" /> Quick Create (App-Only Files)
             </div>
             <input
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder="Title for new Doc, Sheet, Slides, or Form..."
+              placeholder="Title for new Google Doc or Sheet..."
               className="w-full min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100"
             />
             <div className="flex flex-wrap gap-2">
               {([
                 { key: 'doc', label: 'New Doc', run: () => createGoogleDoc(quickTitle.trim() || 'Warraich Goods Note') },
-                { key: 'sheet', label: 'New Sheet', run: () => createGoogleSheet(quickTitle.trim() || 'Warraich Goods Ledger') },
-                { key: 'slide', label: 'New Slides', run: () => createGoogleSlide(quickTitle.trim() || 'Warraich Goods Deck') },
-                { key: 'form', label: 'New Form', run: () => createGoogleForm(quickTitle.trim() || 'Freight Booking Form') }
+                { key: 'sheet', label: 'New Sheet', run: () => createGoogleSheet(quickTitle.trim() || 'Warraich Goods Ledger') }
               ]).map((btn) => (
                 <button
                   key={btn.key}
@@ -514,10 +364,10 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
                   onClick={() =>
                     void runTask(btn.key, async () => {
                       const res = await btn.run();
-                      const url = 'url' in res ? res.url : 'spreadsheetUrl' in res ? res.spreadsheetUrl : res.editUrl;
+                      const url = 'url' in res ? res.url : res.spreadsheetUrl;
                       setCreatedAsset({ label: btn.label, url });
                       setQuickTitle('');
-                      setStatusMsg(`${btn.label} created in Google Drive.`);
+                      setStatusMsg(`${btn.label} created via app-only Drive access.`);
                     })
                   }
                   className="min-h-[40px] px-3 rounded-xl bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
@@ -526,139 +376,16 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
                 </button>
               ))}
             </div>
+            <p className="text-[11px] text-[#7c7d67] dark:text-slate-400">
+              {isUr
+                ? 'پرائیویسی کے لیے صرف ڈرائیور دوست کے بنائے گئے نئے ڈاکیومنٹس اور شیٹس ہی بنائے جا سکتے ہیں؛ آپ کی باقی گوگل ڈرائیو یا جی میل تک کوئی رسائی نہیں ہے۔'
+                : 'For privacy and least-privilege access, Driver Dost can only create and update Docs and Sheets created by this app (drive.file) and cannot browse or delete your existing Drive files.'}
+            </p>
             {createdAsset && (
               <a href={createdAsset.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0f2942] dark:text-emerald-400 inline-flex items-center gap-1 no-underline font-semibold">
                 Open {createdAsset.label} <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
-          </div>
-
-          <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                <FolderOpen className="w-4 h-4" /> Google Drive
-              </div>
-              <button
-                type="button"
-                disabled={loadingKey === 'drive'}
-                onClick={() => void runTask('drive', async () => setFiles(await listDriveFiles('')))}
-                className="min-h-[36px] px-3 rounded-lg border border-[#ddd9c6] dark:border-[#343946] text-[11px] font-semibold cursor-pointer"
-              >
-                Load Recent Files
-              </button>
-            </div>
-            {files && files.length === 0 && <p className="text-xs text-[#7c7d67]">No Drive files found.</p>}
-            {files && files.map((f) => (
-              <div key={f.id} className="flex items-center justify-between gap-2 py-2 border-t border-[#ecece0] dark:border-[#2a2e38]">
-                <a
-                  href={f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-medium text-[#26271d] dark:text-slate-100 truncate no-underline hover:underline"
-                >
-                  {f.name}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setConfirmTrashFile(f)}
-                  aria-label="Move to trash"
-                  className="p-1.5 text-[#8e8e75] hover:text-rose-600 cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* NOTES & LEARNING */}
-      {subTab === 'notes_learning' && googleConnected && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">Google Keep</div>
-              <a
-                href="https://keep.google.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-semibold text-[#0f2942] dark:text-emerald-400 inline-flex items-center gap-1 no-underline"
-              >
-                Open Keep <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-            <p className="text-xs text-[#60614c] dark:text-slate-400 leading-relaxed">
-              Google Keep API is restricted to enterprise Workspace Domain-Wide Delegation and is unavailable for standard Google accounts. Use Munshi&apos;s built-in offline/cloud-synced Notes &amp; Memory tab inside Desk for instant cross-device notes.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                <BookOpen className="w-4 h-4" /> Google Classroom
-              </div>
-              <button
-                type="button"
-                disabled={loadingKey === 'classroom'}
-                onClick={() => void runTask('classroom', async () => setCourses(await listClassroomCourses()))}
-                className="min-h-[36px] px-3 rounded-lg border border-[#ddd9c6] dark:border-[#343946] text-[11px] font-semibold cursor-pointer"
-              >
-                Load Courses
-              </button>
-            </div>
-            {courses && courses.length === 0 && <p className="text-xs text-[#7c7d67]">No Classroom courses found for this account.</p>}
-            {courses && courses.map((c) => (
-              <div key={c.id} className="text-xs py-1.5 border-t border-[#ecece0] dark:border-[#2a2e38] flex justify-between gap-2">
-                <span className="truncate font-medium">{c.name}</span>
-                {c.alternateLink && (
-                  <a href={c.alternateLink} target="_blank" rel="noopener noreferrer" className="text-[#0f2942] dark:text-emerald-400 shrink-0 no-underline">
-                    Open
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Explicit destructive confirmation modal for Drive Trash */}
-      {confirmTrashFile && (
-        <div
-          onClick={() => setConfirmTrashFile(null)}
-          className="fixed inset-0 bg-black/55 z-[90] flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#1a1c22] rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] max-w-sm w-full p-5 space-y-4 shadow-xl"
-          >
-            <h4 className="text-sm font-bold text-[#0f2942] dark:text-slate-100">Move file to Trash?</h4>
-            <p className="text-xs text-[#5d5e48] dark:text-slate-300 break-words">
-              Confirm moving <strong>{confirmTrashFile.name}</strong> to Google Drive Trash.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmTrashFile(null)}
-                className="min-h-[40px] px-4 rounded-xl border border-[#ddd9c6] dark:border-[#343946] text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = confirmTrashFile;
-                  setConfirmTrashFile(null);
-                  void runTask('trash', async () => {
-                    await trashDriveFile(target.id);
-                    setFiles((prev) => (prev ? prev.filter((item) => item.id !== target.id) : null));
-                    setStatusMsg(`Moved "${target.name}" to Trash.`);
-                  });
-                }}
-                className="min-h-[40px] px-4 rounded-xl bg-rose-700 text-white text-xs font-bold cursor-pointer"
-              >
-                Move to Trash
-              </button>
-            </div>
           </div>
         </div>
       )}

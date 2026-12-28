@@ -66,8 +66,8 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
               </h2>
               <p className="text-xs text-blue-200 font-sans mt-0.5">
                 {isUrdu
-                  ? `ڈرائیور دوست · وڑائچ گڈز ٹرانسپورٹ کمپنی · ورژن ${APP_VERSION} · 27 نومبر 2026`
-                  : `Driver Dost · Warraich Goods Transport Co. · v${APP_VERSION} · 27 November 2026`}
+                  ? `ڈرائیور دوست · وڑائچ گڈز ٹرانسپورٹ کمپنی · ورژن ${APP_VERSION} · 28 دسمبر 2026`
+                  : `Driver Dost · Warraich Goods Transport Co. · v${APP_VERSION} · 28 December 2026`}
               </p>
             </div>
           </div>
@@ -244,6 +244,52 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
               {isUrdu
                 ? 'یہ ایپ 18 سال سے کم عمر افراد کے لیے نہیں ہے۔'
                 : 'The app is not intended for anyone under 18.'}
+            </p>
+          </div>
+
+          {/* Google Workspace APIs & Limited Use Policy */}
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-200/80 space-y-2.5 shadow-2xs">
+            <div className="flex items-center gap-2 border-b border-[#ecece0] pb-2 text-[#1e3a68]">
+              <ShieldCheck className="w-4 h-4 text-blue-600" />
+              <h3 className="font-serif font-bold text-sm">
+                {isUrdu
+                  ? 'گوگل ورک اسپیس APIs اور Limited Use پالیسی'
+                  : 'Google Workspace APIs & Limited Use Policy'}
+              </h3>
+            </div>
+            <p className="text-xs text-[#5a5a40] leading-relaxed">
+              {isUrdu
+                ? 'گوگل ورک اسپیس انٹیگریشن صرف ایپ مالک (warraichgoods43@gmail.com) کے نجی اسسٹنٹ (Munshi) کے لیے محدود ہے۔ ایپ صرف تین کم از کم اجازتیں طلب کرتی ہے: Google Calendar (calendar.events)، Google Tasks (tasks) اور ایپ اونلی Google Drive (drive.file — صرف ڈرائیور دوست کے بنائے گئے نئے Docs اور Sheets)۔ مکمل Drive، Gmail، Contacts، Slides، Forms، Meet، Chat یا Classroom تک کوئی رسائی نہیں مانگی جاتی۔ رسائی ٹوکن صرف عارضی میموری میں رہتا ہے، فروخت یا اشتہارات یا AI/ML ٹریننگ کے لیے استعمال نہیں ہوتا، اور کسی بھی وقت myaccount.google.com/permissions سے منسوخ کیا جا سکتا ہے۔'
+                : 'Optional Google Workspace integration is strictly restricted to the App Owner (warraichgoods43@gmail.com) inside Munshi and requests only three minimal scopes: Google Calendar (calendar.events), Google Tasks (tasks), and app-only Google Drive (drive.file, solely for Docs and Sheets created by Driver Dost). Full Drive, Gmail, Contacts, Slides, Forms, Meet, Chat, and Classroom access are not requested. Tokens stay strictly in memory, are never used for ads, selling, or AI/ML training, and can be revoked anytime at myaccount.google.com/permissions.'}
+            </p>
+            <p className="text-xs text-[#3b4c68] leading-relaxed border-t border-[#ecece0] pt-2">
+              {isUrdu ? (
+                <>
+                  Google APIs سے موصول معلومات کا استعمال اور منتقلی{' '}
+                  <a
+                    href="https://developers.google.com/terms/api-services-user-data-policy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline text-[#1e3a68]"
+                  >
+                    Google API Services User Data Policy
+                  </a>{' '}
+                  اور Limited Use شرائط کے مطابق ہے۔
+                </>
+              ) : (
+                <>
+                  Driver Dost&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{' '}
+                  <a
+                    href="https://developers.google.com/terms/api-services-user-data-policy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline text-[#1e3a68]"
+                  >
+                    Google API Services User Data Policy
+                  </a>
+                  , including the Limited Use requirements.
+                </>
+              )}
             </p>
           </div>
 

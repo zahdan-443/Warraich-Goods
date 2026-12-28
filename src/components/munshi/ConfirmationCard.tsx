@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import {
+  Calendar,
   CheckCircle2,
   Copy,
   ExternalLink,
   FileText,
-  Mail,
-  ShieldAlert,
-  Trash2,
   X
 } from 'lucide-react';
 import type { Language } from '../../types';
@@ -315,16 +313,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'reviewText', labelEn: 'Customer Review', labelUr: 'ریویو', type: 'textarea', fullWidth: true },
     { key: 'replyText', labelEn: 'Reply Draft', labelUr: 'جواب ڈرافٹ', type: 'textarea', required: true, fullWidth: true }
   ],
-  gmail_draft: [
-    { key: 'to', labelEn: 'To Email', labelUr: 'ای میل', required: true, fullWidth: true },
-    { key: 'subject', labelEn: 'Subject', labelUr: 'موضوع', required: true, fullWidth: true },
-    { key: 'body', labelEn: 'Body', labelUr: 'پیغام', type: 'textarea', required: true, fullWidth: true }
-  ],
-  gmail_send: [
-    { key: 'to', labelEn: 'To Email', labelUr: 'ای میل', required: true, fullWidth: true },
-    { key: 'subject', labelEn: 'Subject', labelUr: 'موضوع', required: true, fullWidth: true },
-    { key: 'body', labelEn: 'Body', labelUr: 'پیغام', type: 'textarea', required: true, fullWidth: true }
-  ],
   calendar_event: [
     { key: 'summary', labelEn: 'Event Title', labelUr: 'ایونٹ', required: true, fullWidth: true },
     { key: 'start', labelEn: 'Start (ISO / local)', labelUr: 'شروع وقت', type: 'datetime-local' },
@@ -337,12 +325,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'dueAt', labelEn: 'Due Date/Time', labelUr: 'آخری وقت', type: 'datetime-local', fullWidth: true },
     { key: 'notes', labelEn: 'Notes', labelUr: 'تفصیل', type: 'textarea', fullWidth: true }
   ],
-  contact_create: [
-    { key: 'name', labelEn: 'Full Name', labelUr: 'نام', required: true, fullWidth: true },
-    { key: 'phone', labelEn: 'Phone', labelUr: 'فون' },
-    { key: 'email', labelEn: 'Email', labelUr: 'ای میل' },
-    { key: 'organization', labelEn: 'Company / Party', labelUr: 'ادارہ', fullWidth: true }
-  ],
   doc_create: [
     { key: 'title', labelEn: 'Document Title', labelUr: 'دستاویز کا عنوان', required: true, fullWidth: true },
     { key: 'content', labelEn: 'Content', labelUr: 'مواد', type: 'textarea', fullWidth: true }
@@ -354,23 +336,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
   sheet_append: [
     { key: 'spreadsheetId', labelEn: 'Spreadsheet ID', labelUr: 'شیٹ ID', required: true, fullWidth: true },
     { key: 'rowValues', labelEn: 'Row Values (comma separated)', labelUr: 'قطار ڈیٹا', required: true, fullWidth: true }
-  ],
-  slide_create: [
-    { key: 'title', labelEn: 'Presentation Title', labelUr: 'پریزنٹیشن عنوان', required: true, fullWidth: true }
-  ],
-  form_create: [
-    { key: 'title', labelEn: 'Form Title', labelUr: 'فارم عنوان', required: true, fullWidth: true }
-  ],
-  meet_create: [
-    { key: 'note', labelEn: 'Purpose (optional)', labelUr: 'مقصد', fullWidth: true }
-  ],
-  chat_send: [
-    { key: 'spaceName', labelEn: 'Space Name (spaces/...)', labelUr: 'اسپیس', required: true, fullWidth: true },
-    { key: 'text', labelEn: 'Message Text', labelUr: 'پیغام', type: 'textarea', required: true, fullWidth: true }
-  ],
-  drive_trash: [
-    { key: 'fileId', labelEn: 'Drive File ID', labelUr: 'فائل ID', required: true, fullWidth: true },
-    { key: 'fileName', labelEn: 'File Name (confirm carefully)', labelUr: 'فائل کا نام', fullWidth: true }
   ]
 };
 
@@ -400,10 +365,6 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
   const [copied, setCopied] = useState(false);
 
   const specs = FIELD_SPECS[proposal.type] || [];
-  const isSensitiveAction =
-    proposal.type === 'gmail_send' ||
-    proposal.type === 'chat_send' ||
-    proposal.type === 'drive_trash';
 
   const handleFieldChange = (key: string, value: string | number | boolean) => {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -492,10 +453,8 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
       <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#ecece0] dark:border-[#2a2e38]">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0f2942] dark:text-slate-100">
-            {isSensitiveAction ? (
-              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-            ) : proposal.requiresGoogleAuth ? (
-              <Mail className="w-4 h-4 text-[#0f2942] dark:text-emerald-400 shrink-0" />
+            {proposal.requiresGoogleAuth ? (
+              <Calendar className="w-4 h-4 text-[#0f2942] dark:text-emerald-400 shrink-0" />
             ) : (
               <FileText className="w-4 h-4 text-[#5e714c] dark:text-emerald-400 shrink-0" />
             )}
@@ -625,23 +584,14 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
           type="button"
           disabled={busy}
           onClick={handleSubmit}
-          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-1.5 ${
-            proposal.type === 'drive_trash'
-              ? 'bg-rose-700 hover:bg-rose-600'
-              : 'bg-[#0f2942] hover:bg-[#173a5e] dark:bg-emerald-700 dark:hover:bg-emerald-600'
-          }`}
+          className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-1.5 bg-[#0f2942] hover:bg-[#173a5e] dark:bg-emerald-700 dark:hover:bg-emerald-600"
         >
-          {proposal.type === 'drive_trash' && <Trash2 className="w-3.5 h-3.5" />}
           <span>
             {busy
               ? isUr ? 'محفوظ ہو رہا ہے...' : 'Working...'
-              : proposal.type === 'gmail_send' || proposal.type === 'chat_send'
-                ? isUr ? 'تصدیق اور بھیجیں' : 'Confirm & Send'
-                : proposal.type === 'drive_trash'
-                  ? isUr ? 'تصدیق اور ٹریش کریں' : 'Confirm Move to Trash'
-                  : proposal.type === 'gbp_review_reply'
-                    ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
-                    : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
+              : proposal.type === 'gbp_review_reply'
+                ? isUr ? 'کاپی اور محفوظ کریں' : 'Confirm & Copy Draft'
+                : isUr ? 'تصدیق اور محفوظ کریں' : 'Confirm & Save'}
           </span>
         </button>
 

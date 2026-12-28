@@ -130,11 +130,19 @@ describe('Munshi Creator-Only AI Assistant', () => {
     expect(isOwnerEmail(null)).toBe(false);
   });
 
-  it('excludes unsupported enterprise-only Keep scope from Workspace OAuth scopes', () => {
+  it('requests strictly 3 minimal Google Workspace OAuth scopes with zero restricted scopes', () => {
+    expect(Array.from(MUNSHI_WORKSPACE_SCOPES)).toEqual([
+      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/tasks'
+    ]);
     expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/keep' as never)).toBe(false);
-    expect(MUNSHI_WORKSPACE_SCOPES).toContain('https://www.googleapis.com/auth/gmail.modify');
-    expect(MUNSHI_WORKSPACE_SCOPES).toContain('https://www.googleapis.com/auth/tasks');
-    expect(MUNSHI_WORKSPACE_SCOPES).toContain('https://www.googleapis.com/auth/drive');
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive' as never)).toBe(false);
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/gmail.modify' as never)).toBe(false);
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/gmail.send' as never)).toBe(false);
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/contacts' as never)).toBe(false);
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/chat.messages' as never)).toBe(false);
+    expect(MUNSHI_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/classroom.courses.readonly' as never)).toBe(false);
   });
 
   it('matches EN/Urdu city aliases and computes historical freight rate estimates', () => {

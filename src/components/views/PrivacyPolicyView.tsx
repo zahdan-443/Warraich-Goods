@@ -65,8 +65,8 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
                 </h1>
                 <p className="text-xs text-blue-100/90 mt-1 font-sans">
                   {isUrdu
-                    ? `ڈرائیور دوست · وڑائچ گڈز ٹرانسپورٹ کمپنی · ورژن ${APP_VERSION} · 27 نومبر 2026`
-                    : `Driver Dost · Warraich Goods Transport Co. · v${APP_VERSION} · 27 November 2026`}
+                    ? `ڈرائیور دوست · وڑائچ گڈز ٹرانسپورٹ کمپنی · ورژن ${APP_VERSION} · 28 دسمبر 2026`
+                    : `Driver Dost · Warraich Goods Transport Co. · v${APP_VERSION} · 28 December 2026`}
                 </p>
               </div>
             </div>
@@ -278,6 +278,54 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({
               </p>
             )}
           </div>
+        </article>
+
+        {/* Clause 8B: Google Workspace APIs & Limited Use Policy */}
+        <article className="bg-white dark:bg-[#1a1c22] p-5 sm:p-6 rounded-2xl border border-blue-200/80 dark:border-blue-900/50 shadow-2xs space-y-3">
+          <div className="flex items-center gap-2.5 border-b border-[#ecece0] dark:border-[#2d313b] pb-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <h3 className="font-serif font-bold text-sm sm:text-base text-[#1e3a68] dark:text-blue-200">
+              {isUrdu
+                ? 'گوگل ورک اسپیس APIs اور Limited Use پالیسی'
+                : 'Google Workspace APIs & Limited Use Policy'}
+            </h3>
+          </div>
+          <p className="text-xs sm:text-sm text-[#5a5a40] dark:text-slate-300 leading-relaxed">
+            {isUrdu
+              ? 'گوگل ورک اسپیس انٹیگریشن صرف ایپ مالک (warraichgoods43@gmail.com) کے نجی اسسٹنٹ (Munshi) کے لیے محدود ہے؛ عام صارفین یا اسٹاف سے یہ اجازتیں طلب نہیں کی جاتیں۔ ایپ صرف تین کم از کم اجازتیں استعمال کرتی ہے: Google Calendar (calendar.events)، Google Tasks (tasks) اور Google Drive ایپ اونلی (drive.file — صرف ڈرائیور دوست کے بنائے گئے نئے Docs اور Sheets)۔ مکمل Drive، Gmail، Contacts، Slides، Forms، Meet، Chat یا Classroom تک کوئی رسائی نہیں مانگی جاتی۔ رسائی ٹوکن صرف عارضی طور پر میموری میں رہتا ہے اور سائن آؤٹ پر صاف ہو جاتا ہے۔ یہ ڈیٹا اشتہارات، فروخت یا AI/ML ٹریننگ کے لیے کبھی استعمال نہیں ہوتا۔ آپ کسی بھی وقت myaccount.google.com/permissions سے رسائی منسوخ کر سکتے ہیں۔'
+              : 'Optional Google Workspace integration is strictly restricted to the authorized App Owner (warraichgoods43@gmail.com) inside Munshi; regular drivers, guests, and staff are never prompted. It requests only three minimal scopes: Google Calendar (calendar.events), Google Tasks (tasks), and app-only Google Drive (drive.file, solely for Docs and Sheets created by Driver Dost). Access to Gmail, full Drive, Contacts, Slides, Forms, Meet, Chat, or Classroom is not requested. OAuth tokens remain strictly in memory (cleared on sign-out or expiry) and Google data is never sold, used for ads, or used to train generalized AI/ML models. Revoke access anytime at myaccount.google.com/permissions.'}
+          </p>
+          <p className="text-xs text-[#3b4c68] dark:text-blue-200/90 leading-relaxed border-t border-[#ecece0] dark:border-[#2d313b] pt-2.5">
+            {isUrdu ? (
+              <>
+                ڈرائیور دوست کی جانب سے Google APIs سے موصول ہونے والی معلومات کا استعمال اور کسی دوسری ایپ کو منتقلی{' '}
+                <a
+                  href="https://developers.google.com/terms/api-services-user-data-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline text-[#1e3a68] dark:text-blue-300"
+                >
+                  Google API Services User Data Policy
+                </a>{' '}
+                اور اس کی Limited Use شرائط کے مطابق ہے۔
+              </>
+            ) : (
+              <>
+                Driver Dost&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{' '}
+                <a
+                  href="https://developers.google.com/terms/api-services-user-data-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline text-[#1e3a68] dark:text-blue-300"
+                >
+                  Google API Services User Data Policy
+                </a>
+                , including the Limited Use requirements.
+              </>
+            )}
+          </p>
         </article>
 
         {/* Clause 8: Age Requirement + Official Documents */}

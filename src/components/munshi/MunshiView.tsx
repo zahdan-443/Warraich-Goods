@@ -248,7 +248,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   // Navigation & layout state
   const [section, setSection] = useState<MunshiWorkspaceSection>(initialSection);
   const [deskTab, setDeskTab] = useState<MunshiDeskSubTab>('orders');
-  const [googleTab, setGoogleTab] = useState<MunshiGoogleSubTab>('comms');
+  const [googleTab, setGoogleTab] = useState<MunshiGoogleSubTab>('business');
   const [sidebarOpen, setSidebarOpen] = useState(!compactMode && typeof window !== 'undefined' ? window.innerWidth >= 1024 : false);
   const [canvasOpen, setCanvasOpen] = useState(false);
 

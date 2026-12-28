@@ -6,7 +6,7 @@ export type MunshiRoutingMode = 'offline_first' | 'offline_only' | 'online_prefe
 
 export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'memory' | 'gems' | 'prompts' | 'website';
 export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings';
-export type MunshiGoogleSubTab = 'comms' | 'schedule' | 'files' | 'notes_learning' | 'business';
+export type MunshiGoogleSubTab = 'schedule' | 'files' | 'business';
 
 export type MunshiOrderStatus =
   | 'new'
@@ -190,19 +190,11 @@ export type MunshiProposalType =
   | 'branch_order_upsert'
   | 'party_contact_upsert'
   | 'gbp_review_reply'
-  | 'gmail_draft'
-  | 'gmail_send'
   | 'calendar_event'
   | 'task_sync'
   | 'doc_create'
   | 'sheet_create'
-  | 'sheet_append'
-  | 'contact_create'
-  | 'slide_create'
-  | 'form_create'
-  | 'meet_create'
-  | 'chat_send'
-  | 'drive_trash';
+  | 'sheet_append';
 
 export type MunshiProposalStatus = 'pending' | 'saved' | 'discarded' | 'error';
 
