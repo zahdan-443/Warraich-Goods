@@ -1,5 +1,5 @@
 import { BiltyRecord, Driver, OfflineAction, Trip, UserRole } from '../types';
-import { OWNER_EMAIL, isOwnerEmail, verifyOwnerOrStaffClaim } from './authUtils';
+import { OWNER_EMAIL, isOwnerEmail, verifyEmailVerifiedOwner, verifyOwnerOrStaffClaim } from './authUtils';
 
 export { OWNER_EMAIL };
 
@@ -599,6 +599,7 @@ export function isBiltyNumberUnique(
 export function checkUserPermissions(params: {
   role?: UserRole | string;
   email?: string | null;
+  emailVerified?: boolean;
   uid?: string | null;
   allowedUIDs?: string[];
   allowedEmails?: string[];
@@ -609,11 +610,13 @@ export function checkUserPermissions(params: {
   canManageFleet: boolean;
   canManageAccess: boolean;
 } {
-  const isOwner = isOwnerEmail(params.email) || params.role === 'owner';
+  // Owner access requires a verified Firebase Auth email; a cached email
+  // string or a stored 'owner' role is display-only and grants nothing.
+  const isOwner = verifyEmailVerifiedOwner({ email: params.email, emailVerified: params.emailVerified });
   const canAccessBilty =
     isOwner ||
     verifyOwnerOrStaffClaim(
-      { uid: params.uid, email: params.email, role: params.role },
+      { uid: params.uid, email: params.email, emailVerified: params.emailVerified, role: params.role },
       params.allowedUIDs || [],
       params.allowedEmails || []
     );
