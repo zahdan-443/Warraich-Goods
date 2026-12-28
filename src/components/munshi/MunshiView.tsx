@@ -146,6 +146,7 @@ import { SafeMarkdown } from './SafeMarkdown';
 export interface MunshiViewProps {
   lang: Language;
   userEmail: string | null;
+  isVerifiedOwner?: boolean;
   bilties: BiltyRecord[];
   trips: Trip[];
   vehicles: Vehicle[];
@@ -219,6 +220,7 @@ function getSourceLabel(tag?: MunshiChatMessage['sourceTag'], mode?: MunshiChatM
 export const MunshiView: React.FC<MunshiViewProps> = ({
   lang,
   userEmail,
+  isVerifiedOwner = false,
   bilties,
   trips,
   vehicles,
@@ -236,7 +238,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   initialSection = 'chat'
 }) => {
   const isUr = lang === 'ur';
-  const authorized = isOwnerEmail(userEmail);
+  const authorized = Boolean(isVerifiedOwner && isOwnerEmail(userEmail));
 
   // Navigation & layout state
   const [section, setSection] = useState<MunshiWorkspaceSection>(initialSection);

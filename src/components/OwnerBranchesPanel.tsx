@@ -114,7 +114,12 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
 
   // Enforce Samundri Head Office & Add New Branch strictly for creator warraichgoods43@gmail.com
   const signedInEmail = normalizeEmail(auth?.currentUser?.email);
-  const verifiedCreator = signedInEmail ? isOwnerEmail(signedInEmail) : Boolean(isCreator);
+  // `isCreator` is a verified-owner flag from the parent (App/Adda gate on
+  // verified Firebase Auth); live auth is re-checked here as defense in depth.
+  const verifiedCreator = Boolean(
+    isCreator ||
+      (auth?.currentUser && auth.currentUser.emailVerified === true && isOwnerEmail(signedInEmail))
+  );
 
   const [branches, setBranches] = useState<BranchConfig[]>(() => getCachedBranches());
   const visibleBranches = React.useMemo(
