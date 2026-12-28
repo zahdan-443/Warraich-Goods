@@ -199,6 +199,7 @@ describe('Warraich Goods Logistics & Security Test Suite', () => {
     it('should grant full owner access to the authenticated App Owner email', () => {
       const perms = checkUserPermissions({
         email: OWNER_EMAIL,
+        emailVerified: true,
         role: 'owner'
       });
 
@@ -227,6 +228,7 @@ describe('Warraich Goods Logistics & Security Test Suite', () => {
     it('should grant Bilty access to drivers whose UID is explicitly allowed', () => {
       const perms = checkUserPermissions({
         email: 'staff@example.com',
+        emailVerified: true,
         role: 'driver',
         uid: 'special_driver_uid',
         allowedUIDs: ['special_driver_uid'],
@@ -241,6 +243,7 @@ describe('Warraich Goods Logistics & Security Test Suite', () => {
     it('should grant Bilty access to drivers whose Email is explicitly allowed', () => {
       const perms = checkUserPermissions({
         email: 'manager.liaquat@gmail.com',
+        emailVerified: true,
         role: 'driver',
         uid: 'random_uid',
         allowedUIDs: [],
