@@ -81,6 +81,7 @@ interface HomeViewProps {
   bilties?: BiltyRecord[];
   userRole?: UserRole;
   userEmail?: string | null;
+  isVerifiedOwner?: boolean;
   userDisplayName?: string | null;
   userBranchAccess?: UserBranchAccess | null;
   authInitialized?: boolean;
@@ -264,6 +265,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   bilties = [],
   userRole = 'owner',
   userEmail = null,
+  isVerifiedOwner = false,
   userDisplayName = null,
   userBranchAccess = null,
   authInitialized = true,
@@ -370,7 +372,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         
         {/* Authenticated App Owner / Branch Panel: Simple Buttons Only (No Logo/Images) */}
         {(isBiltyAuthorized || canManageBranchStaff) && (() => {
-          const isCreatorUser = isOwnerEmail(userEmail);
+          const isCreatorUser = Boolean(isVerifiedOwner && isOwnerEmail(userEmail));
           const resolvedCompany = resolveEffectiveCompanyDetails(activeBranch, companyProfile);
           const companyTitle = lang === 'ur' ? resolvedCompany.nameUr : resolvedCompany.nameEn;
           const businessDisplayName =

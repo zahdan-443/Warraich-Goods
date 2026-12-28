@@ -144,6 +144,7 @@ interface BiltyViewProps {
   activeBranch?: BranchConfig | null;
   branchPermissions?: BranchPermissions;
   currentUserEmail?: string | null;
+  isVerifiedOwner?: boolean;
   currentUserUid?: string | null;
   initialOrderPrefill?: HeadOfficeOrderBiltyPrefill | null;
   onClearOrderPrefill?: () => void;
@@ -164,6 +165,7 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
   activeBranch,
   branchPermissions,
   currentUserEmail,
+  isVerifiedOwner = false,
   currentUserUid,
   initialOrderPrefill = null,
   onClearOrderPrefill,
@@ -178,10 +180,10 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
     return cached || DEFAULT_SAMUNDRI_BRANCH;
   }, [activeBranch]);
 
-  const isCreatorUser = isOwnerEmail(currentUserEmail);
-  const canCreateBilty = branchPermissions ? branchPermissions.createBilty : true;
-  const canEditDeleteBilty = branchPermissions ? branchPermissions.editDeleteBilty : true;
-  const canViewAllBilties = branchPermissions ? branchPermissions.viewAllBilties : true;
+  const isCreatorUser = Boolean(isVerifiedOwner && isOwnerEmail(currentUserEmail));
+  const canCreateBilty = branchPermissions ? branchPermissions.createBilty : false;
+  const canEditDeleteBilty = branchPermissions ? branchPermissions.editDeleteBilty : false;
+  const canViewAllBilties = branchPermissions ? branchPermissions.viewAllBilties : false;
   const conflictBilties = useMemo(() => bilties.filter((b) => Boolean(b.numberConflict)), [bilties]);
   const [resolvingConflictId, setResolvingConflictId] = useState<number | null>(null);
 
