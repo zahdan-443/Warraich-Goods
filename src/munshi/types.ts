@@ -5,7 +5,7 @@ export type MunshiDetectedLang = 'en' | 'ur' | 'roman_ur';
 export type MunshiRoutingMode = 'offline_first' | 'offline_only' | 'online_prefer';
 
 export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'memory' | 'gems' | 'prompts' | 'website';
-export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings';
+export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings' | 'jobs';
 export type MunshiGoogleSubTab = 'schedule' | 'files' | 'business';
 
 export type MunshiOrderStatus =
@@ -258,7 +258,10 @@ export interface MunshiOutboxItem {
     | 'gems'
     | 'prompts'
     | 'canvas'
-    | 'websites';
+    | 'websites'
+    | 'jobs'
+    | 'approvals'
+    | 'audit';
   docId: string;
   data: Record<string, unknown>;
   createdAt: string;

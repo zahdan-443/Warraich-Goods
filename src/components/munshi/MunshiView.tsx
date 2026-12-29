@@ -86,7 +86,11 @@ import {
   getLastMunshiSyncTime,
   getMunshiRoutingMode,
   getNextOrderNo,
+  appendMunshiAudit,
+  loadMunshiApprovals,
+  loadMunshiAudit,
   loadMunshiBriefings,
+  loadMunshiJobs,
   loadMunshiCanvasDocs,
   loadMunshiGems,
   loadMunshiMemories,
@@ -101,7 +105,9 @@ import {
   setMunshiRoutingMode as persistRoutingMode,
   syncMunshiWithCloud,
   truncateMunshiMessagesFrom,
+  upsertMunshiApproval,
   upsertMunshiBriefing,
+  upsertMunshiJob,
   upsertMunshiCanvasDoc,
   upsertMunshiGem,
   upsertMunshiMemory,
@@ -138,6 +144,7 @@ import type {
 } from '../../munshi/types';
 import { CanvasEditorPanel } from './CanvasEditorPanel';
 import { ConfirmationCard } from './ConfirmationCard';
+import { createAuditEntry, transitionApproval, type MunshiApprovalItem, type MunshiAuditEntry, type MunshiJob } from '../../munshi/foundation';
 import { DeskPanels } from './DeskPanels';
 import { GoogleHubPanel } from './GoogleHubPanel';
 import {
@@ -260,6 +267,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const [tasks, setTasks] = useState<MunshiTask[]>(() => loadMunshiTasks());
   const [notes, setNotes] = useState<MunshiNote[]>(() => loadMunshiNotes());
   const [briefings, setBriefings] = useState<MunshiBriefing[]>(() => loadMunshiBriefings());
+  const [jobs, setJobs] = useState<MunshiJob[]>(() => loadMunshiJobs());
+  const [approvals, setApprovals] = useState<MunshiApprovalItem[]>(() => loadMunshiApprovals());
+  const [audit, setAudit] = useState<MunshiAuditEntry[]>(() => loadMunshiAudit());
   const [memories, setMemories] = useState<MunshiMemory[]>(() => loadMunshiMemories());
   const [gems, setGems] = useState<MunshiGem[]>(() => loadMunshiGems());
   const [prompts, setPrompts] = useState<MunshiPromptTemplate[]>(() => loadMunshiPrompts());
@@ -324,6 +334,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     setTasks(loadMunshiTasks());
     setNotes(loadMunshiNotes());
     setBriefings(loadMunshiBriefings());
+    setJobs(loadMunshiJobs());
+    setApprovals(loadMunshiApprovals());
+    setAudit(loadMunshiAudit());
     setMemories(loadMunshiMemories());
     setGems(loadMunshiGems());
     setPrompts(loadMunshiPrompts());
@@ -1939,6 +1952,21 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   tasks={tasks}
                   notes={notes}
                   briefings={briefings}
+                  jobs={jobs}
+                  approvals={approvals}
+                  audit={audit}
+                  onToggleJob={(job) => {
+                    const next = upsertMunshiJob({ ...job, enabled: !job.enabled, status: !job.enabled ? (job.runnerReady ? 'ready' : 'foundation') : 'paused' });
+                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: next.enabled ? 'job_enabled' : 'job_paused', relatedId: next.id, result: 'ok', detail: `${next.nameEn} ${next.enabled ? 'enabled (runner Phase 2)' : 'paused'} by owner.` }, createMunshiId('audit')));
+                    refreshLocalState();
+                  }}
+                  onApprovalAction={(item, action, editedBody) => {
+                    const result = transitionApproval(item, action, editedBody);
+                    if (!result.ok) { showToast(result.error || 'Approval action failed'); return; }
+                    upsertMunshiApproval(result.item);
+                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: `approval_${action}`, relatedId: item.id, result: 'ok', detail: `${item.title}: ${action} by owner.` }, createMunshiId('audit')));
+                    refreshLocalState();
+                  }}
                   pendingOutboxCount={pendingOutbox}
                   lastSyncTime={lastSyncTime}
                   syncing={syncing}

@@ -1,0 +1,310 @@
+// Munshi Phase 1 foundation: jobs registry, approval desk, audit log and
+// the public road-conditions schema. Pure logic only — no network, no
+// scheduler runner yet (Phase 2). Private Munshi data never enters the
+// public road document; validation below enforces an allowlist.
+
+export type MunshiPermissionLevel = 'green' | 'yellow' | 'red';
+export type MunshiJobStatus = 'foundation' | 'paused' | 'ready' | 'running' | 'error';
+
+export interface MunshiJob {
+  id: string;
+  nameEn: string;
+  nameUr: string;
+  descriptionEn: string;
+  descriptionUr: string;
+  schedulePkt: string[]; // "HH:mm" in Asia/Karachi
+  enabled: boolean;
+  permission: MunshiPermissionLevel;
+  status: MunshiJobStatus;
+  runnerReady: boolean;
+  lastRunAt?: string;
+  lastResult?: string;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export type MunshiApprovalKind =
+  | 'social_post'
+  | 'customer_followup'
+  | 'website_change'
+  | 'review_reply'
+  | 'alert'
+  | 'other';
+export type MunshiApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface MunshiApprovalItem {
+  id: string;
+  kind: MunshiApprovalKind;
+  title: string;
+  body: string;
+  sourceJobId?: string;
+  status: MunshiApprovalStatus;
+  decidedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+export interface MunshiAuditEntry {
+  id: string;
+  actor: 'owner' | 'munshi' | 'system';
+  action: string;
+  relatedId?: string;
+  result: 'ok' | 'error' | 'info';
+  detail: string;
+  createdAt: string;
+  updatedAt: string;
+  _deleted?: boolean;
+}
+
+const FOUNDATION_TS = '2026-12-29T00:00:00.000Z';
+
+export const DEFAULT_MUNSHI_JOBS: MunshiJob[] = [
+  {
+    id: 'job_road_conditions',
+    nameEn: 'Road Conditions Publisher',
+    nameUr: 'سڑک کی صورتحال',
+    descriptionEn: 'Checks official NHMP status and prepares the public road update. Runner starts in Phase 2 — not auto-running yet.',
+    descriptionUr: 'سرکاری NHMP صورتحال چیک کر کے عوامی اپڈیٹ تیار کرے گا۔ رنر فیز 2 میں شروع ہوگا — ابھی خودکار نہیں۔',
+    schedulePkt: ['07:00', '11:00', '19:00'],
+    enabled: false,
+    permission: 'green',
+    status: 'foundation',
+    runnerReady: false,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_morning_briefing',
+    nameEn: 'Morning Briefing',
+    nameUr: 'صبح کی بریفنگ',
+    descriptionEn: 'Pickups, open orders, overdue parties, receivables, document expiries and road/fog alerts.',
+    descriptionUr: 'پک اپ، کھلے آرڈرز، بقایا پارٹیاں، وصولیاں، دستاویزات اور سڑک/دھند الرٹ۔',
+    schedulePkt: ['08:00'],
+    enabled: false,
+    permission: 'green',
+    status: 'paused',
+    runnerReady: false,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_evening_closing',
+    nameEn: 'Evening Closing',
+    nameUr: 'شام کا حساب',
+    descriptionEn: 'Delivered/pending loads, advance and balance pending, tomorrow pickups and follow-ups.',
+    descriptionUr: 'ڈیلیور/باقی لوڈ، ایڈوانس اور بقایا، کل کے پک اپ اور فالو اپ۔',
+    schedulePkt: ['20:00'],
+    enabled: false,
+    permission: 'green',
+    status: 'paused',
+    runnerReady: false,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_party_followup',
+    nameEn: 'Party Follow-up Radar',
+    nameUr: 'پارٹی فالو اپ',
+    descriptionEn: 'Ranks parties to contact and drafts messages. Drafts always wait for owner approval — never auto-sent.',
+    descriptionUr: 'رابطے کے لیے پارٹیوں کی ترتیب اور مسودہ تیار کرے گا۔ مسودہ ہمیشہ منظوری کا منتظر رہے گا — خودکار نہیں بھیجا جائے گا۔',
+    schedulePkt: ['10:00'],
+    enabled: false,
+    permission: 'yellow',
+    status: 'paused',
+    runnerReady: false,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_document_watch',
+    nameEn: 'Document & Quality Watch',
+    nameUr: 'دستاویزات کی نگرانی',
+    descriptionEn: 'Licence, fitness and token expiry alerts plus bilty/order missing-field checks.',
+    descriptionUr: 'لائسنس، فٹنس اور ٹوکن ختم ہونے کے الرٹ اور بلٹی/آرڈر کی کمی کی جانچ۔',
+    schedulePkt: ['09:00'],
+    enabled: false,
+    permission: 'green',
+    status: 'paused',
+    runnerReady: false,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  }
+];
+
+/** Green + enabled + runner ready is the only auto-run combination. */
+export function canMunshiJobAutoRun(job: MunshiJob): boolean {
+  return job.enabled && job.runnerReady && job.permission === 'green' && job.status !== 'error';
+}
+
+/** Next scheduled run (ISO) for "HH:mm" PKT times. Asia/Karachi is UTC+5, no DST. */
+export function nextMunshiJobRunPkt(schedulePkt: string[], from: Date = new Date()): string | null {
+  const times = schedulePkt
+    .map((t) => /^(\d{1,2}):(\d{2})$/.exec(t.trim()))
+    .filter(Boolean)
+    .map((m) => Number(m![1]) * 60 + Number(m![2]))
+    .filter((mins) => mins >= 0 && mins < 24 * 60)
+    .sort((a, b) => a - b);
+  if (times.length === 0) return null;
+  const pktOffsetMs = 5 * 60 * 60 * 1000;
+  const pktNow = new Date(from.getTime() + pktOffsetMs);
+  const nowMins = pktNow.getUTCHours() * 60 + pktNow.getUTCMinutes();
+  for (const mins of times) {
+    if (mins > nowMins) {
+      const target = Date.UTC(pktNow.getUTCFullYear(), pktNow.getUTCMonth(), pktNow.getUTCDate(), Math.floor(mins / 60), mins % 60) - pktOffsetMs;
+      return new Date(target).toISOString();
+    }
+  }
+  const first = times[0];
+  const target = Date.UTC(pktNow.getUTCFullYear(), pktNow.getUTCMonth(), pktNow.getUTCDate() + 1, Math.floor(first / 60), first % 60) - pktOffsetMs;
+  return new Date(target).toISOString();
+}
+
+export type ApprovalAction = 'approve' | 'reject' | 'edit';
+
+export function transitionApproval(
+  item: MunshiApprovalItem,
+  action: ApprovalAction,
+  editedBody?: string,
+  nowIso: string = new Date().toISOString()
+): { ok: boolean; item: MunshiApprovalItem; error?: string } {
+  if (item.status !== 'pending') {
+    return { ok: false, item, error: `Already ${item.status}; decision is final.` };
+  }
+  if (action === 'edit') {
+    const body = String(editedBody ?? '').trim();
+    if (!body) return { ok: false, item, error: 'Edited draft cannot be empty.' };
+    return { ok: true, item: { ...item, body, updatedAt: nowIso } };
+  }
+  return {
+    ok: true,
+    item: {
+      ...item,
+      status: action === 'approve' ? 'approved' : 'rejected',
+      decidedAt: nowIso,
+      updatedAt: nowIso
+    }
+  };
+}
+
+export function createAuditEntry(
+  input: Omit<MunshiAuditEntry, 'id' | 'createdAt' | 'updatedAt'>,
+  id: string,
+  nowIso: string = new Date().toISOString()
+): MunshiAuditEntry {
+  return {
+    ...input,
+    id,
+    detail: String(input.detail || '').slice(0, 500),
+    createdAt: nowIso,
+    updatedAt: nowIso
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Public road conditions — allowlisted public fields only
+// ---------------------------------------------------------------------------
+
+export type PublicRoadStatus = 'open' | 'partially_open' | 'closed' | 'heavy_vehicles_restricted' | 'unknown';
+
+export interface PublicRoadConditions {
+  road: string;
+  section: string;
+  direction: string;
+  status: PublicRoadStatus;
+  reason: string;
+  heavyVehicleRestriction: string;
+  freightImpact: string;
+  sourceName: string;
+  sourceUrl: string;
+  officialAt: string;
+  lastVerifiedAt: string;
+  expiresAt: string;
+  jobRunId: string;
+}
+
+export const PUBLIC_ROAD_FIELDS = [
+  'road', 'section', 'direction', 'status', 'reason', 'heavyVehicleRestriction',
+  'freightImpact', 'sourceName', 'sourceUrl', 'officialAt', 'lastVerifiedAt',
+  'expiresAt', 'jobRunId'
+] as const;
+
+const ROAD_STATUSES: PublicRoadStatus[] = ['open', 'partially_open', 'closed', 'heavy_vehicles_restricted', 'unknown'];
+export const ROAD_STALE_ACTIVE_MS = 90 * 60 * 1000;
+
+export interface PublicRoadValidation {
+  ok: boolean;
+  errors: string[];
+  stale: boolean;
+  value?: PublicRoadConditions;
+}
+
+export function validatePublicRoadConditions(input: unknown, now: Date = new Date()): PublicRoadValidation {
+  const errors: string[] = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, errors: ['Public road update must be an object.'], stale: true };
+  }
+  const record = input as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!(PUBLIC_ROAD_FIELDS as readonly string[]).includes(key)) {
+      errors.push(`Field not allowed in public road data: ${key}`);
+    }
+  }
+  const text = (key: string, required = true): string => {
+    const value = typeof record[key] === 'string' ? (record[key] as string).trim() : '';
+    if (required && !value) errors.push(`Missing required field: ${key}`);
+    if (value.length > 600) errors.push(`Field too long: ${key}`);
+    return value;
+  };
+  const value: PublicRoadConditions = {
+    road: text('road'),
+    section: text('section'),
+    direction: text('direction', false),
+    status: text('status') as PublicRoadStatus,
+    reason: text('reason', false),
+    heavyVehicleRestriction: text('heavyVehicleRestriction', false),
+    freightImpact: text('freightImpact', false),
+    sourceName: text('sourceName'),
+    sourceUrl: text('sourceUrl'),
+    officialAt: text('officialAt'),
+    lastVerifiedAt: text('lastVerifiedAt'),
+    expiresAt: text('expiresAt'),
+    jobRunId: text('jobRunId')
+  };
+  if (!ROAD_STATUSES.includes(value.status)) errors.push(`Invalid status: ${value.status || '(empty)'}`);
+  try {
+    const url = new URL(value.sourceUrl);
+    if (url.protocol !== 'https:') errors.push('sourceUrl must be https.');
+  } catch {
+    if (value.sourceUrl) errors.push('sourceUrl must be a valid https URL.');
+  }
+  const official = Date.parse(value.officialAt);
+  const verified = Date.parse(value.lastVerifiedAt);
+  const expires = Date.parse(value.expiresAt);
+  if (value.officialAt && Number.isNaN(official)) errors.push('officialAt must be an ISO time.');
+  if (value.lastVerifiedAt && Number.isNaN(verified)) errors.push('lastVerifiedAt must be an ISO time.');
+  if (value.expiresAt && Number.isNaN(expires)) errors.push('expiresAt must be an ISO time.');
+  if (!Number.isNaN(verified) && verified > now.getTime() + 15 * 60 * 1000) {
+    errors.push('lastVerifiedAt cannot be in the future.');
+  }
+  if (!Number.isNaN(expires) && !Number.isNaN(verified) && expires <= verified) {
+    errors.push('expiresAt must be after lastVerifiedAt.');
+  }
+  const activeEvent = value.status === 'closed' || value.status === 'partially_open' || value.status === 'heavy_vehicles_restricted';
+  const stale = Number.isNaN(verified) || Number.isNaN(expires)
+    ? true
+    : now.getTime() > expires || (activeEvent && now.getTime() - verified > ROAD_STALE_ACTIVE_MS);
+  return { ok: errors.length === 0, errors, stale, value: errors.length === 0 ? value : undefined };
+}
+
+export function isDuplicateRoadUpdate(
+  previous: PublicRoadConditions | null | undefined,
+  next: PublicRoadConditions
+): boolean {
+  if (!previous) return false;
+  const core: Array<keyof PublicRoadConditions> = [
+    'road', 'section', 'direction', 'status', 'reason', 'heavyVehicleRestriction', 'sourceUrl', 'officialAt'
+  ];
+  return core.every((key) => previous[key] === next[key]);
+}
