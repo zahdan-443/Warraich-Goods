@@ -14,6 +14,7 @@ import type { BiltyRecord, Driver, Language, Vehicle } from '../../types';
 import type { MunshiApprovalItem, MunshiAuditEntry, MunshiJob } from '../../munshi/foundation';
 import { FoundationPanels } from './FoundationPanels';
 import { DailyWorkPanel } from './DailyWorkPanel';
+import { GrowthPanel } from './GrowthPanel';
 import type {
   MunshiBranchRegistersSnapshot,
   MunshiBriefing,
@@ -648,6 +649,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               onQueueApprovalDraft={onQueueApprovalDraft}
             />
           )}
+          {onQueueApprovalDraft && <GrowthPanel lang={lang} onQueueApprovalDraft={onQueueApprovalDraft} />}
 
           {briefings.length === 0 ? (
             <p className="text-xs text-[#7c7d67] dark:text-slate-400 text-center py-6">

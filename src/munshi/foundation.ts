@@ -159,6 +159,48 @@ export const DEFAULT_MUNSHI_JOBS: MunshiJob[] = [
     runnerReady: true,
     createdAt: FOUNDATION_TS,
     updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_growth_drafts',
+    nameEn: 'Weekly Growth Drafts',
+    nameUr: 'ہفتہ وار گروتھ مسودے',
+    descriptionEn: 'Weekly social/Google draft calendar for all channels (Phase 5, in-app). Drafts wait for owner approval — never auto-posted.',
+    descriptionUr: 'تمام چینلز کے لیے ہفتہ وار مسودے۔ منظوری کے بغیر کبھی شائع نہیں ہوتے۔',
+    schedulePkt: ['09:00'],
+    enabled: false,
+    permission: 'yellow',
+    status: 'paused',
+    runnerReady: true,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_website_watchdog',
+    nameEn: 'Website Watchdog',
+    nameUr: 'ویب سائٹ نگران',
+    descriptionEn: 'Read-only checks of warraichgoods.eu.cc key pages and road-data staleness (Phase 5, in-app). Alerts become approval drafts; nothing is edited automatically.',
+    descriptionUr: 'ویب سائٹ کے اہم صفحات اور سڑک ڈیٹا کی جانچ۔ الرٹ منظوری مسودہ بنتا ہے۔',
+    schedulePkt: ['08:30'],
+    enabled: false,
+    permission: 'green',
+    status: 'paused',
+    runnerReady: true,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
+  },
+  {
+    id: 'job_feedback_summary',
+    nameEn: 'Feedback & Release Notes',
+    nameUr: 'فیڈ بیک و ریلیز نوٹس',
+    descriptionEn: 'Driver Dost feedback/review summary, reply drafts and Urdu/English release-note drafts (Phase 5, in-app). Never sent automatically.',
+    descriptionUr: 'فیڈ بیک خلاصہ، جواب مسودے اور ریلیز نوٹس۔ خودکار نہیں بھیجے جاتے۔',
+    schedulePkt: ['11:00'],
+    enabled: false,
+    permission: 'yellow',
+    status: 'paused',
+    runnerReady: true,
+    createdAt: FOUNDATION_TS,
+    updatedAt: FOUNDATION_TS
   }
 ];
 
