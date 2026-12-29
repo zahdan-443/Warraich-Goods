@@ -10,15 +10,19 @@ import {
   Search,
   Trash2
 } from 'lucide-react';
-import type { BiltyRecord, Language } from '../../types';
+import type { BiltyRecord, Driver, Language, Vehicle } from '../../types';
 import type { MunshiApprovalItem, MunshiAuditEntry, MunshiJob } from '../../munshi/foundation';
 import { FoundationPanels } from './FoundationPanels';
+import { DailyWorkPanel } from './DailyWorkPanel';
 import type {
+  MunshiBranchRegistersSnapshot,
   MunshiBriefing,
   MunshiDeskSubTab,
+  MunshiKhataSnapshot,
   MunshiNote,
   MunshiOrder,
   MunshiOrderStatus,
+  MunshiPartyContactsSnapshot,
   MunshiTask
 } from '../../munshi/types';
 
@@ -54,6 +58,15 @@ interface DeskPanelsProps {
   onToggleNotePin: (noteId: string) => void;
   onDeleteNote: (noteId: string) => void;
   bilties?: BiltyRecord[];
+  // Phase 4 daily work
+  khataSummary?: MunshiKhataSnapshot;
+  partyContacts?: MunshiPartyContactsSnapshot;
+  branchRegisters?: MunshiBranchRegistersSnapshot;
+  vehicles?: Vehicle[];
+  drivers?: Driver[];
+  roadStatusText?: string;
+  onGenerateBriefingSlot?: (slot: 'morning' | 'evening') => void;
+  onQueueApprovalDraft?: (item: MunshiApprovalItem) => void;
 }
 
 const ORDER_STATUSES: MunshiOrderStatus[] = ['new', 'assigned', 'loaded', 'dispatched', 'delivered', 'cancelled'];
@@ -88,7 +101,15 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   onSyncTaskToGoogle,
   onAddNote,
   onToggleNotePin,
-  onDeleteNote
+  onDeleteNote,
+  khataSummary,
+  partyContacts,
+  branchRegisters,
+  vehicles = [],
+  drivers = [],
+  roadStatusText,
+  onGenerateBriefingSlot,
+  onQueueApprovalDraft
 }) => {
   const isUr = lang === 'ur';
   const [noteQuery, setNoteQuery] = useState('');
@@ -611,6 +632,22 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               </button>
             </div>
           </div>
+
+          {onGenerateBriefingSlot && onQueueApprovalDraft && (
+            <DailyWorkPanel
+              lang={lang}
+              orders={orders}
+              tasks={tasks}
+              khataSummary={khataSummary}
+              partyContacts={partyContacts}
+              branchRegisters={branchRegisters}
+              vehicles={vehicles}
+              drivers={drivers}
+              roadStatusText={roadStatusText}
+              onGenerateBriefingSlot={onGenerateBriefingSlot}
+              onQueueApprovalDraft={onQueueApprovalDraft}
+            />
+          )}
 
           {briefings.length === 0 ? (
             <p className="text-xs text-[#7c7d67] dark:text-slate-400 text-center py-6">

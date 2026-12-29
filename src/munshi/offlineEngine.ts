@@ -10,6 +10,7 @@ import type {
 } from './types';
 import { estimateFreightRateFromHistory } from './rateHistory';
 import { parseSpokenAmount } from './voice';
+import { buildDailyBriefing } from './phase4';
 
 export function detectMunshiLang(text: string): MunshiDetectedLang {
   const s = String(text || '');
@@ -189,12 +190,33 @@ export function generateLocalBriefing(
             : 'No bilties saved yet.'
         ].filter(Boolean);
 
+  // Phase 4 enrichment: deterministic daily-work sections (pickups,
+  // advance/balance, overdue parties, receivables, document expiries,
+  // road/NHMP 130 fallback). Offline only — no Gemini call.
+  const phase4 = buildDailyBriefing({
+    slot: slot === 'evening' ? 'evening' : 'morning',
+    date: today,
+    orders: context.orders,
+    tasks: context.tasks,
+    khata: context.khataSummary,
+    partyContacts: context.partyContacts,
+    branchRegisters: context.branchRegisters,
+    vehicles: context.vehicles,
+    drivers: context.drivers,
+    roadStatusText: context.roadStatusText,
+    lang: context.uiLang === 'ur' ? 'ur' : 'en'
+  });
+  const enrichedLines = [
+    ...lines,
+    ...phase4.sections.flatMap((section) => [`— ${section.title}`, ...section.lines])
+  ];
+
   const nowIso = new Date().toISOString();
   return {
     id: `brief_${today}_${slot}`,
     date: today,
     slot,
-    summaryText: lines.join('\n'),
+    summaryText: enrichedLines.join('\n'),
     openTasksCount: openTasks.length,
     dueRemindersCount: dueReminders.length,
     openOrdersCount: openOrders.length,

@@ -2001,7 +2001,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   audit={audit}
                   onToggleJob={(job) => {
                     const next = upsertMunshiJob({ ...job, enabled: !job.enabled, status: !job.enabled ? (job.runnerReady ? 'ready' : 'foundation') : 'paused' });
-                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: next.enabled ? 'job_enabled' : 'job_paused', relatedId: next.id, result: 'ok', detail: `${next.nameEn} ${next.enabled ? 'enabled' : 'paused'} by owner.${next.id === 'job_road_conditions' && next.enabled ? ' Road runner still needs merge + Firebase rules + GitHub secret before it auto-runs.' : ''}` }, createMunshiId('audit')));
+                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: next.enabled ? 'job_enabled' : 'job_paused', relatedId: next.id, result: 'ok', detail: `${next.nameEn} ${next.enabled ? 'enabled' : 'paused'} by owner.${next.id === 'job_road_conditions' && next.enabled ? ' Keyless Workload Identity login is active for the road runner.' : ''}` }, createMunshiId('audit')));
                     refreshLocalState();
                   }}
                   onApprovalAction={(item, action, editedBody) => {
@@ -2021,6 +2021,25 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     const b = generateLocalBriefing(buildInput, 'manual');
                     upsertMunshiBriefing(b);
                     refreshLocalState();
+                  }}
+                  khataSummary={khataSummary}
+                  partyContacts={partyContacts}
+                  branchRegisters={branchRegisters}
+                  vehicles={vehicles}
+                  drivers={drivers}
+                  roadStatusText={buildInput.roadStatusText}
+                  onGenerateBriefingSlot={(slot) => {
+                    const b = generateLocalBriefing(buildInput, slot);
+                    upsertMunshiBriefing(b);
+                    appendMunshiAudit(createAuditEntry({ actor: 'munshi', action: 'daily_briefing_generated', relatedId: b.id, result: 'ok', detail: `${slot} briefing generated in-app (offline, Phase 4).` }, createMunshiId('audit')));
+                    refreshLocalState();
+                    showToast(isUr ? 'بریفنگ محفوظ ہو گئی' : 'Briefing saved');
+                  }}
+                  onQueueApprovalDraft={(item) => {
+                    upsertMunshiApproval(item);
+                    appendMunshiAudit(createAuditEntry({ actor: 'munshi', action: 'approval_draft_queued', relatedId: item.id, result: 'info', detail: `${item.title} queued for owner approval (source ${item.sourceJobId || 'phase4'}). Nothing was sent.` }, createMunshiId('audit')));
+                    refreshLocalState();
+                    showToast(isUr ? 'مسودہ منظوری قطار میں شامل — کچھ نہیں بھیجا گیا' : 'Draft queued for approval — nothing sent');
                   }}
                   onAddOrder={(draft) => {
                     const now = new Date().toISOString();

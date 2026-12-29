@@ -41,15 +41,18 @@ describe('Munshi Phase 1 foundation', () => {
       'job_morning_briefing',
       'job_evening_closing',
       'job_party_followup',
-      'job_document_watch'
+      'job_document_watch',
+      'job_backhaul_matcher',
+      'job_rate_khata_guardian'
     ]);
     const road = DEFAULT_MUNSHI_JOBS[0];
     expect(road.schedulePkt).toEqual(['07:00', '11:00', '19:00']);
-    // Phase 2A: road runner code shipped, still disabled until activation
-    // (merge + rules publish + GitHub secret). Other jobs have no runner.
+    // Phase 2A road runner + Phase 4 in-app daily-work generation are
+    // runner-ready, but every job stays disabled until the owner enables it.
     expect(road.runnerReady).toBe(true);
     expect(road.status).toBe('paused');
-    expect(DEFAULT_MUNSHI_JOBS.slice(1).every((j) => !j.runnerReady)).toBe(true);
+    expect(road.descriptionEn).toContain('Workload Identity');
+    expect(DEFAULT_MUNSHI_JOBS.every((j) => j.runnerReady)).toBe(true);
     expect(DEFAULT_MUNSHI_JOBS.every((j) => !j.enabled)).toBe(true);
     expect(DEFAULT_MUNSHI_JOBS.find((j) => j.id === 'job_party_followup')?.permission).toBe('yellow');
   });
