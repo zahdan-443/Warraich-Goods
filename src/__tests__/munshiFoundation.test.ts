@@ -43,7 +43,10 @@ describe('Munshi Phase 1 foundation', () => {
       'job_party_followup',
       'job_document_watch',
       'job_backhaul_matcher',
-      'job_rate_khata_guardian'
+      'job_rate_khata_guardian',
+      'job_growth_drafts',
+      'job_website_watchdog',
+      'job_feedback_summary'
     ]);
     const road = DEFAULT_MUNSHI_JOBS[0];
     expect(road.schedulePkt).toEqual(['07:00', '11:00', '19:00']);
