@@ -62,6 +62,15 @@ import {
 } from '../../munshi/offlineEngine';
 import { executeMunshiProposal } from '../../munshi/proposalExecutor';
 import {
+  decideVoiceRoute,
+  loadVoiceDrafts,
+  normalizeVoiceTranscript,
+  queueVoiceDraft,
+  readBackText,
+  recognitionLang,
+  type VoiceLangChoice
+} from '../../munshi/voice';
+import {
   isSpeechRecognitionSupported,
   isSpeechSynthesisSupported,
   speakText,
@@ -287,7 +296,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const [mapsMode, setMapsMode] = useState(false);
   const [includeWebsite, setIncludeWebsite] = useState(false);
   const [canvasMode, setCanvasMode] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(() => { try { return localStorage.getItem('munshi_auto_speak') === '1'; } catch { return false; } });
+  const [voiceLang, setVoiceLang] = useState<VoiceLangChoice>(() => { try { return (localStorage.getItem('munshi_voice_lang') as VoiceLangChoice) || 'roman_ur'; } catch { return 'roman_ur'; } });
+  const [voiceRouteLabel, setVoiceRouteLabel] = useState('Offline · Free');
+  const [voiceDraftCount, setVoiceDraftCount] = useState(() => { try { return loadVoiceDrafts(localStorage).length; } catch { return 0; } });
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<MunshiAttachmentPayload | null>(null);
   const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
@@ -661,10 +673,17 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
     // 1. Offline-First Decision (ZERO quota & instant local response!)
     const offlineEval = runOfflineMunshiEngine(promptText, buildInput);
-    const shouldRunOffline =
-      routingMode === 'offline_only' ||
-      !isOnline ||
-      (routingMode === 'offline_first' && !wantsOnlineFeature && offlineEval.confident);
+    const routeDecision = decideVoiceRoute({
+      isOnline, routingMode, offlineConfident: offlineEval.confident, wantsOnlineFeature
+    });
+    setVoiceRouteLabel(routeDecision.label);
+    if (routeDecision.route === 'offline_draft') {
+      try { setVoiceDraftCount(queueVoiceDraft(localStorage, promptText, voiceLang).length); } catch { /* ignore */ }
+    }
+    if (routeDecision.usesGeminiCredit) {
+      showToast(isUr ? 'Gemini استعمال ہوگا — کریڈٹ لگے گا' : 'Gemini will be used — this uses credit');
+    }
+    const shouldRunOffline = routeDecision.route !== 'gemini';
 
     if (shouldRunOffline) {
       const now = new Date().toISOString();
@@ -672,7 +691,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
         id: createMunshiId('msg'),
         threadId: thread.id,
         role: 'assistant',
-        text: offlineEval.reply,
+        text: offlineEval.proposals.length ? `${offlineEval.reply}\n${readBackText(promptText, voiceLang)}`.trim() : offlineEval.reply,
         detectedLang: offlineEval.detectedLang,
         mode: 'offline',
         sourceTag: offlineEval.sourceTag,
@@ -947,10 +966,13 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       setListening(false);
       return;
     }
+    stopSpeaking();
+    setSpeakingMsgId(null);
     setListening(true);
     speechRef.current = startSpeechRecognition({
-      lang: lang === 'ur' ? 'ur-PK' : 'en-PK',
-      onFinal: (text) => setInputText((prev) => (prev ? `${prev} ${text}` : text)),
+      lang: recognitionLang(voiceLang),
+      onInterim: (text) => setInputText(normalizeVoiceTranscript(text)),
+      onFinal: (text) => setInputText(normalizeVoiceTranscript(text)),
       onError: (err) => {
         setListening(false);
         showToast(err);
@@ -1592,6 +1614,28 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   </div>
                 )}
 
+                <div className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold">
+                  <select
+                    value={voiceLang}
+                    onChange={(e) => { const v = e.target.value as VoiceLangChoice; setVoiceLang(v); try { localStorage.setItem('munshi_voice_lang', v); } catch { /* ignore */ } }}
+                    aria-label="Voice language"
+                    className="min-h-[28px] rounded-full bg-[#efeadd] dark:bg-[#232732] px-2 text-[11px] font-semibold text-[#0f2942] dark:text-emerald-300 cursor-pointer focus:outline-none"
+                  >
+                    <option value="ur">اردو</option>
+                    <option value="roman_ur">Roman Urdu</option>
+                    <option value="en">English</option>
+                  </select>
+                  <span className={isOnline ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
+                    {isOnline ? 'Online' : 'Offline'} · {voiceRouteLabel}
+                  </span>
+                  {listening && <span className="text-rose-600">{isUr ? 'سن رہا ہوں… ترمیم کر کے بھیجیں' : 'Listening… edit transcript, then send'}</span>}
+                  {voiceDraftCount > 0 && <span className="text-[#6f705c] dark:text-slate-400">{voiceDraftCount} offline draft{voiceDraftCount > 1 ? 's' : ''} queued</span>}
+                  {speakingMsgId && (
+                    <button type="button" onClick={() => { stopSpeaking(); setSpeakingMsgId(null); }} className="min-h-[28px] px-2 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 cursor-pointer">
+                      {isUr ? 'آواز بند کریں' : 'Stop voice'}
+                    </button>
+                  )}
+                </div>
                 <div className="relative rounded-3xl border border-[#dcd8c4] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] px-3 pt-2.5 pb-2 focus-within:border-[#5e714c] dark:focus-within:border-emerald-500 transition-colors">
                   {/* Attach Menu */}
                   {attachMenuOpen && (
@@ -1778,7 +1822,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setAutoSpeak((v) => !v)}
+                        onClick={() => setAutoSpeak((v) => { try { localStorage.setItem('munshi_auto_speak', v ? '0' : '1'); } catch { /* ignore */ } if (v) { stopSpeaking(); setSpeakingMsgId(null); } return !v; })}
                         aria-label="Toggle voice replies"
                         className={`min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center cursor-pointer ${
                           autoSpeak

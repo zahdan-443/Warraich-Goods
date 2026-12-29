@@ -493,4 +493,6 @@ export interface BuildContextInput {
   branchRegisters?: MunshiBranchRegistersSnapshot;
   partyContacts?: MunshiPartyContactsSnapshot;
   googleConnected?: boolean;
+  /** Cached public road status text (official/reported, labelled) for offline voice answers. */
+  roadStatusText?: string;
 }
