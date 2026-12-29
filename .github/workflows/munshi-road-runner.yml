@@ -1,57 +1,34 @@
-name: Munshi Road Runner (NHMP)
-
-# Phase 2A: official NHMP road status -> publicRoadConditions/current.
-# 02:00 / 06:00 / 14:00 UTC = 07:00 / 11:00 / 19:00 PKT.
-# Scheduled workflows only run from the default branch, so this becomes
-# active only after the Phase 2A PR is merged AND the
-# FIREBASE_SERVICE_ACCOUNT_JSON repository secret is added by Zahdan.
-# See docs/munshi-road-runner.md. No secret = job skips with a warning,
-# it never publishes anything.
+name: Munshi road runner
 
 on:
-  schedule:
-    - cron: '0 2,6,14 * * *'
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Dry run only (fetch NHMP, write nothing)'
-        type: boolean
-        default: true
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: munshi-road-runner
   cancel-in-progress: false
 
 jobs:
-  road-runner:
-    name: NHMP road conditions publish
-    runs-on: ubuntu-24.04
+  run:
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-      FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js Environment
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Install Dependencies
-        run: npm ci --legacy-peer-deps --no-audit --no-fund
-
-      - name: Run road job
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
-            echo "Manual dry run: fetching NHMP, writing nothing."
-            npx tsx scripts/munshi-road-runner.ts --dry-run
-          elif [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::warning::FIREBASE_SERVICE_ACCOUNT_JSON secret is not set yet. Scheduler is NOT active and nothing was published. See docs/munshi-road-runner.md."
-          else
-            npx tsx scripts/munshi-road-runner.ts
-          fi
+          cache: npm
+      - run: npm ci
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - run: npm run munshi:road-runner
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
