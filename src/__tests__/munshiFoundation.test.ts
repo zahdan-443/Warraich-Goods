@@ -45,7 +45,11 @@ describe('Munshi Phase 1 foundation', () => {
     ]);
     const road = DEFAULT_MUNSHI_JOBS[0];
     expect(road.schedulePkt).toEqual(['07:00', '11:00', '19:00']);
-    expect(road.runnerReady).toBe(false);
+    // Phase 2A: road runner code shipped, still disabled until activation
+    // (merge + rules publish + GitHub secret). Other jobs have no runner.
+    expect(road.runnerReady).toBe(true);
+    expect(road.status).toBe('paused');
+    expect(DEFAULT_MUNSHI_JOBS.slice(1).every((j) => !j.runnerReady)).toBe(true);
     expect(DEFAULT_MUNSHI_JOBS.every((j) => !j.enabled)).toBe(true);
     expect(DEFAULT_MUNSHI_JOBS.find((j) => j.id === 'job_party_followup')?.permission).toBe('yellow');
   });
@@ -53,7 +57,7 @@ describe('Munshi Phase 1 foundation', () => {
   it('only green + enabled + runner-ready jobs may auto-run', () => {
     const road = DEFAULT_MUNSHI_JOBS[0];
     expect(canMunshiJobAutoRun(road)).toBe(false);
-    expect(canMunshiJobAutoRun({ ...road, enabled: true })).toBe(false);
+    expect(canMunshiJobAutoRun({ ...road, enabled: true })).toBe(true);
     expect(canMunshiJobAutoRun({ ...road, enabled: true, runnerReady: true })).toBe(true);
     expect(canMunshiJobAutoRun({ ...road, enabled: true, runnerReady: true, permission: 'yellow' })).toBe(false);
     expect(canMunshiJobAutoRun({ ...road, enabled: true, runnerReady: true, permission: 'red' })).toBe(false);

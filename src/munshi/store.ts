@@ -533,7 +533,10 @@ export function loadMunshiJobs(includeDeleted = false): MunshiJob[] {
     if (!item?.id) continue;
     const base = byId.get(item.id);
     // Defaults own name/schedule/permission; stored copy owns owner state.
-    byId.set(item.id, base ? { ...base, enabled: item.enabled, status: item.status, lastRunAt: item.lastRunAt, lastResult: item.lastResult, updatedAt: item.updatedAt, _deleted: item._deleted } : item);
+    // A stored Phase 1 'foundation' status must not hide a runner that
+    // has since shipped (road job, Phase 2A).
+    const status = base?.runnerReady && item.status === 'foundation' ? base.status : item.status;
+    byId.set(item.id, base ? { ...base, enabled: item.enabled, status, lastRunAt: item.lastRunAt, lastResult: item.lastResult, updatedAt: item.updatedAt, _deleted: item._deleted } : item);
   }
   const merged = Array.from(byId.values());
   return includeDeleted ? merged : activeOnly(merged);

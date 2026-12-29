@@ -47,8 +47,8 @@ export const FoundationPanels: React.FC<FoundationPanelsProps> = ({
     <div className="space-y-5">
       <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-100">
         {isUr
-          ? 'فیز 1 بنیاد ہے: کاموں کی فہرست، منظوری ڈیسک اور آڈٹ ریکارڈ تیار ہیں۔ خودکار رنر فیز 2 میں شروع ہوگا، اس لیے ابھی کوئی کام خود نہیں چل رہا۔'
-          : 'Phase 1 foundation: job registry, approval desk and audit log are ready. The automatic runner starts in Phase 2, so no job is auto-running yet.'}
+          ? 'سڑک رنر کا کوڈ تیار ہے (NHMP، دن میں 3 بار PKT)۔ خودکار صرف مرج، Firebase رولز اور GitHub سیکرٹ کے بعد چلے گا — تب تک کوئی کام خود نہیں چل رہا۔ غیر یقینی صورت میں مسودہ منظوری ڈیسک میں آئے گا، اندازہ شائع نہیں ہوگا۔'
+          : 'Road runner code is ready (official NHMP, 3x daily PKT). It auto-runs only after merge, Firebase rules publish and the GitHub secret are done — until then nothing runs by itself. Uncertain data becomes an Approval Desk draft, never a guessed closure.'}
       </div>
 
       <section className="space-y-2.5">
@@ -65,7 +65,20 @@ export const FoundationPanels: React.FC<FoundationPanelsProps> = ({
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${permissionStyle[job.permission]}`}>{job.permission}</span>
             </div>
             <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 tabular-nums">
-              {isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT · {isUr ? 'اگلا' : 'Next'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)} · {isUr ? 'آخری' : 'Last'}: {fmtPkt(job.lastRunAt)}
+              {isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT · {isUr ? 'اگلا' : 'Next'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)} · {isUr ? 'آخری' : 'Last run'}: {fmtPkt(job.lastRunAt)}
+            </div>
+            <div className="text-[11px] text-[#7c7d67] dark:text-slate-400">
+              {isUr ? 'حالت' : 'Status'}: <span className="font-bold">{job.status}</span>
+              {' · '}{job.runnerReady ? (isUr ? 'رنر تیار' : 'Runner ready') : (isUr ? 'رنر ابھی نہیں' : 'No runner yet')}
+              {' · '}{job.enabled ? (isUr ? 'فعال' : 'Enabled') : (isUr ? 'رکا ہوا' : 'Paused')}
+              {job.lastResult ? <div className="mt-0.5">{isUr ? 'آخری نتیجہ' : 'Last result'}: {job.lastResult}</div> : null}
+              {job.id === 'job_road_conditions' ? (
+                <div className="mt-0.5">
+                  {isUr ? 'ماخذ' : 'Source'}: NHMP Travel Advisory ·{' '}
+                  <a className="underline" href="https://nhmp.gov.pk/travel-advisory" target="_blank" rel="noreferrer">nhmp.gov.pk/travel-advisory</a>
+                  {' · '}{isUr ? 'فعال بندش 90 منٹ بعد پرانی (stale) سمجھی جائے گی' : 'Active closure is stale after 90 minutes without a fresh verified run'}
+                </div>
+              ) : null}
             </div>
             <button
               type="button"
