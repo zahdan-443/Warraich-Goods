@@ -11,10 +11,15 @@
 // and never written into the public document (its schema has no such field).
 //
 // Fail-safe rule: if NHMP cannot be read or parsed with confidence, the
-// public document is NOT overwritten with a guess. The previous document
-// goes stale by its own expiry / 90-minute active-event rule, the job is
-// marked error, an audit entry is written, and an Approval Desk draft is
-// created for the owner. See docs/munshi-road-runner.md for activation.
+// runner tries the free reported fallback (Bing News RSS + Geo News RSS).
+// It publishes ONLY when >=2 independent fresh (<=3h) publishers agree on
+// the same motorway + named section closure/opening, labelled
+// sourceType='reported' / not official / confirm NHMP 130, expiring
+// within 3 hours. Single-source, stale, or disagreeing reports publish
+// nothing: the previous document goes stale, the job is marked error, an
+// audit entry is written, and an Approval Desk draft is created. Open is
+// never inferred from absence of news. No Gemini, no bypassing the NHMP
+// gateway block. See docs/munshi-road-runner.md.
 import { createHash, createSign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
@@ -25,7 +30,8 @@ import {
   type MunshiAuditEntry,
   type MunshiJob,
   type PublicRoadConditions,
-  type PublicRoadStatus
+  type PublicRoadStatus,
+  type ReportedRoadSource
 } from '../src/munshi/foundation';
 
 export const ROAD_JOB_ID = 'job_road_conditions';
@@ -79,7 +85,7 @@ export interface RoadRunnerContext {
 }
 
 export type RoadDecision =
-  | { kind: 'publish'; value: PublicRoadConditions; headline: string; advisoryCount: number }
+  | { kind: 'publish'; value: PublicRoadConditions; headline: string; advisoryCount: number; sourceCount?: number }
   | { kind: 'uncertain'; reasons: string[]; headline: string };
 
 function clean(value: unknown, max = 600): string {
@@ -246,7 +252,9 @@ export function decideRoadUpdate(
       officialAt: lastVerifiedAt,
       lastVerifiedAt,
       expiresAt: new Date(nowMs + 6 * 60 * 60 * 1000).toISOString(),
-      jobRunId
+      jobRunId,
+      sourceType: 'official',
+      headline: 'Official NHMP: no active advisory on M-3, M-4, M-2, M-5, M-1 or N-5 at last check — confirm NHMP 130 before dispatch'
     };
     return { kind: 'publish', value, headline: 'No active NHMP advisory on priority roads', advisoryCount: 0 };
   }
@@ -267,9 +275,10 @@ export function decideRoadUpdate(
   );
   const visibility = advisory.visibility_meters != null ? ` Visibility about ${advisory.visibility_meters} m.` : '';
   const others = mapped.length > 1 ? ` ${mapped.length - 1} more active NHMP advisory/advisories on priority roads — see NHMP for full list.` : '';
+  const section = sectionText(advisory);
   const value: PublicRoadConditions = {
     road: top.road,
-    section: sectionText(advisory),
+    section,
     direction: directionText(advisory.carriageway),
     status: top.status,
     reason: clean(`${clean(advisory.reason_label) || clean(advisory.category) || 'NHMP advisory'}.${visibility} ${clean(advisory.message, 350)}`),
@@ -280,7 +289,9 @@ export function decideRoadUpdate(
     officialAt: new Date(parseIso(advisory.published_at)).toISOString(),
     lastVerifiedAt,
     expiresAt: new Date(Math.max(expiresMs, nowMs + 15 * 60 * 1000)).toISOString(),
-    jobRunId
+    jobRunId,
+    sourceType: 'official',
+    headline: `Official NHMP: ${top.road} ${top.status.replace(/_/g, ' ')} — ${section}`
   };
   return {
     kind: 'publish',
@@ -412,6 +423,351 @@ export async function fetchContext(fetchFn: FetchFn): Promise<RoadRunnerContext>
     if (geo.ok) geoNews = summariseGeoContext(geo.text);
   } catch { /* context only */ }
   return { metarFogRisk, geoNews };
+}
+
+
+// ---------------------------------------------------------------------------
+// Reported fallback (free news RSS) — only when NHMP direct fails/uncertain
+// ---------------------------------------------------------------------------
+
+export const REPORTED_FRESH_MS = 3 * 60 * 60 * 1000;
+export const GEO_NEWS_RSS_URL = 'https://www.geo.tv/rss/1/1';
+export const BING_NEWS_QUERIES = [
+  'NHMP M-3 motorway closed fog',
+  'NHMP M-4 motorway closed fog',
+  'NHMP motorway closed fog Pakistan',
+  'NHMP motorway reopened fog Pakistan'
+] as const;
+
+export function bingNewsRssUrl(query: string): string {
+  return `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss`;
+}
+
+export interface NewsItem {
+  publisher: string;
+  url: string;
+  title: string;
+  description: string;
+  publishedAt: number; // epoch ms, NaN if unreadable
+  nhmpAttributed: boolean;
+}
+
+export interface RoadClaim {
+  road: string;
+  sectionKey: string;
+  sectionDisplay: string;
+  status: 'closed' | 'open';
+  publisher: string;
+  url: string;
+  title: string;
+  publishedAt: number;
+  nhmpAttributed: boolean;
+}
+
+function cleanXmlText(raw: string): string {
+  return String(raw || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function xmlTag(block: string, tag: string): string {
+  const match = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
+  return match ? cleanXmlText(match[1]) : '';
+}
+
+/** Bing wraps the publisher URL in an apiclick redirect; unwrap it. */
+export function unwrapBingUrl(link: string): string {
+  try {
+    const parsed = new URL(link);
+    const target = parsed.searchParams.get('url');
+    if (target && /^https:\/\//i.test(target)) return target;
+    if (parsed.hostname.endsWith('bing.com')) {
+      parsed.protocol = 'https:';
+      return parsed.toString();
+    }
+    return /^https:\/\//i.test(link) ? link : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Parse Bing News RSS (publisher in <News:Source>) or Geo News RSS. */
+export function parseNewsRss(xml: string, kind: 'bing' | 'geo'): NewsItem[] {
+  const items: NewsItem[] = [];
+  for (const match of String(xml || '').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const block = match[1];
+    const title = xmlTag(block, 'title');
+    const description = xmlTag(block, 'description');
+    const rawLink = xmlTag(block, 'link');
+    const url = kind === 'bing' ? unwrapBingUrl(rawLink) : (/^https:\/\//i.test(rawLink) ? rawLink : '');
+    const publisher = kind === 'geo' ? 'Geo News' : xmlTag(block, 'News:Source');
+    if (!title || !url || !publisher) continue;
+    items.push({
+      publisher: clean(publisher, 120),
+      url,
+      title: clean(title, 300),
+      description: clean(description, 600),
+      publishedAt: Date.parse(xmlTag(block, 'pubDate')),
+      nhmpAttributed: /\bNHMP\b|National Highways (?:and|&) Motorway Police|Motorway Police/i.test(`${title} ${description}`)
+    });
+  }
+  return items;
+}
+
+const PLACE = "[A-Z][A-Za-z']+(?:\\s+(?:[A-Z][A-Za-z']+|Interchange|Toll Plaza)){0,3}";
+const GENERIC_PLACES = new Set(['motorway', 'motorways', 'traffic', 'fog', 'pakistan', 'nhmp', 'section', 'the']);
+
+function normalisePlace(place: string): string {
+  return place.toLowerCase().replace(/\b(interchange|toll plaza)\b/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractSection(segment: string): { key: string; display: string } | null {
+  if (/\b(entire|whole|completely)\b/i.test(segment)) {
+    return { key: 'entire', display: 'Entire motorway (as reported)' };
+  }
+  const patterns = [
+    new RegExp(`\\b(?:from|between)\\s+(${PLACE})\\s+(?:to|and|-|–|—)\\s+(${PLACE})`),
+    new RegExp(`\\b(${PLACE})\\s*(?:-|–|—)\\s*(${PLACE})\\s+(?:section|stretch)\\b`, 'i'),
+    new RegExp(`\\b(${PLACE})\\s+to\\s+(${PLACE})\\s+(?:section|stretch)\\b`, 'i')
+  ];
+  for (const pattern of patterns) {
+    const m = segment.match(pattern);
+    if (!m) continue;
+    const a = normalisePlace(m[1]);
+    const b = normalisePlace(m[2]);
+    if (!a || !b || a === b || GENERIC_PLACES.has(a) || GENERIC_PLACES.has(b)) continue;
+    const [first, second] = [a, b].sort();
+    return { key: `${first}|${second}`, display: `${clean(m[1], 80)} to ${clean(m[2], 80)} (as reported)` };
+  }
+  return null;
+}
+
+const CLOSED_RE = /\b(closed|closure|shut|blocked|suspended|halted|sealed)\b/i;
+const OPEN_RE = /\b(reopened|re-opened|opened|restored|open for traffic|cleared for traffic|is open|remains open|now open)\b/i;
+const ALL_OTHER_OPEN_RE = /\b(all other|remaining|other) motorways?\b[^.]{0,40}\b(open|opened|reopened)\b/i;
+
+function statusInWindow(window: string): 'closed' | 'open' | null {
+  const text = window.replace(ALL_OTHER_OPEN_RE, ' ');
+  const closed = CLOSED_RE.test(text) && !/\b(not|no|never)\s+(?:\w+\s+){0,2}(closed|closure|shut|blocked)\b/i.test(text);
+  const open = OPEN_RE.test(text) && !/\b(not|no|never)\s+(?:\w+\s+){0,2}(open|reopened|opened)\b/i.test(text);
+  if (closed === open) return null; // both or neither: ambiguous, never guess
+  return closed ? 'closed' : 'open';
+}
+
+/**
+ * Extract explicit road+section+status claims from one news item.
+ * A claim needs a priority road code, an unambiguous closed/open verb in
+ * the same clause window, and a named section (or explicit "entire").
+ * "All other motorways open" is returned separately and never becomes a
+ * claim for a specific road by itself.
+ */
+export function extractRoadClaims(item: NewsItem): { claims: RoadClaim[]; allOtherOpen: boolean } {
+  const text = `${item.title}. ${item.description}`;
+  const allOtherOpen = ALL_OTHER_OPEN_RE.test(text);
+  const claims: RoadClaim[] = [];
+  for (const clause of text.split(/[.;\n]/)) {
+    const roads = [...clause.matchAll(/\b([MN])-?\s?(\d{1,2})\b/gi)]
+      .map((m) => ({ road: `${m[1].toUpperCase()}-${m[2]}`, index: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+      .filter((r) => (ROAD_PRIORITY as readonly string[]).includes(r.road));
+    roads.forEach((entry, i) => {
+      const nextStart = i + 1 < roads.length ? roads[i + 1].index : clause.length;
+      const prevEnd = i > 0 ? roads[i - 1].end : 0;
+      // Status verb may precede the road ("NHMP closed M-3 from ...") or
+      // follow it ("M-3 closed from ..."); section follows the road code.
+      const window = clause.slice(Math.max(prevEnd, entry.index - 90), nextStart);
+      const status = statusInWindow(window);
+      if (!status) return;
+      const section = extractSection(clause.slice(entry.end, nextStart));
+      if (!section) return;
+      claims.push({
+        road: entry.road,
+        sectionKey: section.key,
+        sectionDisplay: section.display,
+        status,
+        publisher: item.publisher,
+        url: item.url,
+        title: item.title,
+        publishedAt: item.publishedAt,
+        nhmpAttributed: item.nhmpAttributed
+      });
+    });
+  }
+  return { claims, allOtherOpen };
+}
+
+function publisherKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * Corroboration decision for the reported fallback. Pure.
+ * Publishes only if >=2 distinct publishers, each fresh (<=3h old, not
+ * future-dated), agree on the same road + section + status, with no fresh
+ * opposing claim for that road + section. NHMP-attributed corroboration
+ * is preferred when several groups qualify.
+ */
+export function decideReportedFallback(items: NewsItem[], now: Date, jobRunId: string): RoadDecision {
+  const nowMs = now.getTime();
+  const reasons: string[] = [];
+  const fresh = items.filter((item) => {
+    if (Number.isNaN(item.publishedAt)) return false;
+    const age = nowMs - item.publishedAt;
+    return age <= REPORTED_FRESH_MS && age >= -15 * 60 * 1000;
+  });
+  const staleCount = items.length - fresh.length;
+  if (staleCount > 0) reasons.push(`${staleCount} news item(s) ignored as stale (>3h), future-dated, or undated.`);
+
+  const claims: RoadClaim[] = [];
+  const allOtherPublishers = new Set<string>();
+  for (const item of fresh) {
+    const extracted = extractRoadClaims(item);
+    claims.push(...extracted.claims);
+    if (extracted.allOtherOpen) allOtherPublishers.add(publisherKey(item.publisher));
+  }
+  if (claims.length === 0) {
+    reasons.push('No fresh report named a priority motorway (M-3/M-4/M-2/M-5/M-1/N-5) with a named section and a clear closed/open status.');
+    return { kind: 'uncertain', reasons, headline: 'Reported fallback: no corroborated road report' };
+  }
+
+  const byRoadSection = new Map<string, RoadClaim[]>();
+  for (const claim of claims) {
+    const key = `${claim.road}|${claim.sectionKey}`;
+    byRoadSection.set(key, [...(byRoadSection.get(key) || []), claim]);
+  }
+
+  interface Candidate { claims: RoadClaim[]; publishers: Map<string, RoadClaim> }
+  const candidates: Candidate[] = [];
+  for (const [key, group] of byRoadSection) {
+    const statuses = new Set(group.map((c) => c.status));
+    if (statuses.size > 1) {
+      reasons.push(`Fresh reports disagree on ${key.split('|')[0]} (${group[0].sectionDisplay}): both closed and open reported — not publishing either.`);
+      continue;
+    }
+    const publishers = new Map<string, RoadClaim>();
+    for (const claim of group) {
+      const pk = publisherKey(claim.publisher);
+      const existing = publishers.get(pk);
+      if (!existing || claim.publishedAt > existing.publishedAt) publishers.set(pk, claim);
+    }
+    if (publishers.size >= 2) candidates.push({ claims: group, publishers });
+    else reasons.push(`Single-source only: ${group[0].road} ${group[0].status} (${group[0].sectionDisplay}) reported by ${group[0].publisher} alone — needs a second independent publisher.`);
+  }
+  if (candidates.length === 0) {
+    return { kind: 'uncertain', reasons, headline: 'Reported fallback: no corroborated road report' };
+  }
+
+  candidates.sort((a, b) => {
+    const aClaims = [...a.publishers.values()];
+    const bClaims = [...b.publishers.values()];
+    const attributed = Number(bClaims.every((c) => c.nhmpAttributed)) - Number(aClaims.every((c) => c.nhmpAttributed));
+    if (attributed !== 0) return attributed;
+    const roadDiff = ROAD_PRIORITY.indexOf(aClaims[0].road as (typeof ROAD_PRIORITY)[number])
+      - ROAD_PRIORITY.indexOf(bClaims[0].road as (typeof ROAD_PRIORITY)[number]);
+    if (roadDiff !== 0) return roadDiff;
+    const statusDiff = Number(bClaims[0].status === 'closed') - Number(aClaims[0].status === 'closed');
+    if (statusDiff !== 0) return statusDiff;
+    return Math.max(...bClaims.map((c) => c.publishedAt)) - Math.max(...aClaims.map((c) => c.publishedAt));
+  });
+
+  const chosen = [...candidates[0].publishers.values()]
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, 5);
+  const top = chosen[0];
+  const oldest = Math.min(...chosen.map((c) => c.publishedAt));
+  const expiresMs = oldest + REPORTED_FRESH_MS;
+  if (expiresMs <= nowMs) {
+    reasons.push('Corroborating reports are already past the 3-hour reported expiry.');
+    return { kind: 'uncertain', reasons, headline: 'Reported fallback: corroboration already stale' };
+  }
+  const names = chosen.map((c) => c.publisher);
+  const times = chosen.map((c) => `${c.publisher} ${new Date(c.publishedAt).toISOString()}`).join('; ');
+  const attributedNote = chosen.every((c) => c.nhmpAttributed)
+    ? 'Both/all reports attribute the update to NHMP.'
+    : chosen.some((c) => c.nhmpAttributed)
+      ? 'At least one report attributes the update to NHMP.'
+      : 'Reports do not all attribute the update to NHMP.';
+  const allOtherNote = top.status === 'closed' && allOtherPublishers.size >= 2
+    ? ' Corroborating reports also explicitly said all other motorways were open at report time.'
+    : '';
+  const headline = `Reported (not official): ${top.road} ${top.status}, ${top.sectionDisplay} — confirm NHMP 130 before dispatch`;
+  const reportedSources: ReportedRoadSource[] = chosen.map((c) => ({
+    name: c.publisher,
+    url: c.url,
+    publishedAt: new Date(c.publishedAt).toISOString()
+  }));
+  const value: PublicRoadConditions = {
+    road: top.road,
+    section: top.sectionDisplay,
+    direction: 'Direction not named in reports',
+    status: top.status,
+    reason: clean(`Reported by ${names.join(' and ')} (${times}). ${attributedNote} NHMP direct feed was unavailable, so this is reported news, not official NHMP status.${allOtherNote} Confirm NHMP 130 before dispatch.`),
+    heavyVehicleRestriction: top.status === 'closed'
+      ? 'Reported closed to all traffic, including heavy vehicles — not official; confirm NHMP 130.'
+      : 'No heavy-vehicle restriction in the corroborating reports — not official; confirm NHMP 130.',
+    freightImpact: top.status === 'closed'
+      ? 'Reported closure: loaded trucks should hold departure for this section until NHMP 130 confirms.'
+      : 'Reported reopening: confirm NHMP 130 before dispatching loaded trucks on this section.',
+    sourceName: clean(`Reported: ${names.join(' + ')} (not official NHMP)`, 300),
+    sourceUrl: top.url,
+    // For reported updates officialAt carries the latest report time.
+    officialAt: new Date(top.publishedAt).toISOString(),
+    lastVerifiedAt: now.toISOString(),
+    expiresAt: new Date(expiresMs).toISOString(),
+    jobRunId,
+    sourceType: 'reported',
+    headline,
+    reportedSources
+  };
+  return { kind: 'publish', value, headline, advisoryCount: 0, sourceCount: chosen.length };
+}
+
+/** Fetch Bing News RSS queries + Geo News RSS and decide corroboration. */
+export async function fetchReportedFallback(
+  fetchFn: FetchFn,
+  now: Date,
+  jobRunId: string
+): Promise<RoadDecision> {
+  const items: NewsItem[] = [];
+  const fetchErrors: string[] = [];
+  const seen = new Set<string>();
+  const addItems = (parsed: NewsItem[]) => {
+    for (const item of parsed) {
+      const key = `${publisherKey(item.publisher)}|${item.url}|${item.title.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+  };
+  const headers = { Accept: 'application/rss+xml, application/xml', 'User-Agent': 'WarraichGoods-MunshiRoadRunner/1.0 (+https://warraichgoods.eu.cc)' };
+  for (const query of BING_NEWS_QUERIES) {
+    try {
+      const result = await fetchFn(bingNewsRssUrl(query), { headers });
+      if (result.ok) addItems(parseNewsRss(result.text, 'bing'));
+      else fetchErrors.push(`Bing News RSS "${query}" returned HTTP ${result.status}.`);
+    } catch {
+      fetchErrors.push(`Bing News RSS "${query}" could not be fetched.`);
+    }
+  }
+  try {
+    const geo = await fetchFn(GEO_NEWS_RSS_URL, { headers });
+    if (geo.ok) addItems(parseNewsRss(geo.text, 'geo'));
+    else fetchErrors.push(`Geo News RSS returned HTTP ${geo.status}.`);
+  } catch {
+    fetchErrors.push('Geo News RSS could not be fetched.');
+  }
+  const decision = decideReportedFallback(items, now, jobRunId);
+  if (decision.kind === 'uncertain' && fetchErrors.length > 0) {
+    return { ...decision, reasons: [...decision.reasons, ...fetchErrors] };
+  }
+  return decision;
 }
 
 // ---------------------------------------------------------------------------
@@ -640,22 +996,46 @@ export async function runRoadJob(deps: RoadRunnerDeps): Promise<RoadRunOutcome> 
     }
   }
 
+  // NHMP direct first (official). Only on source failure / uncertain data
+  // does the free reported fallback run; it must corroborate or publish
+  // nothing (stale + Approval Desk draft, as before).
   let decision: RoadDecision;
+  let primaryFailure: { kind: 'source' | 'uncertain'; headline: string; reasons: string[] } | null = null;
   try {
     const payloads = await fetchNhmpFeed(fetchFn, deps.apiBase ?? DEFAULT_NHMP_API_BASE, deps.retry);
     decision = decideRoadUpdate(payloads, now, jobRunId);
+    if (decision.kind === 'uncertain') {
+      primaryFailure = { kind: 'uncertain', headline: decision.headline, reasons: decision.reasons };
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const outcome: RoadRunOutcome = {
-      outcome: deps.firestore ? 'source_failure_draft' : 'dry_run',
+    primaryFailure = {
+      kind: 'source',
       headline: 'NHMP source failure — public status left unchanged (stale)',
-      detail: message,
-      jobRunId
+      reasons: [message]
     };
-    return finish(outcome, { enabled: true, status: 'error' }, buildApprovalDraft([message], context, now, jobRunId));
+    decision = { kind: 'uncertain', reasons: [message], headline: primaryFailure.headline };
   }
 
-  if (decision.kind === 'uncertain') {
+  if (primaryFailure) {
+    const fallback = await fetchReportedFallback(fetchFn, now, jobRunId);
+    if (fallback.kind === 'publish') {
+      decision = fallback;
+    } else {
+      const reasons = [...primaryFailure.reasons, ...fallback.reasons];
+      const outcome: RoadRunOutcome = {
+        outcome: deps.firestore
+          ? (primaryFailure.kind === 'source' ? 'source_failure_draft' : 'uncertain_draft')
+          : 'dry_run',
+        headline: primaryFailure.headline,
+        detail: reasons.join(' '),
+        jobRunId
+      };
+      return finish(outcome, { enabled: true, status: 'error' }, buildApprovalDraft(reasons, context, now, jobRunId));
+    }
+  }
+  if (decision.kind !== 'publish') {
+    // Unreachable: uncertain NHMP data always routes through the fallback.
     const outcome: RoadRunOutcome = {
       outcome: deps.firestore ? 'uncertain_draft' : 'dry_run',
       headline: decision.headline,
@@ -681,7 +1061,9 @@ export async function runRoadJob(deps: RoadRunnerDeps): Promise<RoadRunOutcome> 
     return {
       outcome: 'dry_run',
       headline: decision.headline,
-      detail: `Dry run only — would publish ${validation.value.road} ${validation.value.status} (${decision.advisoryCount} priority advisories). ${context.metarFogRisk}`,
+      detail: validation.value.sourceType === 'reported'
+        ? `Dry run only — would publish reported (not official) ${validation.value.road} ${validation.value.status} corroborated by ${decision.sourceCount ?? 0} publishers; confirm NHMP 130. ${context.metarFogRisk}`
+        : `Dry run only — would publish ${validation.value.road} ${validation.value.status} (${decision.advisoryCount} priority advisories). ${context.metarFogRisk}`,
       jobRunId
     };
   }
@@ -690,14 +1072,21 @@ export async function runRoadJob(deps: RoadRunnerDeps): Promise<RoadRunOutcome> 
   const previous = previousRaw ? validatePublicRoadConditions(previousRaw, now) : null;
   if (previous?.ok && previous.value && !previous.stale && isDuplicateRoadUpdate(previous.value, validation.value)) {
     return finish(
-      { outcome: 'no_change', headline: decision.headline, detail: 'Same official update already published and still fresh; public document not rewritten.', jobRunId },
+      { outcome: 'no_change', headline: decision.headline, detail: 'Same update already published and still fresh; public document not rewritten.', jobRunId },
       { enabled: true, status: 'ready' }
     );
   }
 
   await deps.firestore.patchDoc('publicRoadConditions/current', validation.value as unknown as Record<string, unknown>);
   return finish(
-    { outcome: 'published', headline: decision.headline, detail: `Published ${validation.value.road} ${validation.value.status} from NHMP (${decision.advisoryCount} priority advisories).`, jobRunId },
+    {
+      outcome: 'published',
+      headline: decision.headline,
+      detail: validation.value.sourceType === 'reported'
+        ? `Published reported (not official) ${validation.value.road} ${validation.value.status} corroborated by ${decision.sourceCount ?? 0} publishers because NHMP direct was unavailable; expires ${validation.value.expiresAt}; confirm NHMP 130.`
+        : `Published ${validation.value.road} ${validation.value.status} from NHMP (${decision.advisoryCount} priority advisories).`,
+      jobRunId
+    },
     { enabled: true, status: 'ready' }
   );
 }

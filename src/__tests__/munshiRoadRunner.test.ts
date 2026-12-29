@@ -3,12 +3,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   buildApprovalDraft,
+  decideReportedFallback,
   decideRoadUpdate,
   decodeFirestoreFields,
   encodeFirestoreFields,
   fetchNhmpFeed,
   fetchWithRetry,
   mapAdvisoryStatus,
+  parseNewsRss,
   runRoadJob,
   summariseGeoContext,
   summariseMetarContext,
@@ -291,5 +293,159 @@ describe('Munshi road runner fetch + orchestration (mocks, no live network)', ()
     expect(workflow).toContain('permissions:\n  contents: read');
     const doc = fs.readFileSync(path.join(root, 'docs/munshi-road-runner.md'), 'utf8');
     expect(doc).toContain('Auto-updates are not live yet');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reported fallback (Bing News RSS + Geo News RSS corroboration)
+// ---------------------------------------------------------------------------
+
+function bingItem(publisher: string, title: string, description: string, pubDate: string, slug: string): string {
+  const target = encodeURIComponent(`https://example-news.test/${slug}`);
+  return `<item><title>${title}</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=${target}</link><description>${description}</description><pubDate>${pubDate}</pubDate><News:Source>${publisher}</News:Source></item>`;
+}
+
+function bingRss(items: string[]): string {
+  return `<rss version="2.0"><channel><title>BingNews</title>${items.join('')}</channel></rss>`;
+}
+
+function geoRss(title: string, description: string, pubDate: string): string {
+  return `<rss version="2.0"><channel><title>Geo News</title><item><title><![CDATA[${title}]]></title><link><![CDATA[https://www.geo.tv/latest/123-m3-fog]]></link><pubDate><![CDATA[${pubDate}]]></pubDate><description><![CDATA[${description}]]></description></item></channel></rss>`;
+}
+
+const FRESH_A = 'Tue, 29 Dec 2026 01:30:00 GMT';
+const FRESH_B = 'Tue, 29 Dec 2026 01:10:00 GMT';
+const STALE = 'Mon, 28 Dec 2026 22:00:00 GMT';
+const CLOSED_TITLE = 'NHMP closes M-3 from Lahore to Sheikhupura amid dense fog';
+const CLOSED_DESC = 'The National Highways and Motorway Police (NHMP) has closed M-3 from Lahore to Sheikhupura due to dense fog. All other motorways are open for traffic.';
+
+describe('Munshi reported road fallback', () => {
+  it('parses Bing publisher + unwrapped URL and Geo items', () => {
+    const bing = parseNewsRss(bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'm3-closed')]), 'bing');
+    expect(bing).toHaveLength(1);
+    expect(bing[0].publisher).toBe('Daily Pakistan');
+    expect(bing[0].url).toBe('https://example-news.test/m3-closed');
+    expect(bing[0].nhmpAttributed).toBe(true);
+    const geo = parseNewsRss(geoRss('M-3 closed from Sheikhupura to Lahore, NHMP says', 'Dense fog on the motorway.', FRESH_B), 'geo');
+    expect(geo[0].publisher).toBe('Geo News');
+    expect(geo[0].url).toContain('geo.tv');
+  });
+
+  it('publishes reported only on >=2 fresh distinct publishers agreeing on road+section', () => {
+    const items = [
+      ...parseNewsRss(bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a')]), 'bing'),
+      ...parseNewsRss(geoRss('M-3 closed from Sheikhupura to Lahore amid fog, NHMP says', 'NHMP closed the section. All other motorways are open for traffic.', FRESH_B), 'geo')
+    ];
+    const decision = decideReportedFallback(items, NOW, 'run_reported');
+    expect(decision.kind).toBe('publish');
+    if (decision.kind !== 'publish') return;
+    expect(decision.value.sourceType).toBe('reported');
+    expect(decision.value.road).toBe('M-3');
+    expect(decision.value.status).toBe('closed');
+    expect(decision.value.headline).toMatch(/Reported \(not official\)/);
+    expect(decision.value.headline).toContain('confirm NHMP 130');
+    expect(decision.value.reportedSources).toHaveLength(2);
+    expect(decision.value.reportedSources?.map((src) => src.name).sort()).toEqual(['Daily Pakistan', 'Geo News']);
+    // Expiry = oldest corroborating report + 3h, never longer.
+    expect(decision.value.expiresAt).toBe('2026-12-29T04:10:00.000Z');
+    expect(decision.value.reason).toContain('not official NHMP status');
+    expect(decision.value.reason).toContain('all other motorways were open');
+    expect(validatePublicRoadConditions(decision.value, NOW).ok).toBe(true);
+  });
+
+  it('disagreement on same road+section publishes nothing', () => {
+    const items = [
+      ...parseNewsRss(bingRss([
+        bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a'),
+        bingItem('Pakistan Observer', 'M-3 reopened from Lahore to Sheikhupura, NHMP says', 'Traffic restored on the section.', FRESH_A, 'b')
+      ]), 'bing'),
+      ...parseNewsRss(geoRss('M-3 closed from Sheikhupura to Lahore amid fog, NHMP says', 'NHMP closed the section.', FRESH_B), 'geo')
+    ];
+    const decision = decideReportedFallback(items, NOW, 'run_disagree');
+    expect(decision.kind).toBe('uncertain');
+    if (decision.kind === 'uncertain') expect(decision.reasons.join(' ')).toContain('disagree');
+  });
+
+  it('stale corroboration (>3h) publishes nothing', () => {
+    const items = [
+      ...parseNewsRss(bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, STALE, 'a')]), 'bing'),
+      ...parseNewsRss(geoRss('M-3 closed from Sheikhupura to Lahore amid fog, NHMP says', 'NHMP closed the section.', STALE), 'geo')
+    ];
+    const decision = decideReportedFallback(items, NOW, 'run_stale');
+    expect(decision.kind).toBe('uncertain');
+    if (decision.kind === 'uncertain') expect(decision.reasons.join(' ')).toContain('stale');
+  });
+
+  it('single source, and same publisher twice, publish nothing', () => {
+    const single = parseNewsRss(bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a')]), 'bing');
+    expect(decideReportedFallback(single, NOW, 'r1').kind).toBe('uncertain');
+    const samePublisher = parseNewsRss(bingRss([
+      bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a'),
+      bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_B, 'a2')
+    ]), 'bing');
+    const decision = decideReportedFallback(samePublisher, NOW, 'r2');
+    expect(decision.kind).toBe('uncertain');
+    if (decision.kind === 'uncertain') expect(decision.reasons.join(' ')).toContain('Single-source');
+  });
+
+  it('"all other motorways open" alone never publishes an open status', () => {
+    const items = [
+      ...parseNewsRss(bingRss([bingItem('Daily Pakistan', 'Fog update: all other motorways open, NHMP says', 'All other motorways are open for traffic.', FRESH_A, 'a')]), 'bing'),
+      ...parseNewsRss(geoRss('All other motorways open amid fog', 'All other motorways are open for traffic.', FRESH_B), 'geo')
+    ];
+    expect(decideReportedFallback(items, NOW, 'r3').kind).toBe('uncertain');
+  });
+
+  it('schema rejects private fields and unlabelled/uncorroborated reported updates', () => {
+    const items = [
+      ...parseNewsRss(bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a')]), 'bing'),
+      ...parseNewsRss(geoRss('M-3 closed from Sheikhupura to Lahore amid fog, NHMP says', 'NHMP closed the section.', FRESH_B), 'geo')
+    ];
+    const decision = decideReportedFallback(items, NOW, 'run_schema');
+    if (decision.kind !== 'publish') throw new Error('expected publish');
+    const value = decision.value as unknown as Record<string, unknown>;
+    expect(validatePublicRoadConditions({ ...value, partyPhone: '0300' }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({ ...value, khataBalance: 5 }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({
+      ...value,
+      reportedSources: [{ name: 'Geo News', url: 'https://www.geo.tv/x', publishedAt: '2026-12-29T01:10:00.000Z', partyPhone: '0300' }]
+    }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({ ...value, headline: 'M-3 closed' }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({
+      ...value,
+      reportedSources: (value.reportedSources as unknown[]).slice(0, 1)
+    }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({ ...value, expiresAt: '2026-12-29T09:00:00.000Z' }, NOW).ok).toBe(false);
+    expect(validatePublicRoadConditions({ ...value, sourceType: 'official' }, NOW).ok).toBe(false);
+  });
+
+  it('NHMP 403 + corroborated reports publishes reported; single-source leaves stale + draft', async () => {
+    const corroboratedFetch = mockFetch({
+      'geo.tv': { text: geoRss('M-3 closed from Sheikhupura to Lahore amid fog, NHMP says', 'NHMP closed the section.', FRESH_B) },
+      'metar.vatsim.net': contextRoutes['metar.vatsim.net'],
+      'bing.com': { text: bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a')]) },
+      '130.nhmp.gov.pk': { status: 403, text: '<html>Access Denied</html>' }
+    });
+    const first = mockFirestore();
+    const outcome = await runRoadJob({ fetchFn: corroboratedFetch, firestore: first.client, now: NOW, jobRunId: 'run_fb' });
+    expect(outcome.outcome).toBe('published');
+    expect(outcome.headline).toMatch(/Reported \(not official\)/);
+    const published = first.docs.get('publicRoadConditions/current');
+    expect(published?.sourceType).toBe('reported');
+    expect(validatePublicRoadConditions(published, NOW).ok).toBe(true);
+    expect(first.docs.get('creatorMunshi/jobs/items/job_road_conditions')?.status).toBe('ready');
+
+    const singleFetch = mockFetch({
+      'geo.tv': { text: '<rss><channel><title>Geo News</title></channel></rss>' },
+      'metar.vatsim.net': contextRoutes['metar.vatsim.net'],
+      'bing.com': { text: bingRss([bingItem('Daily Pakistan', CLOSED_TITLE, CLOSED_DESC, FRESH_A, 'a')]) },
+      '130.nhmp.gov.pk': { status: 403, text: '<html>Access Denied</html>' }
+    });
+    const second = mockFirestore();
+    const blocked = await runRoadJob({ fetchFn: singleFetch, firestore: second.client, now: NOW, jobRunId: 'run_fb2' });
+    expect(blocked.outcome).toBe('source_failure_draft');
+    expect(second.writes.some((w) => w.path === 'publicRoadConditions/current')).toBe(false);
+    expect(second.writes.some((w) => w.path.startsWith('creatorMunshi/approvals/items/'))).toBe(true);
+    expect(blocked.detail).toContain('Single-source');
   });
 });

@@ -209,6 +209,16 @@ export function createAuditEntry(
 
 export type PublicRoadStatus = 'open' | 'partially_open' | 'closed' | 'heavy_vehicles_restricted' | 'unknown';
 
+/** 'official' = NHMP direct feed. 'reported' = corroborated news fallback
+ * (never official; headline must say so and point to NHMP 130). */
+export type PublicRoadSourceType = 'official' | 'reported';
+
+export interface ReportedRoadSource {
+  name: string;
+  url: string;
+  publishedAt: string;
+}
+
 export interface PublicRoadConditions {
   road: string;
   section: string;
@@ -223,13 +233,21 @@ export interface PublicRoadConditions {
   lastVerifiedAt: string;
   expiresAt: string;
   jobRunId: string;
+  /** Absent on pre-fallback documents; treat absent as 'official'. */
+  sourceType?: PublicRoadSourceType;
+  /** Required for reported updates; must carry the not-official warning. */
+  headline?: string;
+  /** Required (>=2 distinct publishers) for reported updates only. */
+  reportedSources?: ReportedRoadSource[];
 }
 
 export const PUBLIC_ROAD_FIELDS = [
   'road', 'section', 'direction', 'status', 'reason', 'heavyVehicleRestriction',
   'freightImpact', 'sourceName', 'sourceUrl', 'officialAt', 'lastVerifiedAt',
-  'expiresAt', 'jobRunId'
+  'expiresAt', 'jobRunId', 'sourceType', 'headline', 'reportedSources'
 ] as const;
+
+export const REPORTED_ROAD_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 
 const ROAD_STATUSES: PublicRoadStatus[] = ['open', 'partially_open', 'closed', 'heavy_vehicles_restricted', 'unknown'];
 export const ROAD_STALE_ACTIVE_MS = 90 * 60 * 1000;
@@ -273,6 +291,44 @@ export function validatePublicRoadConditions(input: unknown, now: Date = new Dat
     expiresAt: text('expiresAt'),
     jobRunId: text('jobRunId')
   };
+  const sourceTypeRaw = typeof record.sourceType === 'string' ? record.sourceType.trim() : '';
+  if (sourceTypeRaw) {
+    if (sourceTypeRaw === 'official' || sourceTypeRaw === 'reported') value.sourceType = sourceTypeRaw;
+    else errors.push(`Invalid sourceType: ${sourceTypeRaw}`);
+  }
+  const headline = text('headline', false);
+  if (headline) value.headline = headline;
+  if (record.reportedSources !== undefined) {
+    if (!Array.isArray(record.reportedSources)) {
+      errors.push('reportedSources must be an array.');
+    } else {
+      const sources: ReportedRoadSource[] = [];
+      for (const entry of record.reportedSources) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+          errors.push('Each reported source must be an object.');
+          continue;
+        }
+        const e = entry as Record<string, unknown>;
+        for (const key of Object.keys(e)) {
+          if (!['name', 'url', 'publishedAt'].includes(key)) {
+            errors.push(`Field not allowed in reported source: ${key}`);
+          }
+        }
+        const name = typeof e.name === 'string' ? e.name.trim().slice(0, 120) : '';
+        const url = typeof e.url === 'string' ? e.url.trim() : '';
+        const publishedAt = typeof e.publishedAt === 'string' ? e.publishedAt.trim() : '';
+        if (!name) errors.push('Reported source is missing its publisher name.');
+        try {
+          if (new URL(url).protocol !== 'https:') errors.push('Reported source url must be https.');
+        } catch {
+          errors.push('Reported source url must be a valid https URL.');
+        }
+        if (Number.isNaN(Date.parse(publishedAt))) errors.push('Reported source publishedAt must be an ISO time.');
+        sources.push({ name, url, publishedAt });
+      }
+      value.reportedSources = sources;
+    }
+  }
   if (!ROAD_STATUSES.includes(value.status)) errors.push(`Invalid status: ${value.status || '(empty)'}`);
   try {
     const url = new URL(value.sourceUrl);
@@ -292,6 +348,31 @@ export function validatePublicRoadConditions(input: unknown, now: Date = new Dat
   if (!Number.isNaN(expires) && !Number.isNaN(verified) && expires <= verified) {
     errors.push('expiresAt must be after lastVerifiedAt.');
   }
+  if (value.sourceType === 'reported') {
+    const sources = value.reportedSources || [];
+    const publishers = new Set(sources.map((src) => src.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()));
+    if (sources.length < 2 || publishers.size < 2) {
+      errors.push('Reported road update needs at least 2 distinct publishers.');
+    }
+    if (sources.length > 5) errors.push('Reported road update may list at most 5 sources.');
+    if (!value.headline || !/reported/i.test(value.headline) || !/not official/i.test(value.headline) || !/130/.test(value.headline)) {
+      errors.push('Reported headline must say reported, not official, and confirm NHMP 130.');
+    }
+    if (!Number.isNaN(verified)) {
+      for (const src of sources) {
+        const published = Date.parse(src.publishedAt);
+        if (!Number.isNaN(published) && (verified - published > REPORTED_ROAD_MAX_AGE_MS || published - verified > 15 * 60 * 1000)) {
+          errors.push('Reported sources must be fresh (within 3 hours of verification).');
+          break;
+        }
+      }
+      if (!Number.isNaN(expires) && expires - verified > REPORTED_ROAD_MAX_AGE_MS) {
+        errors.push('Reported road update must expire within 3 hours of verification.');
+      }
+    }
+  } else if (value.reportedSources && value.reportedSources.length > 0) {
+    errors.push('reportedSources are only allowed on reported road updates.');
+  }
   const activeEvent = value.status === 'closed' || value.status === 'partially_open' || value.status === 'heavy_vehicles_restricted';
   const stale = Number.isNaN(verified) || Number.isNaN(expires)
     ? true
@@ -305,7 +386,9 @@ export function isDuplicateRoadUpdate(
 ): boolean {
   if (!previous) return false;
   const core: Array<keyof PublicRoadConditions> = [
-    'road', 'section', 'direction', 'status', 'reason', 'heavyVehicleRestriction', 'sourceUrl', 'officialAt'
+    'road', 'section', 'direction', 'status', 'reason', 'heavyVehicleRestriction', 'sourceUrl', 'officialAt',
+    'sourceType', 'headline'
   ];
-  return core.every((key) => previous[key] === next[key]);
+  return core.every((key) => previous[key] === next[key])
+    && JSON.stringify(previous.reportedSources || []) === JSON.stringify(next.reportedSources || []);
 }

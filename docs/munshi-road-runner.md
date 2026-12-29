@@ -1,6 +1,11 @@
-# Munshi Road Runner — Phase 2A
+# Munshi Road Runner — Phase 2A + reported fallback
 
 Official NHMP road status for the public road page, with no daily editing.
+When the NHMP gateway blocks the runner (HTTP 403 from GitHub Actions,
+confirmed 29 Dec 2026), a free corroborated-news fallback can publish a
+clearly labelled **reported (not official)** update instead of leaving
+the page stale — see "Reported fallback" below. Munshi runs itself on
+the schedule; nobody checks or edits it daily.
 
 ## What it does
 
@@ -16,25 +21,94 @@ Official NHMP road status for the public road page, with no daily editing.
   Phase 1 public document `publicRoadConditions/current`
   (schema/allowlist in `src/munshi/foundation.ts`, mirrored in
   `firestore.rules`: public `get` only, no public list/write).
-- METAR visibility (OPFA/OPLA/OPMT) and Geo News headlines are fetched as
-  **context only** for the audit log / approval draft. They are labelled
-  fog-risk / news, never official closure, and never enter the public
-  document.
+- METAR visibility (OPFA/OPLA/OPMT) is fetched as **context only** for
+  the audit log / approval draft, labelled fog-risk, never official
+  closure, and never enters the public document. Geo News headlines are
+  context in the same way, and additionally one of the two reported-
+  fallback sources below.
 - Duplicate/no-change: if the same official update is already published
   and still fresh, the public document is not rewritten.
 - Stale: an active closure/restriction is stale 90 minutes after
   `lastVerifiedAt` (Phase 1 rule); `expiresAt` also caps freshness.
 - Fail-safe: unreadable/conflicting/incomplete NHMP data, or a source
-  failure (including the gateway answering non-JSON "Access Denied" to
-  some non-browser clients), **never** overwrites the public document with
-  a guess. The old document goes stale, the Munshi job is marked `error`,
-  an audit entry is written, and one Approval Desk draft per day/reason is
-  created under `creatorMunshi/approvals/items/`.
+  failure (including the gateway answering HTTP 403 / non-JSON "Access
+  Denied" to non-browser clients), first tries the reported fallback.
+  If that cannot corroborate, the public document is **never**
+  overwritten with a guess: the old document goes stale, the Munshi job
+  is marked `error`, an audit entry is written, and one Approval Desk
+  draft per day/reason is created under `creatorMunshi/approvals/items/`,
+  including why the fallback did not publish (single-source, stale, or
+  disagreeing reports).
 - Every run records job status (`creatorMunshi/jobs/items/job_road_conditions`:
   last run, last result, ready/error/paused) and an audit entry
   (`creatorMunshi/audit/items/`), so Munshi shows last run/status/source.
 - Owner pause wins: if Zahdan pauses the Road job in Munshi
   (`enabled=false` synced), scheduled runs skip publishing until re-enabled.
+
+## Reported fallback (free, no Gemini, no NHMP bypass)
+
+Runs only when NHMP direct fails or its data is uncertain. Sources, both
+free RSS, fetched by the runner itself:
+
+- **Bing News RSS** (`bing.com/news/search?q=...&format=rss`) for four
+  fixed queries (M-3, M-4, general closure, reopening). Each item's
+  publisher comes from `<News:Source>`; the real publisher URL is
+  unwrapped from Bing's redirect link. Note: Bing's RSS terms restrict
+  use to personal, non-commercial RSS aggregation — owner accepted this
+  free source for the fallback; keep the volume at the scheduled
+  3 runs/day and revisit if Bing objects or blocks.
+- **Geo News RSS** (`geo.tv/rss/1/1`, the existing advisory source in
+  `src/utils/motorwayAdvisory.ts`), counted as publisher "Geo News"
+  (a Geo item also seen via Bing counts once).
+
+Exact publish rules — all must hold, otherwise nothing is published:
+
+1. **>=2 independent publishers** (distinct publisher names; the same
+   publisher twice counts once) report the **same priority motorway**
+   (M-3/M-4/M-2/M-5/M-1/N-5), the **same named section** (e.g. "Lahore
+   to Sheikhupura", either direction, or explicit "entire motorway"),
+   and the **same status** (closed or open/reopened). A claim needs an
+   unambiguous closed/open verb in the same clause; mixed or negated
+   wording is ignored.
+2. Every corroborating report is **fresh: published <=3 hours** before
+   the run (and not future-dated). Stale reports are ignored.
+3. **No fresh opposing report** for the same motorway + section. Any
+   disagreement (closed vs open) blocks publishing either side.
+4. NHMP-attributed corroboration (reports naming NHMP / Motorway
+   Police) is preferred when several groups qualify; then M-3/M-4
+   priority, closed before open, newest first.
+5. **Open is never inferred from absence of news.** "All other
+   motorways open" never publishes an open status for a specific road
+   by itself; it is only quoted as extra context on a corroborated
+   closure when >=2 publishers explicitly said it.
+
+Published reported document (`publicRoadConditions/current`):
+
+- `sourceType: "reported"` (official NHMP documents carry
+  `sourceType: "official"`; pre-fallback documents have no field).
+- `headline`: "Reported (not official): M-3 closed, Lahore to
+  Sheikhupura (as reported) — confirm NHMP 130 before dispatch".
+  Schema validation rejects a reported update whose headline lacks
+  "reported", "not official", or "130".
+- `reportedSources`: 2-5 entries `{name, url, publishedAt}` — publisher
+  links and report times. `sourceName` lists the publishers with
+  "(not official NHMP)"; `sourceUrl` is the newest report;
+  `officialAt` carries the latest report time for reported updates.
+- `expiresAt` = oldest corroborating report + 3 hours, so a reported
+  update goes stale at most 3 hours after it was verified (the 90-minute
+  active-event stale rule also still applies). Schema validation
+  rejects reported sources older than 3 hours at verification and
+  expiry beyond 3 hours.
+- Private fields are still rejected everywhere, including inside
+  `reportedSources` entries. `firestore.rules` allowlist mirrors the
+  new fields and requires headline + 2-5 sources for reported writes
+  (shape only; freshness/distinctness are enforced by runner + schema
+  validation, and service-account writes bypass rules anyway).
+
+Known limits: news RSS often lags or repeats old stories, so many runs
+will correctly publish nothing and stay stale + draft. Section names
+must match across publishers after normalisation; differently-worded
+sections will not corroborate. That conservatism is intentional.
 
 ## Why GitHub Actions + service account (evidence, 29 Dec 2026)
 
@@ -76,17 +150,29 @@ Official NHMP road status for the public road page, with no daily editing.
 6. If the Road job was paused in Munshi, **enable it** there; otherwise the
    first scheduled run records it enabled.
 
-Until steps 1–4 are done the workflow either does not exist on the default
-branch or skips with a warning. **Auto-updates are not live yet.**
+Status after Phase 2A activation (29 Dec 2026): PR #23 merged, rules
+published, `FIREBASE_SERVICE_ACCOUNT_JSON` secret added, dry-run
+succeeded as a workflow but the NHMP gateway returned HTTP 403 to the
+GitHub runner, so official auto-updates are not live yet — the public
+document stayed unchanged/stale. For the reported-fallback PR, after
+merge Zahdan must additionally: (1) publish the updated
+`firestore.rules` (new `sourceType`/`headline`/`reportedSources`
+allowlist) in Firebase Console, keeping the old copy for rollback;
+(2) run the workflow once with dry run = true and read the outcome;
+(3) approve one real run (dry run = false) and check Munshi Jobs +
+the public document before trusting the schedule. Until that PR is
+merged and those steps are done: **Auto-updates are not live yet.**
 
 ## Known limit: NHMP gateway access
 
 On 29 Dec 2026 the gateway returned structured JSON to a browser fetch
-but an HTML "Access Denied" page to a direct curl from the build
-environment. GitHub-hosted runners may or may not be accepted. If they are
-blocked, every run fails safe (stale + Approval Desk draft + error status)
-and publishes nothing false; the fix then is an owner-approved alternate
-official source/route, not scraping around the block.
+but HTTP 403 / an HTML "Access Denied" page to non-browser clients,
+including the GitHub Actions runner. The runner does not scrape around
+the block. Instead it tries the reported fallback above; if that cannot
+corroborate, the run fails safe (stale + Approval Desk draft + error
+status) and publishes nothing false. If NHMP later accepts the runner,
+official data automatically wins again because NHMP is always tried
+first.
 
 ## Rollback
 

@@ -407,7 +407,8 @@ service cloud.firestore {
       return d.keys().hasOnly([
           'road', 'section', 'direction', 'status', 'reason',
           'heavyVehicleRestriction', 'freightImpact', 'sourceName', 'sourceUrl',
-          'officialAt', 'lastVerifiedAt', 'expiresAt', 'jobRunId'
+          'officialAt', 'lastVerifiedAt', 'expiresAt', 'jobRunId',
+          'sourceType', 'headline', 'reportedSources'
         ]) &&
         d.keys().hasAll([
           'road', 'section', 'status', 'sourceName', 'sourceUrl',
@@ -419,7 +420,18 @@ service cloud.firestore {
         d.sourceName is string && d.sourceName.size() > 0 &&
         d.sourceUrl is string && d.sourceUrl.matches('https://.*') &&
         d.officialAt is string && d.lastVerifiedAt is string &&
-        d.expiresAt is string && d.jobRunId is string && d.jobRunId.size() > 0;
+        d.expiresAt is string && d.jobRunId is string && d.jobRunId.size() > 0 &&
+        // Reported (news-fallback) updates: labelled, corroborated, never
+        // official. Absent sourceType = pre-fallback official document.
+        // Freshness/publisher distinctness is enforced by the runner and
+        // src/munshi/foundation.ts validation; rules enforce shape only
+        // (service-account writes bypass rules, owner writes do not).
+        (!('sourceType' in d) || d.sourceType in ['official', 'reported']) &&
+        (!('headline' in d) || (d.headline is string && d.headline.size() <= 600)) &&
+        (!('reportedSources' in d) ||
+          (d.reportedSources is list && d.reportedSources.size() >= 2 && d.reportedSources.size() <= 5)) &&
+        (!('sourceType' in d) || d.sourceType != 'reported' ||
+          ('headline' in d && 'reportedSources' in d));
     }
     match /publicRoadConditions/current {
       allow get: if true;
