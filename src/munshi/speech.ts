@@ -1,4 +1,5 @@
 import type { MunshiDetectedLang } from './types';
+import { pickTtsVoice } from './voice';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -148,11 +149,7 @@ export function speakText(text: string, lang: MunshiDetectedLang, onEnd?: () => 
     const utter = new SpeechSynthesisUtterance(clean);
     utter.lang = lang === 'ur' ? 'ur-PK' : 'en-PK';
     utter.rate = lang === 'ur' ? 0.96 : 1.02;
-    const voices = window.speechSynthesis.getVoices();
-    const targetPrefix = lang === 'ur' ? 'ur' : 'en';
-    const match =
-      voices.find((v) => v.lang.toLowerCase().startsWith(`${targetPrefix}-pk`)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix));
+    const match = pickTtsVoice(window.speechSynthesis.getVoices(), lang === 'ur' ? 'ur' : 'en');
     if (match) {
       utter.voice = match;
     }

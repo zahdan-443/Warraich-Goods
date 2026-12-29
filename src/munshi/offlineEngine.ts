@@ -9,6 +9,7 @@ import type {
   MunshiTask
 } from './types';
 import { estimateFreightRateFromHistory } from './rateHistory';
+import { parseSpokenAmount } from './voice';
 
 export function detectMunshiLang(text: string): MunshiDetectedLang {
   const s = String(text || '');
@@ -33,6 +34,8 @@ function extractPhone(text: string): string {
 }
 
 function extractAmount(text: string): number {
+  const spoken = parseSpokenAmount(text);
+  if (spoken > 0 && /(lakh|lac|hazar|hazaar|crore|karor|لاکھ|ہزار|کروڑ)/i.test(text)) return spoken;
   const m = text.match(/(?:rs\.?|pkr|rupees|روپے|کرایہ|kiraya|rate|fare|freight|amount|kharcha|خرچہ)\s*[:=-]?\s*([0-9][0-9,]{1,})/i);
   if (m) return Number(m[1].replace(/,/g, '')) || 0;
   const kMatch = text.match(/\b(\d+(?:\.\d+)?)\s*k\b/i);
@@ -371,7 +374,8 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   // 5. Freight rate estimation from past history
   if (
     /(rate|fare|freight|kiraya|کرایہ|ریٹ|estimate|kitna)/i.test(lower) &&
-    !/(bilty|بلٹی)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower) &&
+    !/(bilty|بلٹی|order|booking|آرڈر)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower) &&
+    !/(banao|create|make)\s+.*(bilty|order|booking|بلٹی|آرڈر)/i.test(lower) &&
     !/(notice|letter|circular|خط|نوٹس)/i.test(lower) &&
     !/(party\s*(contact|register|database|list|record|directory)|پارٹی\s*(رابطہ|رجسٹر|لسٹ|ریکارڈ))/i.test(lower)
   ) {
@@ -1009,6 +1013,43 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
+  // 15a. Voice lists: open orders / tasks / notes / overdue parties / road cache
+  const listReply = (title: string, rows: string[], empty: string) => ({
+    reply: rows.length ? `${title}\n${rows.join('\n')}` : empty,
+    detectedLang: lang, proposals: [], sourceTag: 'offline' as const, confident: true
+  });
+  if (/(open orders|orders batao|order list|کھلے آرڈر|آرڈرز بتاؤ)/i.test(lower)) {
+    const open = context.orders.filter((o) => !o._deleted && !['delivered','cancelled'].includes(o.status)).slice(0, 10);
+    return listReply(pick('Open orders (offline):','کھلے آرڈرز (آف لائن):','Open orders (offline):'),
+      open.map((o) => `• ${o.orderNo} [${o.status}] ${o.partyName} — ${o.origin} → ${o.destination}`),
+      pick('No open orders saved.','کوئی کھلا آرڈر محفوظ نہیں۔','Koi open order saved nahi.'));
+  }
+  if (/(tasks batao|reminders batao|kaam batao|یاددہانیاں بتاؤ|کام بتاؤ|open tasks)/i.test(lower)) {
+    const open = context.tasks.filter((t) => !t._deleted && t.status === 'open').slice(0, 10);
+    return listReply(pick('Open tasks/reminders (offline):','کھلے کام/یاددہانیاں (آف لائن):','Open tasks/reminders (offline):'),
+      open.map((t) => `• ${t.title}${t.dueAt ? ` (${t.dueAt.slice(0,16).replace('T',' ')})` : ''}`),
+      pick('No open tasks.','کوئی کھلا کام نہیں۔','Koi open task nahi.'));
+  }
+  if (/(notes batao|note list|نوٹس بتاؤ)/i.test(lower)) {
+    const rows = context.notes.filter((n) => !n._deleted).slice(0, 10);
+    return listReply(pick('Notes (offline):','نوٹس (آف لائن):','Notes (offline):'),
+      rows.map((n) => `• ${n.title}`), pick('No notes saved.','کوئی نوٹ محفوظ نہیں۔','Koi note saved nahi.'));
+  }
+  if (/(overdue part|party follow|follow up party|پارٹی فالو|overdue)/i.test(lower)) {
+    const rows = (context.partyContacts?.head || []).filter((c) => c.isOverdue || c.isReminderDue).slice(0, 10);
+    return listReply(pick('Party follow-up due (offline):','پارٹی فالو اپ واجب (آف لائن):','Party follow-up due (offline):'),
+      rows.map((c) => `• ${c.name} — ${c.fromCity} → ${c.toCity}, last freight PKR ${c.lastFreight.toLocaleString()}, ${c.daysSinceLastOrder} days`),
+      pick('No party follow-up is due in saved contacts.','محفوظ رابطوں میں کوئی فالو اپ واجب نہیں۔','Saved contacts mein koi follow-up due nahi.'));
+  }
+  if (/(road status|motorway|m-3|m-4|dhund|fog|موٹروے|دھند|سڑک)/i.test(lower) && /(batao|status|hal|haal|band|khuli|closed|open|بتاؤ|حال|بند|کھلی)/i.test(lower)) {
+    return {
+      reply: context.roadStatusText
+        ? `${context.roadStatusText}\n${pick('Confirm with NHMP 130 before dispatch.','روانگی سے پہلے NHMP 130 سے تصدیق کریں۔','Dispatch se pehle NHMP 130 se confirm karein.')}`
+        : pick('No cached road status on this device yet. Check the road page or call NHMP 130.','اس ڈیوائس پر سڑک کی محفوظ صورتحال نہیں۔ روڈ پیج دیکھیں یا NHMP 130 پر کال کریں۔','Is device par cached road status nahi. Road page dekhein ya NHMP 130 call karein.'),
+      detectedLang: lang, proposals: [], sourceTag: 'offline', confident: true
+    };
+  }
+
   // 14. Reminder / Task creation proposal
   if (/(remind|reminder|yaad|alert|alarm|یاد\s*دہانی|task|kaam|todo|کام)/i.test(lower) && !/(remember that|save to memory)/i.test(lower)) {
     const isReminder = /(remind|reminder|yaad|alert|alarm|یاد|baje|بجے|tomorrow|kal|کل)/i.test(lower);
@@ -1068,6 +1109,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       confident: true
     };
   }
+
 
   // 16. Cross-App Offline Search across Fleet, Khata, Memory, Tasks, Notes & Website Cache
   const tokens = lower
