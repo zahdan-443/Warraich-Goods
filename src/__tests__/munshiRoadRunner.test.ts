@@ -11,6 +11,7 @@ import {
   fetchWithRetry,
   mapAdvisoryStatus,
   parseNewsRss,
+  resolveRunnerAuth,
   runRoadJob,
   summariseGeoContext,
   summariseMetarContext,
@@ -285,12 +286,12 @@ describe('Munshi road runner fetch + orchestration (mocks, no live network)', ()
     expect(outcome.detail).toContain('would publish M-4 closed');
   });
 
-  it('workflow schedules 07:00/11:00/19:00 PKT and names only the activation secret', () => {
+  it('workflow schedules 07:00/11:00/19:00 PKT and logs in keylessly', () => {
     const root = path.resolve(__dirname, '../..');
     const workflow = fs.readFileSync(path.join(root, '.github/workflows/munshi-road-runner.yml'), 'utf8');
     expect(workflow).toContain("cron: '0 2,6,14 * * *'");
-    expect(workflow).toContain('secrets.FIREBASE_SERVICE_ACCOUNT_JSON');
-    expect(workflow).toContain('permissions:\n  contents: read');
+    expect(workflow).not.toContain('FIREBASE_SERVICE_ACCOUNT_JSON');
+    expect(workflow).toContain('permissions:\n  contents: read\n  id-token: write');
     const doc = fs.readFileSync(path.join(root, 'docs/munshi-road-runner.md'), 'utf8');
     expect(doc).toContain('Auto-updates are not live yet');
   });
@@ -447,5 +448,37 @@ describe('Munshi reported road fallback', () => {
     expect(second.writes.some((w) => w.path === 'publicRoadConditions/current')).toBe(false);
     expect(second.writes.some((w) => w.path.startsWith('creatorMunshi/approvals/items/'))).toBe(true);
     expect(blocked.detail).toContain('Single-source');
+  });
+});
+
+describe('keyless runner auth (Workload Identity, no JSON key)', () => {
+  it('accepts the short-lived WIF access token and defaults the project', () => {
+    expect(resolveRunnerAuth({ FIRESTORE_ACCESS_TOKEN: 'tok-123' })).toEqual({
+      projectId: 'warraich-goods',
+      accessToken: 'tok-123'
+    });
+    expect(resolveRunnerAuth({ GCP_ACCESS_TOKEN: 'tok-456', FIREBASE_PROJECT_ID: 'other-proj' })).toEqual({
+      projectId: 'other-proj',
+      accessToken: 'tok-456'
+    });
+  });
+
+  it('fails safe with setup guidance when no token is present', () => {
+    const auth = resolveRunnerAuth({});
+    expect('error' in auth && auth.error).toMatch(/Workload Identity Federation/);
+    expect('error' in auth && auth.error).toMatch(/GCP_WORKLOAD_IDENTITY_PROVIDER/);
+  });
+
+  it('workflow is keyless: OIDC permission, WIF auth, no JSON secret', () => {
+    const workflow = fs.readFileSync(
+      path.join(process.cwd(), '.github/workflows/munshi-road-runner.yml'),
+      'utf8'
+    );
+    expect(workflow).toContain('id-token: write');
+    expect(workflow).toContain('google-github-actions/auth@v2');
+    expect(workflow).toContain('vars.GCP_WORKLOAD_IDENTITY_PROVIDER');
+    expect(workflow).toContain('vars.GCP_SERVICE_ACCOUNT');
+    expect(workflow).not.toContain('FIREBASE_SERVICE_ACCOUNT_JSON');
+    expect(workflow).not.toContain('secrets.FIREBASE_SERVICE_ACCOUNT');
   });
 });

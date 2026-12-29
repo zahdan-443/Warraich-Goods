@@ -1,12 +1,17 @@
 name: Munshi Road Runner (NHMP)
 
-# Phase 2A: official NHMP road status -> publicRoadConditions/current.
+# Official NHMP road status -> publicRoadConditions/current, with the
+# free corroborated reported fallback when NHMP blocks the runner.
 # 02:00 / 06:00 / 14:00 UTC = 07:00 / 11:00 / 19:00 PKT.
-# Scheduled workflows only run from the default branch, so this becomes
-# active only after the Phase 2A PR is merged AND the
-# FIREBASE_SERVICE_ACCOUNT_JSON repository secret is added by Zahdan.
-# See docs/munshi-road-runner.md. No secret = job skips with a warning,
-# it never publishes anything.
+#
+# Keyless login: GitHub OIDC -> Google Workload Identity Federation ->
+# short-lived access token for the munshi-road-runner service account.
+# No service-account JSON key exists or is needed. Required repository
+# variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<num>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT             munshi-road-runner@warraich-goods.iam.gserviceaccount.com
+# See docs/munshi-road-runner.md. Until the variables are set, real runs
+# skip with a warning and publish nothing; dry runs always work.
 
 on:
   schedule:
@@ -20,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: munshi-road-runner
@@ -31,7 +37,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
       FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
     steps:
       - name: Checkout Source Code
@@ -45,13 +50,28 @@ jobs:
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
 
+      - name: Authenticate to Google Cloud (keyless, Workload Identity)
+        id: auth
+        if: >-
+          vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+          vars.GCP_SERVICE_ACCOUNT != '' &&
+          (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: 'access_token'
+          access_token_scopes: 'https://www.googleapis.com/auth/datastore'
+
       - name: Run road job
+        env:
+          FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             echo "Manual dry run: fetching NHMP, writing nothing."
             npx tsx scripts/munshi-road-runner.ts --dry-run
-          elif [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::warning::FIREBASE_SERVICE_ACCOUNT_JSON secret is not set yet. Scheduler is NOT active and nothing was published. See docs/munshi-road-runner.md."
+          elif [ -z "$FIRESTORE_ACCESS_TOKEN" ]; then
+            echo "::warning::Workload Identity variables are not set yet (GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_SERVICE_ACCOUNT). Scheduler is NOT active and nothing was published. See docs/munshi-road-runner.md."
           else
             npx tsx scripts/munshi-road-runner.ts
           fi

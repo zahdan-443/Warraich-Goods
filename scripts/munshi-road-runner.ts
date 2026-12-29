@@ -6,7 +6,8 @@
 // public https://nhmp.gov.pk/travel-advisory page itself loads), maps it
 // deterministically (no Gemini) onto the Phase 1 public road schema, and
 // writes publicRoadConditions/current through the Firestore REST API using
-// a service-account secret. METAR visibility and Geo News headlines are
+// a short-lived access token obtained keylessly via GitHub OIDC +
+// Google Workload Identity Federation (no service-account JSON key). METAR visibility and Geo News headlines are
 // context for the audit log / approval draft only — never official status,
 // and never written into the public document (its schema has no such field).
 //
@@ -20,7 +21,7 @@
 // audit entry is written, and an Approval Desk draft is created. Open is
 // never inferred from absence of news. No Gemini, no bypassing the NHMP
 // gateway block. See docs/munshi-road-runner.md.
-import { createHash, createSign } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
   DEFAULT_MUNSHI_JOBS,
@@ -771,48 +772,33 @@ export async function fetchReportedFallback(
 }
 
 // ---------------------------------------------------------------------------
-// Firestore REST (service account, no extra dependency)
+// Firestore REST (keyless: GitHub OIDC -> Workload Identity Federation)
 // ---------------------------------------------------------------------------
+//
+// The workflow authenticates with google-github-actions/auth using
+// Workload Identity Federation and passes the resulting short-lived
+// access token as FIRESTORE_ACCESS_TOKEN. There is no service-account
+// JSON key anywhere: nothing to download, paste, leak, or rotate.
+// Dry runs need no credentials at all and write nothing.
 
-export interface ServiceAccount {
-  client_email: string;
-  private_key: string;
-  project_id?: string;
+export interface RunnerAuth {
+  projectId: string;
+  accessToken: string;
 }
 
-function base64Url(input: string | Buffer): string {
-  return Buffer.from(input).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export async function getFirestoreAccessToken(
-  account: ServiceAccount,
-  fetchFn: FetchFn,
-  now: Date = new Date()
-): Promise<string> {
-  const iat = Math.floor(now.getTime() / 1000);
-  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claims = base64Url(JSON.stringify({
-    iss: account.client_email,
-    scope: 'https://www.googleapis.com/auth/datastore',
-    aud: 'https://oauth2.googleapis.com/token',
-    iat,
-    exp: iat + 3600
-  }));
-  const signer = createSign('RSA-SHA256');
-  signer.update(`${header}.${claims}`);
-  const signature = base64Url(signer.sign(account.private_key));
-  const result = await fetchFn('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: `${header}.${claims}.${signature}`
-    }).toString()
-  });
-  if (!result.ok) throw new Error(`Firestore token exchange failed with HTTP ${result.status}.`);
-  const parsed = JSON.parse(result.text) as { access_token?: string };
-  if (!parsed.access_token) throw new Error('Firestore token exchange returned no access token.');
-  return parsed.access_token;
+export function resolveRunnerAuth(env: Record<string, string | undefined>): RunnerAuth | { error: string } {
+  const accessToken = (env.FIRESTORE_ACCESS_TOKEN || env.GCP_ACCESS_TOKEN || '').trim();
+  if (!accessToken) {
+    return {
+      error:
+        'No Firestore access token. The workflow must authenticate keylessly via Workload Identity Federation ' +
+        '(vars.GCP_WORKLOAD_IDENTITY_PROVIDER + vars.GCP_SERVICE_ACCOUNT). See docs/munshi-road-runner.md — ' +
+        'scheduler is not active until that trust is configured.'
+    };
+  }
+  const projectId = (env.FIREBASE_PROJECT_ID || 'warraich-goods').trim();
+  if (!projectId) return { error: 'FIREBASE_PROJECT_ID is empty.' };
+  return { projectId, accessToken };
 }
 
 type FirestoreValue =
@@ -1099,28 +1085,13 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(outcome, null, 2));
     return;
   }
-  const secretJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!secretJson) {
-    console.error('FIREBASE_SERVICE_ACCOUNT_JSON secret is not set. See docs/munshi-road-runner.md — scheduler is not active until Zahdan adds it.');
+  const auth = resolveRunnerAuth(process.env);
+  if ('error' in auth) {
+    console.error(auth.error);
     process.exitCode = 1;
     return;
   }
-  let account: ServiceAccount;
-  try {
-    account = JSON.parse(secretJson) as ServiceAccount;
-  } catch {
-    console.error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.');
-    process.exitCode = 1;
-    return;
-  }
-  const projectId = process.env.FIREBASE_PROJECT_ID || account.project_id;
-  if (!projectId || !account.client_email || !account.private_key) {
-    console.error('Service account JSON is missing project_id / client_email / private_key.');
-    process.exitCode = 1;
-    return;
-  }
-  const token = await getFirestoreAccessToken(account, defaultFetch);
-  const firestore = createFirestoreClient(projectId, token, defaultFetch);
+  const firestore = createFirestoreClient(auth.projectId, auth.accessToken, defaultFetch);
   const outcome = await runRoadJob({ firestore, apiBase });
   console.log(JSON.stringify(outcome, null, 2));
   // Handled source failures already produced a draft + audit + error job
