@@ -11,6 +11,8 @@ import {
   Trash2
 } from 'lucide-react';
 import type { BiltyRecord, Language } from '../../types';
+import type { MunshiApprovalItem, MunshiAuditEntry, MunshiJob } from '../../munshi/foundation';
+import { FoundationPanels } from './FoundationPanels';
 import type {
   MunshiBriefing,
   MunshiDeskSubTab,
@@ -28,6 +30,11 @@ interface DeskPanelsProps {
   tasks: MunshiTask[];
   notes: MunshiNote[];
   briefings: MunshiBriefing[];
+  jobs: MunshiJob[];
+  approvals: MunshiApprovalItem[];
+  audit: MunshiAuditEntry[];
+  onToggleJob: (job: MunshiJob) => void;
+  onApprovalAction: (item: MunshiApprovalItem, action: 'approve' | 'reject' | 'edit', editedBody?: string) => void;
   pendingOutboxCount: number;
   lastSyncTime: string | null;
   syncing: boolean;
@@ -59,6 +66,11 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   tasks,
   notes,
   briefings,
+  jobs,
+  approvals,
+  audit,
+  onToggleJob,
+  onApprovalAction,
   pendingOutboxCount,
   lastSyncTime,
   syncing,
@@ -123,7 +135,8 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
           { id: 'orders', label: isUr ? `آرڈرز (${orders.length})` : `Orders (${orders.length})` },
           { id: 'tasks', label: isUr ? `کام و یاددہانی (${tasks.filter((t) => t.status === 'open').length})` : `Tasks & Alerts (${tasks.filter((t) => t.status === 'open').length})` },
           { id: 'notes', label: isUr ? `نوٹس (${notes.length})` : `Notes (${notes.length})` },
-          { id: 'briefings', label: isUr ? 'بریفنگ و سنک' : 'Briefings & Sync' }
+          { id: 'briefings', label: isUr ? 'بریفنگ و سنک' : 'Briefings & Sync' },
+          { id: 'jobs', label: isUr ? `کام و منظوری (${approvals.filter((a) => a.status === 'pending').length})` : `Jobs & Approvals (${approvals.filter((a) => a.status === 'pending').length})` }
         ] as Array<{ id: MunshiDeskSubTab; label: string }>).map((item) => {
           const active = subTab === item.id;
           return (
@@ -618,6 +631,9 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
             </div>
           )}
         </div>
+      )}
+      {subTab === 'jobs' && (
+        <FoundationPanels lang={lang} jobs={jobs} approvals={approvals} audit={audit} onToggleJob={onToggleJob} onApprovalAction={onApprovalAction} />
       )}
     </div>
   );

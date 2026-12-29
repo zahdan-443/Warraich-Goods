@@ -34,6 +34,8 @@ import {
   DEFAULT_PROMPT_TEMPLATES,
   DEFAULT_WEBSITE_SNAPSHOTS
 } from './defaults';
+import { DEFAULT_MUNSHI_JOBS } from './foundation';
+import type { MunshiApprovalItem, MunshiAuditEntry, MunshiJob } from './foundation';
 import type {
   BuildContextInput,
   MunshiBranchDriverSummary,
@@ -69,6 +71,9 @@ const KEYS = {
   prompts: `${PREFIX}prompts`,
   canvas: `${PREFIX}canvas`,
   websites: `${PREFIX}websites`,
+  jobs: `${PREFIX}jobs`,
+  approvals: `${PREFIX}approvals`,
+  audit: `${PREFIX}audit`,
   routingMode: `${PREFIX}routing_mode`,
   outbox: `${PREFIX}outbox`,
   lastSync: `${PREFIX}last_sync`
@@ -516,6 +521,66 @@ export function upsertMunshiWebsiteSnapshot(snapshot: MunshiWebsiteSnapshot): Mu
 }
 
 // ---------------------------------------------------------------------------
+// Phase 1 Foundation: Jobs registry, Approval Desk, Audit log
+// (private creator data — synced only under creatorMunshi, never public)
+// ---------------------------------------------------------------------------
+
+export function loadMunshiJobs(includeDeleted = false): MunshiJob[] {
+  const stored = readJsonArray<MunshiJob>(KEYS.jobs);
+  const byId = new Map<string, MunshiJob>();
+  for (const job of DEFAULT_MUNSHI_JOBS) byId.set(job.id, job);
+  for (const item of stored) {
+    if (!item?.id) continue;
+    const base = byId.get(item.id);
+    // Defaults own name/schedule/permission; stored copy owns owner state.
+    byId.set(item.id, base ? { ...base, enabled: item.enabled, status: item.status, lastRunAt: item.lastRunAt, lastResult: item.lastResult, updatedAt: item.updatedAt, _deleted: item._deleted } : item);
+  }
+  const merged = Array.from(byId.values());
+  return includeDeleted ? merged : activeOnly(merged);
+}
+
+export function upsertMunshiJob(job: MunshiJob): MunshiJob {
+  const now = new Date().toISOString();
+  const next: MunshiJob = { ...job, updatedAt: now };
+  const all = readJsonArray<MunshiJob>(KEYS.jobs).filter((j) => j.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.jobs, all.slice(0, 50));
+  enqueueOutbox('jobs', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function loadMunshiApprovals(includeDeleted = false): MunshiApprovalItem[] {
+  const list = readJsonArray<MunshiApprovalItem>(KEYS.approvals);
+  return (includeDeleted ? list : activeOnly(list)).sort((a, b) => {
+    if ((a.status === 'pending') !== (b.status === 'pending')) return a.status === 'pending' ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function upsertMunshiApproval(item: MunshiApprovalItem): MunshiApprovalItem {
+  const now = new Date().toISOString();
+  const next: MunshiApprovalItem = { ...item, title: String(item.title || '').slice(0, 200), body: String(item.body || '').slice(0, 8000), updatedAt: now };
+  const all = loadMunshiApprovals(true).filter((a) => a.id !== next.id);
+  all.unshift(next);
+  writeJsonArray(KEYS.approvals, all.slice(0, 200));
+  enqueueOutbox('approvals', next.id, next as unknown as Record<string, unknown>);
+  return next;
+}
+
+export function loadMunshiAudit(includeDeleted = false): MunshiAuditEntry[] {
+  const list = readJsonArray<MunshiAuditEntry>(KEYS.audit);
+  return (includeDeleted ? list : activeOnly(list)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function appendMunshiAudit(entry: MunshiAuditEntry): MunshiAuditEntry {
+  const all = loadMunshiAudit(true).filter((a) => a.id !== entry.id);
+  all.unshift(entry);
+  writeJsonArray(KEYS.audit, all.slice(0, 500));
+  enqueueOutbox('audit', entry.id, entry as unknown as Record<string, unknown>);
+  return entry;
+}
+
+// ---------------------------------------------------------------------------
 // Bidirectional Cloud Sync (strictly Creator-only: creatorMunshi/{col}/items/{id})
 // ---------------------------------------------------------------------------
 
@@ -594,7 +659,10 @@ export async function syncMunshiWithCloud(): Promise<MunshiSyncResult> {
       { name: 'gems', key: KEYS.gems, maxKeep: 80 },
       { name: 'prompts', key: KEYS.prompts, maxKeep: 120 },
       { name: 'canvas', key: KEYS.canvas, maxKeep: 80 },
-      { name: 'websites', key: KEYS.websites, maxKeep: 10 }
+      { name: 'websites', key: KEYS.websites, maxKeep: 10 },
+      { name: 'jobs', key: KEYS.jobs, maxKeep: 50 },
+      { name: 'approvals', key: KEYS.approvals, maxKeep: 200 },
+      { name: 'audit', key: KEYS.audit, maxKeep: 500 }
     ];
 
     try {
@@ -658,7 +726,10 @@ export function exportMunshiBackupJson(): string {
     prompts: loadMunshiPrompts(true),
     canvas: loadMunshiCanvasDocs(true),
     websites: loadMunshiWebsiteSnapshots(),
-    briefings: loadMunshiBriefings(true)
+    briefings: loadMunshiBriefings(true),
+    jobs: loadMunshiJobs(true),
+    approvals: loadMunshiApprovals(true),
+    audit: loadMunshiAudit(true)
   };
   return JSON.stringify(payload, null, 2);
 }

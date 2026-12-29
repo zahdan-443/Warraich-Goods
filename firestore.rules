@@ -398,6 +398,39 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    // Public road conditions (Phase 1 foundation): one public document only.
+    // Public get for the website; no public list/write. Owner (or backend
+    // Admin SDK, which bypasses rules) writes. Schema allowlist mirrors
+    // src/munshi/foundation.ts PUBLIC_ROAD_FIELDS — no private Munshi fields.
+    function isValidPublicRoadConditions() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'road', 'section', 'direction', 'status', 'reason',
+          'heavyVehicleRestriction', 'freightImpact', 'sourceName', 'sourceUrl',
+          'officialAt', 'lastVerifiedAt', 'expiresAt', 'jobRunId'
+        ]) &&
+        d.keys().hasAll([
+          'road', 'section', 'status', 'sourceName', 'sourceUrl',
+          'officialAt', 'lastVerifiedAt', 'expiresAt', 'jobRunId'
+        ]) &&
+        d.road is string && d.road.size() > 0 && d.road.size() <= 600 &&
+        d.section is string && d.section.size() > 0 && d.section.size() <= 600 &&
+        d.status in ['open', 'partially_open', 'closed', 'heavy_vehicles_restricted', 'unknown'] &&
+        d.sourceName is string && d.sourceName.size() > 0 &&
+        d.sourceUrl is string && d.sourceUrl.matches('https://.*') &&
+        d.officialAt is string && d.lastVerifiedAt is string &&
+        d.expiresAt is string && d.jobRunId is string && d.jobRunId.size() > 0;
+    }
+    match /publicRoadConditions/current {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isOwner() && isValidPublicRoadConditions();
+      allow delete: if isOwner();
+    }
+    match /publicRoadConditions/{docId} {
+      allow read, write: if false;
+    }
+
     // Explicitly DENY top-level private bilties (branch bilties live under branches/{branchId}/bilties)
     match /bilties/{biltyId} {
       allow read, write: if false;
