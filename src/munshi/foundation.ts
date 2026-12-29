@@ -1,7 +1,8 @@
-// Munshi Phase 1 foundation: jobs registry, approval desk, audit log and
-// the public road-conditions schema. Pure logic only — no network, no
-// scheduler runner yet (Phase 2). Private Munshi data never enters the
-// public road document; validation below enforces an allowlist.
+// Munshi foundation: jobs registry, approval desk, audit log and the
+// public road-conditions schema. Pure logic only. Phase 2A adds the road
+// runner in scripts/munshi-road-runner.ts (GitHub Actions schedule);
+// private Munshi data never enters the public road document, and the
+// validation below enforces an allowlist.
 
 export type MunshiPermissionLevel = 'green' | 'yellow' | 'red';
 export type MunshiJobStatus = 'foundation' | 'paused' | 'ready' | 'running' | 'error';
@@ -65,13 +66,13 @@ export const DEFAULT_MUNSHI_JOBS: MunshiJob[] = [
     id: 'job_road_conditions',
     nameEn: 'Road Conditions Publisher',
     nameUr: 'سڑک کی صورتحال',
-    descriptionEn: 'Checks official NHMP status and prepares the public road update. Runner starts in Phase 2 — not auto-running yet.',
-    descriptionUr: 'سرکاری NHMP صورتحال چیک کر کے عوامی اپڈیٹ تیار کرے گا۔ رنر فیز 2 میں شروع ہوگا — ابھی خودکار نہیں۔',
+    descriptionEn: 'Checks official NHMP status (M-3/M-4 first) and publishes the public road update. Runner code is ready; it auto-runs only after merge, Firebase rules publish and the GitHub secret are done — see docs/munshi-road-runner.md.',
+    descriptionUr: 'سرکاری NHMP صورتحال (پہلے M-3/M-4) چیک کر کے عوامی اپڈیٹ شائع کرے گا۔ رنر تیار ہے؛ خودکار صرف مرج، Firebase رولز اور GitHub سیکرٹ کے بعد چلے گا۔',
     schedulePkt: ['07:00', '11:00', '19:00'],
     enabled: false,
     permission: 'green',
-    status: 'foundation',
-    runnerReady: false,
+    status: 'paused',
+    runnerReady: true,
     createdAt: FOUNDATION_TS,
     updatedAt: FOUNDATION_TS
   },

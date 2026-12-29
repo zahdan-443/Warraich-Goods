@@ -21,7 +21,9 @@
     "cap:sync": "VITE_STORE_BUILD=true npm run build && cap sync android && node scripts/sync-android-assets.js",
     "build:apk": "npm run cap:sync && gradle -p android assembleStoreDebug",
     "build:apk:release": "npm run cap:sync && gradle -p android assembleStoreRelease",
-    "verify:store": "VITE_STORE_BUILD=true npm run build && node scripts/verify-khata-release.mjs"
+    "verify:store": "VITE_STORE_BUILD=true npm run build && node scripts/verify-khata-release.mjs",
+    "road:runner": "tsx scripts/munshi-road-runner.ts",
+    "road:dry-run": "tsx scripts/munshi-road-runner.ts --dry-run"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.2",

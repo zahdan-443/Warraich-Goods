@@ -1957,7 +1957,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   audit={audit}
                   onToggleJob={(job) => {
                     const next = upsertMunshiJob({ ...job, enabled: !job.enabled, status: !job.enabled ? (job.runnerReady ? 'ready' : 'foundation') : 'paused' });
-                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: next.enabled ? 'job_enabled' : 'job_paused', relatedId: next.id, result: 'ok', detail: `${next.nameEn} ${next.enabled ? 'enabled (runner Phase 2)' : 'paused'} by owner.` }, createMunshiId('audit')));
+                    appendMunshiAudit(createAuditEntry({ actor: 'owner', action: next.enabled ? 'job_enabled' : 'job_paused', relatedId: next.id, result: 'ok', detail: `${next.nameEn} ${next.enabled ? 'enabled' : 'paused'} by owner.${next.id === 'job_road_conditions' && next.enabled ? ' Road runner still needs merge + Firebase rules + GitHub secret before it auto-runs.' : ''}` }, createMunshiId('audit')));
                     refreshLocalState();
                   }}
                   onApprovalAction={(item, action, editedBody) => {
