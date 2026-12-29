@@ -110,7 +110,7 @@ will correctly publish nothing and stay stale + draft. Section names
 must match across publishers after normalisation; differently-worded
 sections will not corroborate. That conservatism is intentional.
 
-## Why GitHub Actions + service account (evidence, 29 Dec 2026)
+## Why GitHub Actions + keyless login (evidence, 29 Dec 2026)
 
 - No scheduled workflow existed; CI/deploy/APK workflows only.
 - Express server exists (`server.ts`, Munshi routes) and CORS allows
@@ -120,48 +120,59 @@ sections will not corroborate. That conservatism is intentional.
 - Firebase project is `warraich-goods` (per `AGENTS.md`); no
   `firebase.json`/functions/scheduled-functions setup in the repo, and no
   evidence of a billing plan suitable for scheduled Cloud Functions.
-- Therefore: free GitHub Actions schedule + Firestore REST with a
-  service-account secret. No new dependency, no paid service.
+- Therefore: free GitHub Actions schedule + Firestore REST. Login is
+  **keyless**: GitHub OIDC -> Google Workload Identity Federation ->
+  short-lived access token for the dedicated `munshi-road-runner`
+  service account (Cloud Datastore User only). No service-account JSON
+  key is created, downloaded, pasted, or stored anywhere. (The earlier
+  JSON-secret attempt failed on 29 Dec 2026 because only part of the
+  key was pasted; keyless login removes that whole failure class.)
 
-## Activation — Zahdan's steps (nothing is live until all are done)
+## Activation — keyless trust setup (nothing is live until all are done)
 
-1. **Merge** the Phase 2A PR (scheduled workflows only run from the
-   default branch).
-2. **Publish Firestore rules**: Firebase Console → Firestore Database →
-   Rules → paste the repo `firestore.rules` (keep the old rules copy for
-   rollback) → Publish. This includes Phase 1 `publicRoadConditions/current`
-   public-get-only. (Admin/service-account writes bypass rules, but the
-   website's public read needs this publish.)
-3. **Create a dedicated service account**: Google Cloud Console → IAM &
-   Admin → Service Accounts → Create (e.g. `munshi-road-runner`) → grant
-   the minimum Firestore write role available (Cloud Datastore User).
-   Note honestly: that role can write Firestore data beyond the road
-   document; keep the key only in the GitHub secret, never in code/chat,
-   and rotate/delete it if ever exposed. Create a JSON key.
-4. **Add the GitHub secret**: repo → Settings → Secrets and variables →
-   Actions → New repository secret named exactly
-   `FIREBASE_SERVICE_ACCOUNT_JSON`, value = the whole JSON key file.
-   Optional: `FIREBASE_PROJECT_ID` is not needed (project id is read from
-   the key; the workflow also passes the existing
-   `VITE_FIREBASE_PROJECT_ID` secret if set).
-5. **Test safely**: Actions → "Munshi Road Runner (NHMP)" → Run workflow
-   with dry run = true (fetches NHMP, writes nothing). Then run once with
-   dry run = false and check Munshi Jobs last result + the public document.
-6. If the Road job was paused in Munshi, **enable it** there; otherwise the
-   first scheduled run records it enabled.
+1. **Merge** this PR (scheduled workflows only run from the default
+   branch). Firestore rules with the reported-fallback allowlist were
+   already published live on 29 Dec 2026.
+2. **Google Cloud** (project `warraich-goods`, IAM & Admin -> Workload
+   Identity Federation): create pool `github` and OIDC provider
+   `github-actions` with issuer `https://token.actions.githubusercontent.com`,
+   attribute mapping `google.subject=assertion.sub` and
+   `attribute.repository=assertion.repository`, and attribute condition
+   `assertion.repository == 'zahdan-443/Warraich-Goods'` so only this
+   repository can use the trust.
+3. **Service account impersonation**: grant
+   `roles/iam.workloadIdentityUser` on
+   `munshi-road-runner@warraich-goods.iam.gserviceaccount.com` to
+   principalSet
+   `principalSet://iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/attribute.repository/zahdan-443/Warraich-Goods`.
+   The service account keeps only its existing Cloud Datastore User
+   role. Note honestly: that role can write Firestore data beyond the
+   road document; the trust condition above is what limits who can act
+   as it.
+4. **GitHub repository variables** (Settings -> Secrets and variables
+   -> Actions -> **Variables**, not secrets):
+   - `GCP_WORKLOAD_IDENTITY_PROVIDER` =
+     `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-actions`
+   - `GCP_SERVICE_ACCOUNT` =
+     `munshi-road-runner@warraich-goods.iam.gserviceaccount.com`
+5. **Test safely**: Actions -> "Munshi Road Runner (NHMP)" -> Run
+   workflow with dry run = true (fetches NHMP, writes nothing, needs no
+   credentials). Then run once with dry run = false and check Munshi
+   Jobs last result + the public document + the live road page.
+6. If the Road job was paused in Munshi, **enable it** there; otherwise
+   the first scheduled run records it enabled.
+7. **Clean up the old key**: after the first verified real run, delete
+   the `FIREBASE_SERVICE_ACCOUNT_JSON` GitHub secret and delete the
+   JSON key(s) on the `munshi-road-runner` service account in Google
+   Cloud, so no downloadable credential remains.
 
-Status after Phase 2A activation (29 Dec 2026): PR #23 merged, rules
-published, `FIREBASE_SERVICE_ACCOUNT_JSON` secret added, dry-run
-succeeded as a workflow but the NHMP gateway returned HTTP 403 to the
-GitHub runner, so official auto-updates are not live yet — the public
-document stayed unchanged/stale. For the reported-fallback PR, after
-merge Zahdan must additionally: (1) publish the updated
-`firestore.rules` (new `sourceType`/`headline`/`reportedSources`
-allowlist) in Firebase Console, keeping the old copy for rollback;
-(2) run the workflow once with dry run = true and read the outcome;
-(3) approve one real run (dry run = false) and check Munshi Jobs +
-the public document before trusting the schedule. Until that PR is
-merged and those steps are done: **Auto-updates are not live yet.**
+Status (29 Dec 2026): PR #23 + reported-fallback PR #24 + website
+PR #8 merged/deployed; updated rules published; dry-runs pass
+fail-safe (NHMP 403, stale news ignored, nothing false published);
+the one approved real run failed on the malformed JSON secret and
+wrote nothing. Until this keyless PR is merged, the trust above is
+configured, and one real run is verified: **Auto-updates are not live yet.** The schedule itself (07:00/11:00/19:00 PKT) is already on the
+default branch and skips with a warning while credentials are absent.
 
 ## Known limit: NHMP gateway access
 
@@ -177,7 +188,7 @@ first.
 ## Rollback
 
 - Pause the Road job in Munshi, or disable the workflow in GitHub Actions,
-  or delete the `FIREBASE_SERVICE_ACCOUNT_JSON` secret — any one stops
-  publishing. The public document then simply goes stale.
+  or remove the `GCP_WORKLOAD_IDENTITY_PROVIDER` variable / disable
+  the Workload Identity provider — any one stops publishing. The public document then simply goes stale.
 - Revert the PR merge to remove runner code/workflow. Firestore rules can
   be re-published from the saved old copy.
