@@ -1,9 +1,27 @@
-name: Munshi road runner
+name: Munshi Road Runner (NHMP)
+
+# Official NHMP road status -> publicRoadConditions/current, with the
+# free corroborated reported fallback when NHMP blocks the runner.
+# 02:00 / 06:00 / 14:00 UTC = 07:00 / 11:00 / 19:00 PKT.
+#
+# Keyless login: GitHub OIDC -> Google Workload Identity Federation ->
+# short-lived access token for the munshi-road-runner service account.
+# No service-account JSON key exists or is needed. Required repository
+# variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<num>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT             munshi-road-runner@warraich-goods.iam.gserviceaccount.com
+# See docs/munshi-road-runner.md. Until the variables are set, real runs
+# skip with a warning and publish nothing; dry runs always work.
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: '0 2,6,14 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only (fetch NHMP, write nothing)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -14,21 +32,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  run:
-    runs-on: ubuntu-latest
+  road-runner:
+    name: NHMP road conditions publish
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout Source Code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - id: auth
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Authenticate to Google Cloud (keyless, Workload Identity)
+        id: auth
+        if: >-
+          vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+          vars.GCP_SERVICE_ACCOUNT != '' &&
+          (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-      - run: npm run munshi:road-runner
+          token_format: 'access_token'
+          access_token_scopes: 'https://www.googleapis.com/auth/datastore'
+
+      - name: Run road job
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
+          FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Manual dry run: fetching NHMP, writing nothing."
+            npx tsx scripts/munshi-road-runner.ts --dry-run
+          elif [ -z "$FIRESTORE_ACCESS_TOKEN" ]; then
+            echo "::warning::Workload Identity variables are not set yet (GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_SERVICE_ACCOUNT). Scheduler is NOT active and nothing was published. See docs/munshi-road-runner.md."
+          else
+            npx tsx scripts/munshi-road-runner.ts
+          fi
