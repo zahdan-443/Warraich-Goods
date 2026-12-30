@@ -1752,8 +1752,13 @@ export async function autoReconcileAllLocalToCloud(
   if (!isOnline || !db) return { synced: false, count: 0 };
 
   const user = auth.currentUser;
-  const uid = targetUid || user?.uid;
+  // PR33: never trust a caller-supplied uid. A stale currentUid (guest-era
+  // or previous account) made every users/{staleUid}/* read/write
+  // permission-denied under correct rules; routes is last in the loop, so
+  // its error overwrote the rest and looked routes-only. Auth uid wins.
+  const uid = user?.uid;
   if (!uid) return { synced: false, count: 0 };
+  void targetUid;
 
   const scopeLockKey = getActiveSyncScopeKey(uid);
   const existingInFlight = activeReconcilePromises.get(scopeLockKey);
@@ -2392,7 +2397,8 @@ export async function migrateHeadOfficeToBranchesHead(
   error?: string;
 }> {
   const user = auth.currentUser;
-  const uid = targetUid || user?.uid;
+  const uid = user?.uid; // PR33: auth uid only, never caller-supplied
+  void targetUid;
   if (!uid || !db || !verifyEmailVerifiedOwner(user)) {
     return {
       migrated: false,

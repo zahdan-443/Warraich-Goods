@@ -104,6 +104,7 @@ import { pushUserActivatedBackSlot } from '../../utils/backNavigation';
 import type { HeadOfficeOrderBiltyPrefill } from '../../miniMazda/orderMatch';
 import { AddaBranchRegisters } from './adda/AddaBranchRegisters';
 import { PartyContactsRegister } from './adda/PartyContactsRegister';
+import { SyncTruthLine } from '../SyncStatusBadge';
 
 const LazyMiniMazdaWorkspace = React.lazy(() =>
   import('../../miniMazda/components/MiniMazdaWorkspace').then(m => ({
@@ -1236,6 +1237,11 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       className="max-w-6xl w-full min-w-0 overflow-x-hidden mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
       dir={isUr ? 'rtl' : 'ltr'}
     >
+      {userEmail && (
+        <div data-owner-sync className="px-3 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-[#ecece0] dark:border-slate-700 text-[11px]">
+          <SyncTruthLine lang={lang} userEmail={userEmail} />
+        </div>
+      )}
       <datalist id="adda-panel-parties-autocomplete">
         {addaParties.map(p => (
           <option key={p.id} value={p.name}>
