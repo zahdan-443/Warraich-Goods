@@ -1324,19 +1324,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
                     : 'Adda Panel Menu'}
                 </span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (onStepBack) onStepBack();
-                  else onNavigate('home');
-                }}
-                className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
-                <span>{isUr ? 'واپس' : 'Back'}</span>
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
       )}

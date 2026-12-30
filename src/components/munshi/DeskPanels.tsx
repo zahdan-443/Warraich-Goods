@@ -43,6 +43,8 @@ interface DeskPanelsProps {
   onApprovalAction: (item: MunshiApprovalItem, action: 'approve' | 'reject' | 'edit', editedBody?: string) => void;
   pendingOutboxCount: number;
   lastSyncTime: string | null;
+  /** Shared app-wide sync truth (same label/timestamp as Owner panel & Munshi sidebar). */
+  syncTruthText?: string;
   syncing: boolean;
   googleConnected: boolean;
   onSyncNow: () => void;
@@ -88,6 +90,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   onApprovalAction,
   pendingOutboxCount,
   lastSyncTime,
+  syncTruthText,
   syncing,
   googleConnected,
   onSyncNow,
@@ -603,8 +606,11 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               <div className="font-bold text-[#0f2942] dark:text-slate-100">
                 {isUr ? 'آف لائن اور کلاؤڈ سنک کنٹرول' : 'Offline & Cloud Sync'}
               </div>
+              <div className="text-[#6f705c] dark:text-slate-400 tabular-nums" data-sync-truth>
+                {syncTruthText || (isUr ? 'سنک حالت دستیاب نہیں' : 'Sync status unavailable')}
+              </div>
               <div className="text-[#6f705c] dark:text-slate-400 tabular-nums">
-                {isUr ? 'زیر التوا تبدیلیاں:' : 'Pending outbox:'} <strong>{pendingOutboxCount}</strong>
+                {isUr ? 'منشی ریکارڈ زیر التوا:' : 'Munshi records waiting:'} <strong>{pendingOutboxCount}</strong>
                 {lastSyncTime ? ` · ${isUr ? 'منشی آخری سنک' : 'Munshi last sync'}: ${new Date(lastSyncTime).toLocaleString(isUr ? 'ur-PK' : 'en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}` : ` · ${isUr ? 'منشی ابھی سنک نہیں ہوا' : 'Munshi not synced yet'}`}
               </div>
             </div>

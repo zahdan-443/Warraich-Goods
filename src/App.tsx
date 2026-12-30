@@ -137,7 +137,8 @@ const MunshiFloatingDrawer = React.lazy(() => import('./components/munshi/Munshi
 import {
   clearMunshiWorkspaceToken,
   connectMunshiWorkspace,
-  isWorkspaceConnected
+  isWorkspaceConnected,
+  MUNSHI_WORKSPACE_CHANGED_EVENT
 } from './munshi/googleWorkspace';
 import { checkAndNotifyDueMunshiReminders } from './munshi/store';
 import { DEFAULT_HEAD_OFFICE_BRANCH } from './utils/branchContext';
@@ -148,9 +149,8 @@ import { InstallPwaModal } from './components/InstallPwaModal';
 import { GuestSavePromptModal } from './components/GuestSavePromptModal';
 import { GuestImportPromptModal } from './components/GuestImportPromptModal';
 import { LanguageSelectionModal } from './components/LanguageSelectionModal';
-import { ArrowLeft } from 'lucide-react';
 import { checkExpiringDocuments, processExpiryNotifications } from './utils/documentExpiry';
-import { isStaleSignInNotification } from './utils/syncTruth';
+import { notificationKey, upsertNotification, resolveStaleNotifications } from './utils/notificationDedupe';
 import {
   dispatchDailyDigestNotification,
   decodeWeatherAndMotorway,
@@ -403,8 +403,6 @@ export default function App() {
   const lastBackPressTime = useRef(0);
   const [exitToast, setExitToast] = useState(false);
 
-  // Floating "Back to Dashboard" button: appears in upper-left corner when scrolled down on any inner screen
-  const [showFloatingBack, setShowFloatingBack] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<AccountDeletionRequest | null>(null);
 
   // Check account deletion status on user or auth change (local + Firestore)
@@ -446,24 +444,6 @@ export default function App() {
       'system'
     );
   };
-
-  useEffect(() => {
-    if (activeTab === 'home') {
-      setShowFloatingBack(false);
-      return;
-    }
-
-    const handleScroll = () => {
-      const scrollY = window.scrollY || document.documentElement.scrollTop;
-      // Show floating back button as soon as user scrolls past in-page back button (scrollY > 70)
-      setShowFloatingBack(scrollY > 70);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [activeTab]);
 
   const [biltySubTab, setBiltySubTab] = useState<'all' | 'create' | 'search'>('all');
   const [addaInitialAction, setAddaInitialAction] = useState<'create' | null>(null);
@@ -983,12 +963,18 @@ export default function App() {
     document.body.classList.toggle('urdu', lang === 'ur');
   }, [lang]);
 
-  // Keep notification list synced with active user storage scope without injecting redundant guest notices
+  // Dedupe by event/content and auto-resolve stale sign-in / Google-connect
+  // prompts once signed in / Hub connected. Re-checks when the Hub connects.
   useEffect(() => {
-    const all = getStoredNotifications();
-    const cleaned = userEmail ? all.filter(n => !isStaleSignInNotification(n, userEmail)) : all;
-    if (cleaned.length !== all.length) saveStoredNotifications(cleaned);
-    setNotifications(cleaned);
+    const clean = () => {
+      const all = getStoredNotifications();
+      const cleaned = resolveStaleNotifications(all, { userEmail, hubConnected: isWorkspaceConnected() });
+      if (cleaned.length !== all.length) saveStoredNotifications(cleaned);
+      setNotifications(cleaned);
+    };
+    clean();
+    window.addEventListener(MUNSHI_WORKSPACE_CHANGED_EVENT, clean);
+    return () => window.removeEventListener(MUNSHI_WORKSPACE_CHANGED_EVENT, clean);
   }, [userEmail]);
 
   const handleRoleChange = (newRole: UserRole) => {
@@ -1986,13 +1972,13 @@ export default function App() {
       type
     };
     setNotifications(prev => {
-      const updated = [newNotif, ...prev.filter(n => n.id !== newNotif.id)].slice(0, 30);
+      const updated = upsertNotification(prev, newNotif, 30);
       saveStoredNotifications(updated);
       return updated;
     });
 
-    // Native status bar & mobile notification panel dispatch
-    sendSystemNotification(title, message, { tag: 'warraich-goods-update' });
+    // Per-event tag: the OS replaces the same event instead of stacking copies.
+    sendSystemNotification(title, message, { tag: `wg-${notificationKey(newNotif).slice(0, 80)}` });
   };
 
   // Handlers for Trips
@@ -2465,7 +2451,7 @@ export default function App() {
           )}
           <main
             className={`wmm-print-main-reset flex-1 flex flex-col w-full min-h-0 ${
-              isMiniMazdaScreenActive ? '' : 'pb-16 sm:pb-20'
+              isMiniMazdaScreenActive ? '' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:pb-24'
             }`}
           >
             <React.Suspense
@@ -2837,24 +2823,6 @@ export default function App() {
         />
       </React.Suspense>
 
-      {/* FLOATING UPPER-START STEP-BACK BUTTON (Appears when scrolled down on any inner screen except Mini Mazda unified workspace) */}
-      {activeTab !== 'home' && !isMiniMazdaScreenActive && (
-        <button
-          type="button"
-          onClick={handleUiStepBack}
-          className={`fixed top-[68px] start-3 sm:start-5 z-40 flex items-center gap-1.5 py-1.5 px-3 bg-white/95 dark:bg-[#1a1c22]/95 hover:bg-[#eaeae0] dark:hover:bg-[#22252c] text-[#4a4a35] dark:text-slate-100 rounded-xl shadow-md border border-[#ecece0] dark:border-[#2d313b] active:scale-95 cursor-pointer font-bold text-xs select-none backdrop-blur-md transition-all duration-200 ease-out ${
-            showFloatingBack
-              ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
-              : 'opacity-0 -translate-y-2 scale-90 pointer-events-none'
-          }`}
-          title={lang === 'ur' ? 'پچھلے صفحے پر واپس جائیں' : 'Go Back'}
-          aria-label={lang === 'ur' ? 'پچھلے صفحے پر واپس جائیں' : 'Go Back'}
-        >
-          <ArrowLeft className={`w-3.5 h-3.5 text-[#8b9d77] dark:text-emerald-400 shrink-0 ${lang === 'ur' ? 'rotate-180' : ''}`} />
-          <span>{lang === 'ur' ? 'واپس' : 'Back'}</span>
-        </button>
-      )}
-
       {exitToast && (
         <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] text-center px-5 py-3 bg-[#4a4a35] text-white rounded-full text-xs font-bold shadow-xl border border-[#8b9d77] animate-bounce">
           {lang === 'ur' ? 'ایپ بند کرنے کے لئے دوبارہ بیک دبائیں' : 'Press back again within 2 seconds to exit app'}
@@ -2864,6 +2832,7 @@ export default function App() {
       {isOwner && activeTab !== 'munshi' && !isMiniMazdaScreenActive && (
         <React.Suspense fallback={null}>
           <MunshiFloatingDrawer
+            lifted={activeTab === 'ledger'}
             lang={lang}
             userEmail={userEmail}
             isVerifiedOwner={isOwner}

@@ -33,6 +33,9 @@ import {
 } from 'lucide-react';
 import type { BiltyRecord, Driver, FuelLogItem, Language, RoutePreset, Trip, Vehicle } from '../../types';
 import { isOwnerEmail } from '../../utils/authUtils';
+import { getSyncStatus, subscribeToSyncEvents } from '../../utils/storage';
+import { syncTruthLabel, syncTruthKind } from '../../utils/syncTruth';
+import type { SyncStatusState } from '../../types';
 import {
   fetchOfficialWebsite,
   sendMunshiChatStream
@@ -342,6 +345,17 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const [syncing, setSyncing] = useState(false);
   const [pendingOutbox, setPendingOutbox] = useState<number>(() => loadOutbox().length);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => getLastMunshiSyncTime());
+  // App-wide sync truth: same state/timestamp as Owner dot + sync panel + Desk Briefings.
+  const [appSyncState, setAppSyncState] = useState<SyncStatusState>(() => getSyncStatus());
+  useEffect(() => {
+    const update = () => setAppSyncState(getSyncStatus());
+    update();
+    const unsub = subscribeToSyncEvents(update);
+    const t = window.setInterval(update, 3000);
+    return () => { unsub(); window.clearInterval(t); };
+  }, []);
+  const appSyncTruth = syncTruthLabel(appSyncState, userEmail, lang, isOnline);
+  const appSyncKind = syncTruthKind(appSyncState, userEmail, isOnline);
   const [websiteRefreshing, setWebsiteRefreshing] = useState(false);
   const [websiteStatusMsg, setWebsiteStatusMsg] = useState<string | null>(null);
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => isWorkspaceConnected());
@@ -1188,12 +1202,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
       {/* Sync footer */}
       <div className="p-2.5 border-t border-[#e4e1cf] dark:border-[#2a2e38] shrink-0 flex items-center justify-between gap-2 text-[11px] text-[#6f705c] dark:text-slate-400">
-        <span className="truncate tabular-nums">
-          {!isOnline
-            ? isUr ? 'آف لائن' : 'Offline'
-            : pendingOutbox > 0
-              ? `${pendingOutbox} pending`
-              : isUr ? 'سنک شدہ' : 'Synced'}
+        <span className="min-w-0 flex-1 leading-snug tabular-nums" data-sync-truth data-sync-kind={appSyncKind} title={appSyncTruth}>
+          {appSyncTruth}
+          {pendingOutbox > 0 ? ` · ${isUr ? `منشی ${pendingOutbox} زیر التوا` : `Munshi ${pendingOutbox} waiting`}` : ''}
         </span>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -1348,12 +1359,12 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
               <div className="max-w-3xl mx-auto space-y-5 pb-4">
                 {messages.length === 0 ? (
                   /* Clean Gemini-style Zero-State Hero */
-                  <div className="pt-6 sm:pt-12 space-y-6">
+                  <div className="pt-8 sm:pt-14 pb-2 px-1 space-y-6">
                     <div className="space-y-2 text-center">
-                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0f2942] dark:text-slate-100">
+                      <h1 className="text-2xl sm:text-3xl font-bold leading-[1.9] py-1 text-[#0f2942] dark:text-slate-100">
                         {isUr ? 'السلام علیکم، زاہدان' : 'Salam, Zahdan'}
                       </h1>
-                      <p className="text-sm text-[#6f705c] dark:text-slate-400">
+                      <p className="text-sm leading-relaxed text-[#6f705c] dark:text-slate-400">
                         {isUr
                           ? 'پہلے اپنی میموری (آف لائن) · ہیڈ آفس ڈرائیور/پارٹی/آرڈر رجسٹر · منی مزدا صرف پڑھنے کے لیے'
                           : 'Own memory first · Head Office Driver, Party & Order registers · Mini Mazda read-only.'}
@@ -1652,7 +1663,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
             </div>
 
             {/* Floating Rounded Composer */}
-            <div className="px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+0.65rem)] pt-1.5 bg-[#fdfbf7] dark:bg-[#0f1115] shrink-0">
+            <div className="px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-2 bg-[#fdfbf7] dark:bg-[#0f1115] shrink-0">
               <div className="max-w-3xl mx-auto space-y-2">
                 {/* Attachment preview chip */}
                 {pendingAttachment && (
@@ -1679,12 +1690,12 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 px-1 pb-1.5 text-[11px] font-semibold">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-1.5 text-[11px] font-semibold leading-relaxed">
                   <select
                     value={voiceLang}
                     onChange={(e) => { const v = e.target.value as VoiceLangChoice; setVoiceLang(v); try { localStorage.setItem('munshi_voice_lang', v); } catch { /* ignore */ } }}
                     aria-label="Voice language"
-                    className="min-h-[28px] rounded-full bg-[#efeadd] dark:bg-[#232732] px-2 text-[11px] font-semibold text-[#0f2942] dark:text-emerald-300 cursor-pointer focus:outline-none"
+                    className="min-h-[44px] rounded-full bg-[#efeadd] dark:bg-[#232732] px-3 py-1 text-[12px] leading-[1.9] font-semibold text-[#0f2942] dark:text-emerald-300 cursor-pointer focus:outline-none"
                   >
                     <option value="ur">اردو</option>
                     <option value="roman_ur">Roman Urdu</option>
@@ -1761,7 +1772,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                         ? 'منشی سے پوچھیں... (آف لائن پہلے)'
                         : 'Ask Munshi… (works offline first)'
                     }
-                    className="w-full resize-none bg-transparent text-[14px] text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none max-h-32 px-1 py-0.5 leading-relaxed"
+                    className="w-full resize-none bg-transparent text-[14px] text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none max-h-32 px-1 py-1.5 leading-[1.9] min-h-[44px]"
                   />
 
                   {/* Bottom Toolbar inside Composer */}
@@ -2078,6 +2089,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   }}
                   pendingOutboxCount={pendingOutbox}
                   lastSyncTime={lastSyncTime}
+                  syncTruthText={appSyncTruth}
                   syncing={syncing}
                   googleConnected={googleConnected}
                   onSyncNow={() => void handleSyncNow(false)}

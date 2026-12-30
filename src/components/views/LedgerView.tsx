@@ -1172,12 +1172,12 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       </div>
 
       {/* Filter Chips & Sort Dropdown */}
-      <div className="flex items-center justify-between gap-2 mb-3.5 overflow-x-auto no-scrollbar pb-1">
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-1">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setFilterType('all')}
-            className={`min-h-[38px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               filterType === 'all'
                 ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
@@ -1189,7 +1189,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterType('get')}
-            className={`min-h-[38px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               filterType === 'get'
                 ? 'bg-emerald-600 text-white'
                 : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
@@ -1201,7 +1201,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterType('give')}
-            className={`min-h-[38px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               filterType === 'give'
                 ? 'bg-rose-600 text-white'
                 : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
@@ -1213,7 +1213,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterType('overdue')}
-            className={`min-h-[38px] py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
               filterType === 'overdue'
                 ? 'bg-amber-600 text-white'
                 : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
@@ -1230,7 +1230,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             value={sortBy}
             onChange={e => setSortBy(e.target.value as 'recent' | 'name' | 'balance')}
             aria-label={isUrdu ? 'کھاتہ جات کی ترتیب' : 'Sort Accounts'}
-            className="min-h-[38px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-semibold focus:outline-none cursor-pointer"
+            className="min-h-[44px] max-w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300 font-semibold focus:outline-none cursor-pointer"
           >
             <option value="recent">{isUrdu ? 'حالیہ' : 'Recent'}</option>
             <option value="name">{isUrdu ? 'نام' : 'Name'}</option>

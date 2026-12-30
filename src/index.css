@@ -90,7 +90,7 @@
 
 @theme {
   --breakpoint-xs: 23.75rem;
-  --font-sans: "Plus Jakarta Sans", "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif, "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu";
   --font-serif: "Libre Baskerville", "Plus Jakarta Sans", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-urdu: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -144,6 +144,11 @@ body.urdu .font-ledger, body.urdu [data-view="ledger"], body.urdu .ledger-view,
   font-family: var(--font-urdu);
 }
 html[lang="en"] body, body:not(.urdu) {
+  word-spacing: normal;
+}
+/* English button labels must never run together (ReportHazard/AddFreightIncome):
+   Latin word spacing stays normal even inside Urdu-font subtrees' buttons. */
+html[lang="en"] button, body:not(.urdu) button {
   word-spacing: normal;
 }
 

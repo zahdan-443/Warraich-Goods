@@ -32,7 +32,6 @@ import {
   Share2,
   Printer,
   Loader2,
-  ArrowLeft,
   AlertTriangle,
   CheckCircle2,
   Globe,
@@ -1639,43 +1638,15 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
 
       {/* Main View Container */}
       <div className="bg-white p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[32px] shadow-sm border border-[#ecece0] space-y-4 sm:space-y-5">
-        {/* Minimal Slim Back Row (No redundant title, subtitle, or office/address banner) */}
-        <div className="flex items-center justify-between gap-3">
-          {(onNavigate || onStepBack) ? (
-            <button
-              type="button"
-              onClick={() => {
-                const backEv = new CustomEvent('app-back-button', { cancelable: true });
-                window.dispatchEvent(backEv);
-                if (!backEv.defaultPrevented) {
-                  if (onStepBack) onStepBack();
-                  else onNavigate?.('home');
-                }
-              }}
-              className="px-3 py-2 min-h-[40px] bg-[#fdfbf7] border border-[#ecece0] hover:bg-[#eaeae0] text-[#4a4a35] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-              title={
-                editingBilty || subTabHistoryRef.current.length > 0 || (subTab !== 'all' && bilties.length > 0)
-                  ? (isUrdu ? 'واپس جائیں' : 'Go Back')
-                  : (isUrdu ? 'ڈیش بورڈ پر واپس جائیں' : 'Back to Dashboard')
-              }
-            >
-              <ArrowLeft className={`w-3.5 h-3.5 ${isUrdu ? 'rotate-180' : ''}`} />
-              <span>
-                {editingBilty || subTabHistoryRef.current.length > 0 || (subTab !== 'all' && bilties.length > 0)
-                  ? (isUrdu ? 'واپس' : 'Back')
-                  : (isUrdu ? 'ڈیش بورڈ' : 'Dashboard')}
-              </span>
-            </button>
-          ) : (
-            <div />
-          )}
-
-          {subTab === 'create' && (
+        {/* Single Back lives in the sticky ViewHeader; this row only carries
+            the bilty language toggle on the create tab. */}
+        {subTab === 'create' && (
+          <div className="flex items-center justify-end gap-3">
             <div className="flex items-center bg-[#fdfbf7] border border-[#ecece0] rounded-xl p-0.5 shadow-2xs">
               <button
                 type="button"
                 onClick={() => handleLanguageChange('ur')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-sm leading-[1.9] font-bold transition-all cursor-pointer ${
                   selectedLanguage === 'ur' ? 'bg-[#0f2942] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1684,15 +1655,15 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleLanguageChange('en')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   selectedLanguage === 'en' ? 'bg-[#0f2942] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 EN
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {formError && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3 rounded-2xl text-center shadow-2xs">

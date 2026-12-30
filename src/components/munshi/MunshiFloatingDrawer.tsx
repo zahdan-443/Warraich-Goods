@@ -5,11 +5,14 @@ import { isOwnerEmail } from '../../utils/authUtils';
 
 interface MunshiFloatingDrawerProps extends Omit<MunshiViewProps, 'compactMode' | 'onExpandFull'> {
   hidden?: boolean;
+  /** Lift above another screen's own FAB (e.g. Ledger) so they never overlap. */
+  lifted?: boolean;
   onOpenFullMunshi: () => void;
 }
 
 export const MunshiFloatingDrawer: React.FC<MunshiFloatingDrawerProps> = ({
   hidden = false,
+  lifted = false,
   onOpenFullMunshi,
   ...viewProps
 }) => {
@@ -27,7 +30,7 @@ export const MunshiFloatingDrawer: React.FC<MunshiFloatingDrawerProps> = ({
           onClick={() => setOpen(true)}
           aria-label="Open Munshi AI quick assistant"
           data-testid="munshi-fab"
-          className="fixed z-40 end-4 bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] w-13 h-13 rounded-2xl bg-[#0f2942] dark:bg-emerald-700 text-white shadow-lg border border-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform print:hidden"
+          className={`fixed z-40 end-4 ${lifted ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] sm:bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]'} w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-[#0f2942] dark:bg-emerald-700 text-white shadow-lg border border-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform print:hidden`}
         >
           <MessageSquareText className="w-6 h-6" />
         </button>
@@ -36,7 +39,7 @@ export const MunshiFloatingDrawer: React.FC<MunshiFloatingDrawerProps> = ({
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end justify-end p-0 sm:p-4 print:hidden"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end justify-end p-0 pb-[env(safe-area-inset-bottom,0px)] sm:p-4 print:hidden"
         >
           <div
             onClick={(e) => e.stopPropagation()}
