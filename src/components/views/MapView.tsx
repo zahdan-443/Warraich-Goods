@@ -47,6 +47,11 @@ import { openExternalUrl } from '../../utils/externalLinks';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PAKISTAN_CITIES_MASTER } from '../../utils/pakistanCitiesData';
+import {
+  PAKISTAN_BOUNDS,
+  pakistanRouteFitBounds,
+  selectRouteLabelCityIds
+} from '../../utils/mapRoutes';
 import { RouteWeatherAdvisoryBanner } from './RouteWeatherAdvisoryBanner';
 import { RouteHazardAdvisoryBanner } from './RouteHazardAdvisoryBanner';
 import { HazardReportingModal } from './HazardReportingModal';
@@ -808,11 +813,16 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
 
     const map = L.map(mapContainerRef.current, {
       center: [30.3753, 69.3451], // Center of Pakistan
-      zoom: 6,
-      minZoom: 4,
+      zoom: 5,
+      // Pakistan framing only: never zoom/pan out to a world view.
+      minZoom: 5,
       maxZoom: 18,
+      maxBounds: L.latLngBounds(PAKISTAN_BOUNDS),
+      maxBoundsViscosity: 0.85,
+      worldCopyJump: false,
       zoomControl: false
     });
+    map.fitBounds(L.latLngBounds(PAKISTAN_BOUNDS), { padding: [12, 12] });
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -883,7 +893,6 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     }
 
     const routeCityIds = new Set(routeCities.map(c => c.id));
-    const bounds = L.latLngBounds([]);
 
     // 1. Draw Polyline
     if (routeCities.length >= 2) {
@@ -898,10 +907,11 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       }).addTo(map);
 
       routePolylineRef.current = polyline;
-      polylineCoords.forEach(pt => bounds.extend(pt));
     }
 
     // 2. Add City & Weather Markers (Corridor route cities only)
+    const smallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
+    const labelCityIds = selectRouteLabelCityIds(routeCities, mapZoom, smallScreen);
     routeCities.forEach(city => {
       const isRoutePoint = routeCityIds.has(city.id);
       const isOrigin = routeCities[0]?.id === city.id;
@@ -923,8 +933,9 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             ? '#2563EB' 
             : '#4A4A35';
 
-      const smallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
-      const showCityLabel = isOrigin || isDest || (!smallScreen && mapZoom >= 7) || mapZoom >= 8;
+      // Origin/destination always labelled; intermediates only when the
+      // collision selector allows them at this zoom/screen size.
+      const showCityLabel = labelCityIds.has(city.id);
       const customIcon = L.divIcon({
         className: 'custom-leaflet-weather-pin',
         html: `
@@ -940,8 +951,10 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             cursor: pointer;
             transform: translate(-50%, -50%);
             white-space: nowrap;
+            width: max-content;
+            max-width: none;
             font-family: inherit;
-            font-size: 11px;
+            font-size: ${isOrigin || isDest ? 12 : 11}px;
             font-weight: 700;
             color: #1f2937;
             transition: all 0.2s ease;
@@ -958,11 +971,11 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             ">${tempBadge}</span>
           </div>
         `,
-        iconSize: showCityLabel ? [110, 30] : [64, 30],
-        iconAnchor: showCityLabel ? [55, 15] : [32, 15]
+        iconSize: showCityLabel ? [140, 32] : [64, 30],
+        iconAnchor: showCityLabel ? [70, 16] : [32, 15]
       });
 
-      const marker = L.marker([city.lat, city.lng], { icon: customIcon }).addTo(markersGroup);
+      const marker = L.marker([city.lat, city.lng], { icon: customIcon, zIndexOffset: isOrigin || isDest ? 900 : 500 }).addTo(markersGroup);
 
       const popupContent = isUrdu ? `
         <div style="font-family: system-ui, sans-serif; text-align: right; direction: rtl; padding: 4px;">
@@ -1061,9 +1074,6 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
         setSelectedCityForDetail(city);
       });
 
-      if (isRoutePoint) {
-        bounds.extend([city.lat, city.lng]);
-      }
     });
 
     // 3. Navigation Dynamic Vehicle / Live GPS Marker
@@ -1094,7 +1104,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       L.marker([navCurrentPos.lat, navCurrentPos.lng], { icon: vehicleIcon, zIndexOffset: 1000 })
         .addTo(markersGroup)
         .bindPopup(isUrdu ? 'گاڑی کا لائیو مقام (نیویگیشن موڈ)' : 'Live Vehicle Position (Navigation Mode)');
-      bounds.extend([navCurrentPos.lat, navCurrentPos.lng]);
+      // GPS position never extends the route fit (a stray fix outside
+      // Pakistan previously pulled the map out to a world view).
     } else if (userLocation) {
       const userIcon = L.divIcon({
         className: 'user-loc-pin',
@@ -1115,7 +1126,6 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
         .addTo(markersGroup)
         .bindPopup(isUrdu ? 'آپ کی موجودہ لوکیشن' : 'Your Current Location');
-      bounds.extend([userLocation.lat, userLocation.lng]);
     }
 
     // 3. Add Crowd-Sourced Hazard Markers (Requirement 5)
@@ -1257,9 +1267,23 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     // Auto-fit bounds only when the route itself changes — never on zoom,
     // otherwise label-density redraws would fight the user's zoom.
     const routeKey = routeCities.map(c => c.id).join('>');
-    if (bounds.isValid() && routeCities.length >= 2 && !isNavigating && fittedRouteKeyRef.current !== routeKey) {
-      fittedRouteKeyRef.current = routeKey;
-      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10, animate: true });
+    if (routeCities.length >= 2 && !isNavigating && fittedRouteKeyRef.current !== routeKey) {
+      const fitRoute = () => {
+        if (fittedRouteKeyRef.current === routeKey) return;
+        map.invalidateSize();
+        const size = map.getSize();
+        if (size.x < 50 || size.y < 50) return; // retry timer below
+        fittedRouteKeyRef.current = routeKey;
+        map.fitBounds(L.latLngBounds(pakistanRouteFitBounds(routeCities)), {
+          padding: [36, 36],
+          maxZoom: 10,
+          animate: true
+        });
+      };
+      fitRoute();
+      if (fittedRouteKeyRef.current !== routeKey) {
+        setTimeout(fitRoute, 400);
+      }
     }
   }, [routeCities, weatherMap, lang, userLocation, isNavigating, navCurrentPos, visibleHazardReports, mapZoom]);
 

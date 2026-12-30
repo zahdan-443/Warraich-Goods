@@ -1119,7 +1119,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
           { id: 'memory', label: isUr ? `AI میموری (${memories.filter((m) => m.active).length})` : `Memory · ${memories.filter((m) => m.active).length}`, Icon: Brain },
           { id: 'gems', label: isUr ? `جیمز / پرسونا (${gems.length})` : `Gems · ${gems.length}`, Icon: Sparkles },
           { id: 'prompts', label: isUr ? `پرامپٹ لائبریری (${prompts.length})` : `Saved Prompts · ${prompts.length}`, Icon: Bookmark },
-          { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} ord`, Icon: NotebookPen },
+          { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} orders`, Icon: NotebookPen },
           { id: 'website', label: isUr ? 'ویب سائٹ کیش' : 'Website Cache', Icon: Globe },
           { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive }
         ] as Array<{ id: MunshiWorkspaceSection; label: string; Icon: React.FC<{ className?: string }> }>).map((item) => {
@@ -1141,7 +1141,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
               }`}
             >
               <item.Icon className="w-4 h-4 shrink-0 opacity-85" />
-              <span className="truncate">{item.label}</span>
+              <span className="min-w-0 break-words leading-snug text-start">{item.label}</span>
             </button>
           );
         })}
@@ -1776,8 +1776,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   />
 
                   {/* Bottom Toolbar inside Composer */}
-                  <div className="flex items-center justify-between gap-2 pt-1.5">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
                       <button
                         type="button"
                         onClick={() => setAttachMenuOpen((v) => !v)}
@@ -1823,7 +1823,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                         value={activeGemId}
                         onChange={(e) => setActiveGemId(e.target.value)}
                         aria-label="Select Munshi Gem persona"
-                        className="max-w-[116px] min-h-[32px] rounded-full bg-transparent hover:bg-[#f0ede2] dark:hover:bg-[#252935] px-2 text-[11px] font-medium text-[#4a4b38] dark:text-slate-300 cursor-pointer truncate focus:outline-none"
+                        className="max-w-[176px] min-h-[32px] rounded-full bg-transparent hover:bg-[#f0ede2] dark:hover:bg-[#252935] px-2 text-[11px] font-medium text-[#4a4b38] dark:text-slate-300 cursor-pointer focus:outline-none"
                       >
                         {gems.map((g) => (
                           <option key={g.id} value={g.id}>

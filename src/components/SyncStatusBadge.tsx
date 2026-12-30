@@ -399,3 +399,53 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
     </div>
   );
 };
+
+/**
+ * One-line shared sync truth for the main sidebar and the Owner Panel footer.
+ * Replaces hardcoded claims like "Secure Cloud Synchronized": the dot and
+ * label always come from syncTruthKind/syncTruthLabel over live sync state.
+ */
+export const SyncTruthLine: React.FC<{
+  lang: Language;
+  userEmail?: string | null;
+  className?: string;
+}> = ({ lang, userEmail, className = '' }) => {
+  const [syncState, setSyncState] = useState<SyncStatusState>(getSyncStatus());
+
+  useEffect(() => {
+    const update = () => setSyncState(getSyncStatus());
+    update();
+    const unsubscribe = subscribeToSyncEvents(update);
+    const interval = setInterval(update, 3000);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+  const kind = syncTruthKind(syncState, userEmail, isOnline);
+  const label = syncTruthLabel(syncState, userEmail, lang, isOnline);
+  const dotClass =
+    kind === 'problem' || kind === 'guest'
+      ? 'bg-red-500'
+      : kind === 'offline' || kind === 'pending' || kind === 'never'
+        ? 'bg-amber-500'
+        : 'bg-emerald-500';
+
+  return (
+    <span
+      data-sync-truth
+      data-sync-kind={kind}
+      title={label}
+      className={`inline-flex items-start gap-2 min-w-0 ${className}`}
+    >
+      <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${dotClass} ${kind === 'syncing' ? 'animate-pulse' : ''}`} />
+      <span className="min-w-0 break-words leading-snug tabular-nums">{label}</span>
+    </span>
+  );
+};

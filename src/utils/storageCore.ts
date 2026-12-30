@@ -12,6 +12,12 @@ import { auth } from './firebase';
 import { getStorageScope, getScopedStorageKey } from './calculator';
 import { isHeadOfficeBranchId, isOwnerEmail } from './authUtils';
 import {
+  guestActionMayMoveOnImport,
+  isSeededDemoItem,
+  stampOfflineAction
+} from './syncQueueScope';
+import type { OfflineAction } from '../types';
+import {
   clearKeyDeletedForHydration,
   idbDelete,
   idbSet
@@ -284,8 +290,10 @@ export function inspectGuestScopeData(): GuestScopeSummary {
   const trips = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('trips', 'guest'))).length;
   const vehicles = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('vehicles', 'guest'))).length;
   const drivers = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('drivers', 'guest'))).length;
-  const routes = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('routes', 'guest'))).length;
-  const fuel = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('fuel', 'guest'))).length;
+  const routes = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('routes', 'guest')))
+    .filter(item => !isSeededDemoItem('routes', item)).length;
+  const fuel = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('fuel', 'guest')))
+    .filter(item => !isSeededDemoItem('fuel', item)).length;
   const documents = readJsonArraySafe(safeStorage.getItem(getScopedStorageKey('bilties', 'guest'))).length;
 
   let khata = 0;
@@ -341,6 +349,8 @@ export function importGuestDataIntoScope(
       const added: Array<Record<string, unknown>> = [];
       for (const item of guestItems) {
         if (!item || typeof item !== 'object') continue;
+        // Seeded demo routes/fuel presets never import into an account.
+        if (isSeededDemoItem(baseKey, item)) continue;
         const k = getMergeItemKey(item);
         if (!existingKeys.has(k)) {
           existingKeys.add(k);
@@ -359,16 +369,38 @@ export function importGuestDataIntoScope(
       safeStorage.removeItem(guestKey);
     }
 
-    // Move any pending guest offline queue items into signed-in scope so sync uploads and deletes them cleanly
+    // Guest queue on explicit import consent: only non-blocked,
+    // non-whole-collection actions move, re-stamped to the importing uid.
+    // Blocked / whole-collection snapshots are quarantined, never adopted —
+    // the merged records themselves sync through reconciliation, and
+    // replaying a stale snapshot could tombstone account records.
     const guestQueueKey = getScopedStorageKey('offline-queue', 'guest');
-    const guestQueue = readJsonArraySafe(safeStorage.getItem(guestQueueKey));
+    const guestQueue = readJsonArraySafe(safeStorage.getItem(guestQueueKey)) as unknown as OfflineAction[];
     if (guestQueue.length > 0) {
-      const targetQueueKey = getScopedStorageKey('offline-queue', targetScope);
-      const targetQueue = readJsonArraySafe(safeStorage.getItem(targetQueueKey));
-      const existingIds = new Set(targetQueue.map(q => String(q?.id ?? getMergeItemKey(q))));
-      const extraQueue = guestQueue.filter(q => q && typeof q === 'object' && !existingIds.has(String(q.id ?? getMergeItemKey(q))));
-      if (extraQueue.length > 0) {
-        safeStorage.setItem(targetQueueKey, JSON.stringify([...targetQueue, ...extraQueue]));
+      const movable = guestQueue.filter(
+        q => q && typeof q === 'object' && guestActionMayMoveOnImport(q)
+      );
+      const quarantined = guestQueue.filter(
+        q => q && typeof q === 'object' && !guestActionMayMoveOnImport(q)
+      );
+      if (quarantined.length > 0) {
+        const quarantineKey = `wg_v3_quarantined_offline_actions_${targetScope}`;
+        const existingQuarantine = readJsonArraySafe(safeStorage.getItem(quarantineKey));
+        safeStorage.setItem(
+          quarantineKey,
+          JSON.stringify([...existingQuarantine, ...quarantined].slice(-100))
+        );
+      }
+      if (movable.length > 0) {
+        const targetQueueKey = getScopedStorageKey('offline-queue', targetScope);
+        const targetQueue = readJsonArraySafe(safeStorage.getItem(targetQueueKey));
+        const existingIds = new Set(targetQueue.map(q => String(q?.id ?? getMergeItemKey(q))));
+        const extraQueue = movable
+          .filter(q => !existingIds.has(String(q.id ?? getMergeItemKey(q as unknown as Record<string, unknown>))))
+          .map(q => stampOfflineAction(q, targetScope));
+        if (extraQueue.length > 0) {
+          safeStorage.setItem(targetQueueKey, JSON.stringify([...targetQueue, ...extraQueue]));
+        }
       }
     }
     safeStorage.removeItem(guestQueueKey);

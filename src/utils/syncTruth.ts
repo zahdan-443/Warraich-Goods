@@ -50,8 +50,12 @@ export function syncTruthLabel(state: SyncStatusState, userEmail: string | null 
       return ur ? 'سنک ہو رہا ہے…' : 'Syncing…';
     case 'problem': {
       const named = (state.lastError || '').trim();
+      // Keep the named error (which carries the exact failing Firestore
+      // path) visible even when a blocked count exists.
       const detail = (state.blockedCount || 0) > 0
-        ? (ur ? `${state.blockedCount} رکے ہوئے` : `${state.blockedCount} blocked`)
+        ? (ur
+            ? `${state.blockedCount} رکے ہوئے${named ? ` — ${named}` : ''}`
+            : `${state.blockedCount} blocked${named ? ` — ${named}` : ''}`)
         : named;
       return ur
         ? `سنک مسئلہ — ${detail}${last ? ` · آخری سنک ${last}` : ''}`
