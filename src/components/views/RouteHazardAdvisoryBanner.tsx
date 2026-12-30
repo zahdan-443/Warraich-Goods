@@ -157,14 +157,14 @@ export const RouteHazardAdvisoryBanner: React.FC<RouteHazardAdvisoryBannerProps>
           return (
             <div
               key={`${summary.category}-${summary.cityNear}-${idx}`}
-              className="p-2.5 sm:p-3 rounded-xl bg-white/90 dark:bg-[#16181e] border border-amber-200/80 dark:border-amber-900/50 shadow-2xs flex items-center justify-between gap-3 text-xs"
+              className="p-2.5 sm:p-3 rounded-xl bg-white/90 dark:bg-[#16181e] border border-amber-200/80 dark:border-amber-900/50 shadow-2xs flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className={`w-7 h-7 rounded-lg ${meta.badgeBg} flex items-center justify-center shrink-0 border ${meta.badgeBorder}`}>
                   {renderIcon(summary.category)}
                 </div>
                 <div className="min-w-0">
-                  <p className="font-bold text-gray-900 dark:text-white truncate">
+                  <p className="font-bold text-gray-900 dark:text-white break-words leading-snug">
                     {formatHazardText(summary)}
                   </p>
                   <p className="text-[11px] text-gray-500 dark:text-slate-400 flex items-center gap-1">
@@ -179,7 +179,7 @@ export const RouteHazardAdvisoryBanner: React.FC<RouteHazardAdvisoryBannerProps>
                 </div>
               </div>
 
-              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${meta.badgeBg} ${meta.badgeBorder} ${meta.badgeText} border`}>
+              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold break-words leading-snug text-center ${meta.badgeBg} ${meta.badgeBorder} ${meta.badgeText} border`}>
                 {isUrdu ? meta.labelUr : meta.labelEn}
               </span>
             </div>

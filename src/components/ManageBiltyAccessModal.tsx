@@ -71,6 +71,7 @@ import {
 import { BackupRestoreConfirmModal } from './BackupRestoreConfirmModal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { OwnerBranchesPanel } from './OwnerBranchesPanel';
+import { SyncTruthLine } from './SyncStatusBadge';
 
 interface ManageBiltyAccessModalProps {
   isOpen: boolean;
@@ -1359,11 +1360,12 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
 
         {/* Footer */}
         <div className="pt-3 border-t border-[#ecece0] flex items-center justify-between text-xs shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-[11px] text-[#8e8e75] font-mono">
-              Secure Cloud Synchronized · Warraich Goods
-            </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <SyncTruthLine
+              lang={lang}
+              userEmail={currentUserEmail}
+              className="text-[11px] text-[#8e8e75]"
+            />
           </div>
 
           <button

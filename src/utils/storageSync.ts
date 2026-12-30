@@ -66,6 +66,16 @@ import {
   safeStorage,
   setScopedItem
 } from './storageCore';
+import {
+  GUEST_SCOPE_UID,
+  classifyQueuedAction,
+  isSeededDemoItem,
+  SEEDED_DEMO_FUEL,
+  SEEDED_DEMO_ROUTES,
+  isCollectionActionType,
+  stampOfflineAction,
+  stripSeededDemoItems
+} from './syncQueueScope';
 
 export type SyncCollectionName = 'bilties' | 'trips' | 'vehicles' | 'drivers' | 'fuel' | 'routes';
 
@@ -118,8 +128,36 @@ function isPermissionDeniedError(err: unknown): boolean {
 interface BatchWriteOp {
   type: 'set' | 'delete';
   ref: ReturnType<typeof doc>;
+  /** Exact Firestore document path, for permission-denied diagnosis. */
+  path?: string;
   data?: Record<string, unknown>;
   merge?: boolean;
+}
+
+/** Error carrying the exact Firestore path whose write was denied. */
+export class SyncPathError extends Error {
+  failingPath: string;
+  code?: string;
+  constructor(message: string, failingPath: string, code?: string) {
+    super(message);
+    this.name = 'SyncPathError';
+    this.failingPath = failingPath;
+    this.code = code;
+  }
+}
+
+export function getSyncFailingPath(err: unknown): string | null {
+  if (err && typeof err === 'object' && 'failingPath' in err) {
+    const fp = (err as { failingPath?: unknown }).failingPath;
+    if (typeof fp === 'string' && fp.trim()) return fp.trim();
+  }
+  return null;
+}
+
+function opPath(op: BatchWriteOp): string {
+  if (op.path) return op.path;
+  const refPath = (op.ref as { path?: unknown } | null)?.path;
+  return typeof refPath === 'string' && refPath ? refPath : 'unknown-path';
 }
 
 function safeGetFirestoreExport<T>(name: string): T | undefined {
@@ -127,6 +165,27 @@ function safeGetFirestoreExport<T>(name: string): T | undefined {
     return (firestoreModule as unknown as Record<string, T | undefined>)[name];
   } catch {
     return undefined;
+  }
+}
+
+async function commitSingleOp(op: BatchWriteOp, timeoutMs: number): Promise<void> {
+  try {
+    await withTimeout(
+      op.type === 'set'
+        ? setDoc(op.ref, op.data || {}, op.merge ? { merge: true } : undefined)
+        : deleteDoc(op.ref),
+      timeoutMs
+    );
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      const path = opPath(op);
+      throw new SyncPathError(
+        `Permission denied at ${path}`,
+        path,
+        'permission-denied'
+      );
+    }
+    throw err;
   }
 }
 
@@ -145,24 +204,31 @@ async function commitBatchOps(ops: BatchWriteOp[], timeoutMs = 10000): Promise<v
           batch.delete(op.ref);
         }
       }
-      await withTimeout(batch.commit(), timeoutMs);
+      try {
+        await withTimeout(batch.commit(), timeoutMs);
+      } catch (err) {
+        if (!isPermissionDeniedError(err) || chunk.length === 1) {
+          if (isPermissionDeniedError(err) && chunk.length === 1) {
+            const path = opPath(chunk[0]);
+            throw new SyncPathError(`Permission denied at ${path}`, path, 'permission-denied');
+          }
+          throw err;
+        }
+        // A batch denial names no document. Replay this chunk sequentially
+        // (idempotent set/delete ops) so the first denied op reports its
+        // exact Firestore path instead of a bare collection name.
+        for (const op of chunk) {
+          await commitSingleOp(op, timeoutMs);
+        }
+      }
     }
     return;
   }
 
-  // Fallback for partial unit-test mocks that do not stub `writeBatch`
-  for (let i = 0; i < ops.length; i += 25) {
-    const chunk = ops.slice(i, i + 25);
-    await withTimeout(
-      Promise.all(
-        chunk.map(op =>
-          op.type === 'set'
-            ? setDoc(op.ref, op.data || {}, op.merge ? { merge: true } : undefined)
-            : deleteDoc(op.ref)
-        )
-      ),
-      timeoutMs
-    );
+  // Fallback for partial unit-test mocks that do not stub `writeBatch`:
+  // sequential so a denial still names the exact failing path.
+  for (const op of ops) {
+    await commitSingleOp(op, timeoutMs);
   }
 }
 
@@ -477,6 +543,34 @@ export function notifySyncListeners(): void {
   });
 }
 
+export function getQuarantinedOfflineActions(scope: string = getActiveUserScope()): OfflineAction[] {
+  try {
+    const raw = safeStorage.getItem(`wg_v3_quarantined_offline_actions_${scope}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Preserve guest/foreign/blocked-collection actions locally for inspection
+ * without ever executing or counting them in the active scope's sync state.
+ */
+export function quarantineOfflineActions(
+  actions: OfflineAction[],
+  scope: string = getActiveUserScope()
+): void {
+  if (actions.length === 0) return;
+  const key = `wg_v3_quarantined_offline_actions_${scope}`;
+  const existing = getQuarantinedOfflineActions(scope);
+  const knownIds = new Set(existing.map(a => String(a.id)));
+  const fresh = actions.filter(a => !knownIds.has(String(a.id)));
+  if (fresh.length > 0) {
+    safeStorage.setItem(key, JSON.stringify([...existing, ...fresh].slice(-100)));
+  }
+}
+
 export function getStoredOfflineQueue(): OfflineAction[] {
   try {
     const activeScope = getActiveUserScope();
@@ -487,9 +581,29 @@ export function getStoredOfflineQueue(): OfflineAction[] {
       return Array.isArray(parsed) ? parsed : [];
     }
 
-    // One-time read from legacy queue keys if scoped key is absent
+    // Legacy queue adoption: only a guest session may adopt the guest /
+    // unscoped legacy queue. A signed-in scope must NEVER silently adopt
+    // guest-era actions (that replayed seeded demo routes as a permanent
+    // blocked item); guest data moves only via explicit GuestImport consent.
+    if (activeScope !== GUEST_SCOPE_UID) {
+      // Quarantine (preserve, never execute) any unscoped legacy queue so a
+      // later scoped save cannot silently delete it either.
+      for (const k of ['ah-offline-queue', 'offline-queue']) {
+        const data = safeStorage.getItem(k);
+        if (!data) continue;
+        try {
+          const parsed = JSON.parse(data);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            quarantineOfflineActions(parsed as OfflineAction[], activeScope);
+          }
+        } catch {
+          // ignore malformed legacy queue
+        }
+        safeStorage.removeItem(k);
+      }
+      return [];
+    }
     const legacyKeys = [
-      getScopedStorageKey('offline-queue', 'guest'),
       'ah-offline-queue',
       'offline-queue'
     ].filter(k => k !== scopedQueueKey);
@@ -499,9 +613,12 @@ export function getStoredOfflineQueue(): OfflineAction[] {
       if (data) {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          safeStorage.setItem(scopedQueueKey, data);
+          const stamped = (parsed as OfflineAction[]).map(a =>
+            a.scopeUid ? a : stampOfflineAction(a, GUEST_SCOPE_UID)
+          );
+          safeStorage.setItem(scopedQueueKey, JSON.stringify(stamped));
           safeStorage.removeItem(k);
-          return parsed;
+          return stamped;
         }
       }
     }
@@ -715,15 +832,25 @@ export function enqueueOfflineAction(type: OfflineAction['type'], data: unknown)
       return;
     }
 
+    // Never queue seeded demo routes/fuel presets for cloud sync.
+    let queueData = data;
+    if ((type === 'routes' || type === 'fuel') && Array.isArray(data)) {
+      queueData = stripSeededDemoItems(type, data as Array<Record<string, unknown>>);
+      if ((queueData as unknown[]).length === 0) return;
+    }
+
     const queue = getStoredOfflineQueue();
-    const newAction: OfflineAction = {
-      id: `offline_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-      type,
-      data,
-      timestamp: new Date().toISOString(),
-      retryCount: 0,
-      status: 'pending'
-    };
+    const newAction: OfflineAction = stampOfflineAction(
+      {
+        id: `offline_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+        type,
+        data: queueData,
+        timestamp: new Date().toISOString(),
+        retryCount: 0,
+        status: 'pending'
+      },
+      user?.uid
+    );
 
     const dataObj = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
     const targetBiltyNo = dataObj?.biltyNo ? String(dataObj.biltyNo).trim().toUpperCase() : '';
@@ -742,7 +869,7 @@ export function enqueueOfflineAction(type: OfflineAction['type'], data: unknown)
       if (item.type !== type) return true;
       if (type === 'bilties' || type === 'bilty') return false;
       if (['trips', 'vehicles', 'drivers', 'fuel', 'routes', 'settings'].includes(type)) return false;
-      return JSON.stringify(item.data) !== JSON.stringify(data);
+      return JSON.stringify(item.data) !== JSON.stringify(queueData);
     });
 
     // No hard 30-item truncation (#9): IndexedDB-backed safeStorage preserves the entire queue
@@ -807,15 +934,18 @@ async function writePerDocCollectionToFirestore(
   const changedKeySet = Array.isArray(options.changedKeys) ? new Set(options.changedKeys) : null;
   const localScope = options.localScopeOverride || target.localScope;
   const localTombstones = getTombstones(collName, localScope);
+  // Seeded demo routes/fuel presets are display-only for a fresh guest and
+  // must never reach the cloud (they were the stuck 'routes' payload).
+  const unseededItems = stripSeededDemoItems(collName, items);
   const safeItems =
     collName === 'bilties'
-      ? items.map(item => {
+      ? unseededItems.map(item => {
           if (!item || !('legalVault' in item)) return item;
           const copy = { ...item };
           delete copy.legalVault;
           return copy;
         })
-      : items;
+      : unseededItems;
 
   // 1. Upsert ONLY changed/missing documents into {users|branches}/{rootId}/{subColl}/{docId}
   for (const item of safeItems) {
@@ -834,6 +964,7 @@ async function writePerDocCollectionToFirestore(
     ops.push({
       type: 'set',
       ref: docRef,
+      path: `${cloudRoot[0]}/${cloudRoot[1]}/${subColl}/${docId}`,
       data: {
         ...item,
         _deleted: false,
@@ -861,6 +992,7 @@ async function writePerDocCollectionToFirestore(
       ops.push({
         type: 'set',
         ref: docRef,
+        path: `${cloudRoot[0]}/${cloudRoot[1]}/${subColl}/${docId}`,
         data: {
           _deleted: true,
           deletedAt: expectedDeletedAt,
@@ -880,7 +1012,8 @@ async function writePerDocCollectionToFirestore(
       const docId = toSafeFirestoreDocId(expiredKey);
       ops.push({
         type: 'delete',
-        ref: doc(db, cloudRoot[0], cloudRoot[1], subColl, docId)
+        ref: doc(db, cloudRoot[0], cloudRoot[1], subColl, docId),
+        path: `${cloudRoot[0]}/${cloudRoot[1]}/${subColl}/${docId}`
       });
     }
   }
@@ -899,6 +1032,7 @@ async function writePerDocCollectionToFirestore(
     ops.push({
       type: 'set',
       ref: tombRef,
+      path: `${cloudRoot[0]}/${cloudRoot[1]}/collections/tombstones`,
       data: { [collName]: localTombstones, updatedAt: nowIso, serverUpdatedAt: serverTs },
       merge: true
     });
@@ -923,6 +1057,7 @@ async function writePerDocCollectionToFirestore(
         ops.push({
           type: 'set',
           ref: legacyRef,
+          path: `${cloudRoot[0]}/${cloudRoot[1]}/collections/${collName}`,
           data: { items: safeItems, updatedAt: nowIso, serverUpdatedAt: serverTs, perDocSynced: true },
           merge: true
         });
@@ -938,6 +1073,7 @@ async function writePerDocCollectionToFirestore(
         ops.push({
           type: 'set',
           ref: legacyRef,
+          path: `${cloudRoot[0]}/${cloudRoot[1]}/collections/${collName}`,
           data: {
             items: [],
             migratedToPerDoc: true,
@@ -1025,10 +1161,18 @@ export async function syncToFirestore<T>(
     }
 
     const userDocRef = doc(db, 'users', user.uid, 'collections', key);
-    await withTimeout(
-      setDoc(userDocRef, { items: data, updatedAt: new Date().toISOString() }, { merge: true }),
-      8000
-    );
+    try {
+      await withTimeout(
+        setDoc(userDocRef, { items: data, updatedAt: new Date().toISOString() }, { merge: true }),
+        8000
+      );
+    } catch (docErr) {
+      if (isPermissionDeniedError(docErr)) {
+        const path = `users/${user.uid}/collections/${key}`;
+        throw new SyncPathError(`Permission denied at ${path}`, path, 'permission-denied');
+      }
+      throw docErr;
+    }
     return true;
   } catch (err) {
     if (isPermissionDeniedError(err)) {
@@ -1038,15 +1182,25 @@ export async function syncToFirestore<T>(
         setActiveBranchId(null);
       }
       const queue = getStoredOfflineQueue();
-      const blockedAction: OfflineAction = {
-        id: `blocked_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        type: key as OfflineAction['type'],
-        data,
-        timestamp: new Date().toISOString(),
-        retryCount: 1,
-        status: 'blocked',
-        lastError: 'Permission denied by Firestore rules'
-      };
+      const failingPath = getSyncFailingPath(err);
+      const blockedData =
+        (key === 'routes' || key === 'fuel') && Array.isArray(data)
+          ? stripSeededDemoItems(key, data as Array<Record<string, unknown>>)
+          : data;
+      const blockedAction: OfflineAction = stampOfflineAction(
+        {
+          id: `blocked_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          type: key as OfflineAction['type'],
+          data: blockedData,
+          timestamp: new Date().toISOString(),
+          retryCount: 1,
+          status: 'blocked',
+          lastError: failingPath
+            ? `Permission denied syncing ${key} at ${failingPath}`
+            : `Permission denied syncing ${key}`
+        },
+        auth.currentUser?.uid
+      );
       saveStoredOfflineQueue([blockedAction, ...queue.filter(q => q.type !== blockedAction.type)]);
       safeStorage.setItem('ah-last-sync-error', blockedAction.lastError || 'Permission denied');
       notifySyncListeners();
@@ -1151,10 +1305,18 @@ export async function writePublicBiltyVerificationDocs(
   safeData: PublicBiltyVerification
 ): Promise<void> {
   const { verificationToken, ...legacyPayload } = safeData;
-  await withTimeout(
-    setDoc(doc(db, 'publicBiltyVerifications', safeData.biltyNo), legacyPayload),
-    8000
-  );
+  try {
+    await withTimeout(
+      setDoc(doc(db, 'publicBiltyVerifications', safeData.biltyNo), legacyPayload),
+      8000
+    );
+  } catch (pubErr) {
+    if (isPermissionDeniedError(pubErr)) {
+      const path = `publicBiltyVerifications/${safeData.biltyNo}`;
+      throw new SyncPathError(`Permission denied at ${path}`, path, 'permission-denied');
+    }
+    throw pubErr;
+  }
   if (isValidBiltyVerificationToken(verificationToken)) {
     await withTimeout(
       setDoc(doc(db, 'publicBiltyVerificationTokens', verificationToken!.trim()), legacyPayload),
@@ -1289,6 +1451,16 @@ export async function processOfflineQueue(): Promise<{
       continue;
     }
 
+    // Scope guard: only this uid's stamped actions execute. Guest/foreign
+    // actions and unstamped legacy blocked collection snapshots are
+    // quarantined (preserved locally, never adopted, never counted blocked).
+    if (classifyQueuedAction(action, user.uid) === 'quarantine') {
+      quarantineOfflineActions([action], user.uid);
+      continue;
+    }
+    // Re-stamp pre-stamp legacy actions this session legitimately executes.
+    const scopedAction = action.scopeUid ? action : stampOfflineAction(action, user.uid);
+
     try {
       const biltyTombstones = getTombstones('bilties', getActiveBiltyScope());
 
@@ -1357,10 +1529,25 @@ export async function processOfflineQueue(): Promise<{
           saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
         } else if (action.type === 'settings') {
           if (!verifyEmailVerifiedOwner(user)) {
-            throw new Error('permission-denied: Only owner can update company profile');
+            throw new SyncPathError(
+              'Permission denied at settings/companyProfile: only owner can update company profile',
+              'settings/companyProfile',
+              'permission-denied'
+            );
           }
           const docRef = doc(db, 'settings', 'companyProfile');
-          await withTimeout(setDoc(docRef, action.data, { merge: true }), 8000);
+          try {
+            await withTimeout(setDoc(docRef, action.data, { merge: true }), 8000);
+          } catch (settingsErr) {
+            if (isPermissionDeniedError(settingsErr)) {
+              throw new SyncPathError(
+                'Permission denied at settings/companyProfile',
+                'settings/companyProfile',
+                'permission-denied'
+              );
+            }
+            throw settingsErr;
+          }
           processedCount++;
           saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
         } else if (action.type === 'pod_confirmation' && action.data?.biltyNo) {
@@ -1386,10 +1573,13 @@ export async function processOfflineQueue(): Promise<{
       if (isPermissionDeniedError(err)) {
         // #10: NEVER count permission errors as processed! Surface as blocked item
         blockedCount++;
-        const blockedMsg = `Permission denied syncing ${action.type}`;
+        const failingPath = getSyncFailingPath(err);
+        const blockedMsg = failingPath
+          ? `Permission denied syncing ${action.type} at ${failingPath}`
+          : `Permission denied syncing ${action.type}`;
         errorLogs.push(blockedMsg);
         remainingQueue.push({
-          ...action,
+          ...scopedAction,
           retryCount: retry,
           status: 'blocked',
           lastError: blockedMsg
@@ -1400,7 +1590,7 @@ export async function processOfflineQueue(): Promise<{
         const errNote = `Sync paused (attempt ${retry}): ${errMsg}`;
         errorLogs.push(errNote);
         remainingQueue.push({
-          ...action,
+          ...scopedAction,
           retryCount: retry,
           status: 'retrying',
           lastError: errMsg,
@@ -1718,9 +1908,18 @@ export async function autoReconcileAllLocalToCloud(
           mergeCandidateIntoMap(item, true);
         }
 
-        // Apply tombstones (#1): suppress deleted items unless recreated AFTER deletion timestamp
+        // Apply tombstones (#1): suppress deleted items unless recreated AFTER deletion timestamp.
+        // Seeded demo routes/fuel are display-only: drop them from the merged
+        // list and tombstone any copy an earlier build already uploaded.
         const mergedList: Array<Record<string, unknown>> = [];
+        const seededDemoKeys: string[] = [];
         for (const [key, item] of mergedMap.entries()) {
+          if (isSeededDemoItem(collName, item)) {
+            if (cloudSubDocMap.has(key) || legacyItems.some(li => getEntitySyncKey(collName, li) === key)) {
+              seededDemoKeys.push(key);
+            }
+            continue;
+          }
           if (isEntityTombstoned(collName, item, mergedTombstones)) {
             continue;
           }
@@ -1744,7 +1943,7 @@ export async function autoReconcileAllLocalToCloud(
               .map(item => getEntitySyncKey(collName, item))
           : undefined;
 
-        const deletedToPush = Object.keys(mergedTombstones);
+        const deletedToPush = Array.from(new Set([...Object.keys(mergedTombstones), ...seededDemoKeys]));
         await writePerDocCollectionToFirestore(uid, collName, mergedList, deletedToPush, {
           ...(changedKeysFilter !== undefined ? { changedKeys: changedKeysFilter } : {}),
           cloudSubDocMap: useIncremental ? undefined : cloudSubDocMap,
@@ -1895,7 +2094,13 @@ export async function autoReconcileAllLocalToCloud(
             await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
             setActiveBranchId(null);
           }
-          safeStorage.setItem('ah-last-sync-error', `Permission denied syncing ${collName}`);
+          const failingPath = getSyncFailingPath(e);
+          safeStorage.setItem(
+            'ah-last-sync-error',
+            failingPath
+              ? `Permission denied syncing ${collName} at ${failingPath}`
+              : `Permission denied syncing ${collName}`
+          );
         }
         console.warn(`Reconciliation notice for ${collName}:`, e);
       }
@@ -2456,17 +2661,10 @@ export async function migrateHeadOfficeToBranchesHead(
 const INITIAL_TRIPS: Trip[] = [];
 const INITIAL_VEHICLES: Vehicle[] = [];
 const INITIAL_DRIVERS: Driver[] = [];
-const INITIAL_ROUTES: RoutePreset[] = [
-  { id: 1, from: 'Lahore', to: 'Karachi Port', dist: 1250, toll: 4800 },
-  { id: 2, from: 'Faisalabad', to: 'Rawalpindi', dist: 285, toll: 950 },
-  { id: 3, from: 'Multan', to: 'Lahore', dist: 340, toll: 1100 },
-  { id: 4, from: 'Sialkot', to: 'Islamabad Dryport', dist: 230, toll: 750 }
-];
-const INITIAL_FUEL: FuelLogItem[] = [
-  { id: 1, date: '09 Sep 2026', diesel: 290.0, petrol: 280.0, cng: 220.0 },
-  { id: 2, date: '01 Sep 2026', diesel: 288.5, petrol: 279.0, cng: 220.0 },
-  { id: 3, date: '15 Aug 2026', diesel: 285.0, petrol: 275.0, cng: 215.0 }
-];
+// Display-only presets for a fresh guest; stripSeededDemoItems keeps them
+// out of every cloud payload (see syncQueueScope.ts).
+const INITIAL_ROUTES: RoutePreset[] = SEEDED_DEMO_ROUTES as unknown as RoutePreset[];
+const INITIAL_FUEL: FuelLogItem[] = SEEDED_DEMO_FUEL as unknown as FuelLogItem[];
 
 export function getStoredTrips(): Trip[] {
   try {
@@ -3534,8 +3732,12 @@ export function getSyncStatus(): SyncStatusState {
     khataQueue = [];
   }
 
+  const currentUid = auth.currentUser?.uid;
+  const countableQueue = currentUid
+    ? queue.filter(q => classifyQueuedAction(q, currentUid) === 'execute')
+    : queue;
   const blockedCount =
-    queue.filter(q => q.status === 'blocked').length +
+    countableQueue.filter(q => q.status === 'blocked').length +
     khataQueue.filter(q => q.status === 'blocked').length;
   const lastSyncTime = safeStorage.getItem('ah-last-sync-time');
   const lastError = safeStorage.getItem('ah-last-sync-error');
@@ -3552,12 +3754,12 @@ export function getSyncStatus(): SyncStatusState {
 
   return {
     status,
-    pendingCount: queue.length + khataQueue.length,
+    pendingCount: countableQueue.length + khataQueue.length,
     blockedCount,
     lastSyncTime,
     lastError,
     errorsList: [
-      ...queue
+      ...countableQueue
         .filter(q => q.status === 'blocked' && q.lastError)
         .map(q => ({
           id: String(q.id),

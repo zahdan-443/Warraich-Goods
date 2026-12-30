@@ -151,3 +151,92 @@ export async function fetchOSRMRouteDistance(
   // Fallback to Haversine road estimation
   return calculateHaversineDistanceKm(originCity.lat, originCity.lng, destCity.lat, destCity.lng);
 }
+
+// ---------------------------------------------------------------------------
+// Route Map framing & label density (Pakistan only, never world view)
+// ---------------------------------------------------------------------------
+
+/** Pakistan bounding box [[south, west], [north, east]]. */
+export const PAKISTAN_BOUNDS: [[number, number], [number, number]] = [
+  [23.4, 60.8],
+  [37.2, 77.9]
+];
+
+export function isWithinPakistan(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= PAKISTAN_BOUNDS[0][0] &&
+    lat <= PAKISTAN_BOUNDS[1][0] &&
+    lng >= PAKISTAN_BOUNDS[0][1] &&
+    lng <= PAKISTAN_BOUNDS[1][1]
+  );
+}
+
+/**
+ * Bounds to fit for a Pakistan route: route cities only (a stray GPS fix
+ * outside Pakistan must never pull the fit out to a world view), with a
+ * minimum span so a short hop does not zoom to street level. Falls back to
+ * the whole of Pakistan when fewer than two usable route points exist.
+ */
+export function pakistanRouteFitBounds(
+  points: Array<{ lat: number; lng: number }>
+): [[number, number], [number, number]] {
+  const usable = points.filter((pt) => isWithinPakistan(pt.lat, pt.lng));
+  if (usable.length < 2) return PAKISTAN_BOUNDS;
+  let south = Math.min(...usable.map((pt) => pt.lat));
+  let north = Math.max(...usable.map((pt) => pt.lat));
+  let west = Math.min(...usable.map((pt) => pt.lng));
+  let east = Math.max(...usable.map((pt) => pt.lng));
+  const MIN_SPAN_DEG = 0.45;
+  if (north - south < MIN_SPAN_DEG) {
+    const mid = (north + south) / 2;
+    south = mid - MIN_SPAN_DEG / 2;
+    north = mid + MIN_SPAN_DEG / 2;
+  }
+  if (east - west < MIN_SPAN_DEG) {
+    const mid = (east + west) / 2;
+    west = mid - MIN_SPAN_DEG / 2;
+    east = mid + MIN_SPAN_DEG / 2;
+  }
+  return [
+    [Math.max(south, PAKISTAN_BOUNDS[0][0]), Math.max(west, PAKISTAN_BOUNDS[0][1])],
+    [Math.min(north, PAKISTAN_BOUNDS[1][0]), Math.min(east, PAKISTAN_BOUNDS[1][1])]
+  ];
+}
+
+/**
+ * Which route-city labels may render without colliding. Origin and
+ * destination always show (readable endpoints); intermediate labels appear
+ * only at sufficient zoom (higher bar on small screens) and only when they
+ * clear every already-shown label by roughly one label width at that zoom.
+ */
+export function selectRouteLabelCityIds(
+  cities: Array<{ id: string; lat: number; lng: number }>,
+  zoom: number,
+  smallScreen: boolean
+): Set<string> {
+  const shown = new Set<string>();
+  if (cities.length === 0) return shown;
+  const origin = cities[0];
+  const dest = cities[cities.length - 1];
+  shown.add(origin.id);
+  if (cities.length > 1) shown.add(dest.id);
+
+  const minZoom = smallScreen ? 9 : 8;
+  if (zoom < minZoom || cities.length <= 2) return shown;
+
+  // One ~120px label expressed in degrees of longitude at this zoom.
+  const labelDeg = (120 * 360) / (256 * Math.pow(2, zoom));
+  const placed: Array<{ lat: number; lng: number }> = [origin, dest];
+  for (const city of cities.slice(1, -1)) {
+    const collides = placed.some(
+      (pt) => Math.hypot(pt.lat - city.lat, pt.lng - city.lng) < labelDeg * 1.15
+    );
+    if (!collides) {
+      shown.add(city.id);
+      placed.push(city);
+    }
+  }
+  return shown;
+}

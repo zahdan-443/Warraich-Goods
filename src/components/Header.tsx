@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Globe, LogIn, LogOut, Bell, Shield, CheckCheck, X, Crown, Truck, Menu, Palette, Sun, Moon, Monitor, MapPin, Building2, ChevronRight, Sparkles, Send, Download, Trash2, Navigation, Loader2, Users, Settings } from 'lucide-react';
 import { ActiveTab, DICTIONARY, Language, AppNotification, UserRole, BranchConfig } from '../types';
 import { CompanyLogo } from './CompanyLogo';
-import { SyncStatusBadge } from './SyncStatusBadge';
+import { SyncStatusBadge, SyncTruthLine } from './SyncStatusBadge';
 import { AccountDeletionModal } from './AccountDeletionModal';
 import { isNativeApp } from '../utils/platform';
 import { 
@@ -686,6 +686,11 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 )}
 
+              </div>
+
+              {/* Main sidebar sync line: shared sync truth, never a hardcoded claim */}
+              <div className="mx-5 mb-2 mt-1 px-3 py-2 rounded-2xl bg-[#fdfbf7] dark:bg-[#16181e] border border-[#ecece0] dark:border-[#2d313b] text-[11px] text-[#5a5a40] dark:text-slate-300">
+                <SyncTruthLine lang={lang} userEmail={userEmail} />
               </div>
 
               {/* Compact Single-Line Footer at End of Scrollable Sidebar Menu */}

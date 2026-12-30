@@ -765,6 +765,10 @@ export interface OfflineAction {
   status?: 'pending' | 'retrying' | 'blocked';
   lastError?: string;
   nextRetryAt?: number;
+  /** Uid that created this queued action ('guest' when signed out). A signed-in
+   *  session only executes its own stamped actions; guest/foreign ones are
+   *  quarantined, never adopted. Absent on pre-stamp legacy queue entries. */
+  scopeUid?: string;
 }
 
 export interface AppNotification {

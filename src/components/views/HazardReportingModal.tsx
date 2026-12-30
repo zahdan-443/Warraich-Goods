@@ -298,7 +298,7 @@ export const HazardReportingModal: React.FC<HazardReportingModalProps> = ({
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`font-bold text-xs sm:text-sm ${meta.badgeText} truncate`}>
+                    <p className={`font-bold text-xs sm:text-sm ${meta.badgeText} break-words leading-snug`}>
                       {isUrdu ? meta.labelUr : meta.labelEn}
                     </p>
                   </div>
