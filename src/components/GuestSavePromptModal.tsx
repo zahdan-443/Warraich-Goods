@@ -113,7 +113,7 @@ export const GuestSavePromptModal: React.FC<GuestSavePromptModalProps> = ({
                 <span>{isUrdu ? 'محفوظ کلاؤڈ بیک اپ' : 'Secure Cloud Backup'}</span>
               </div>
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                {isUrdu ? 'فائر بیس پر محفوظ کریں' : 'Save to Firebase Cloud'}
+                {isUrdu ? 'فائر بیس پر محفوظ کریں' : 'Saved on this phone — sync to cloud?'}
               </h3>
             </div>
           </div>
@@ -205,7 +205,7 @@ export const GuestSavePromptModal: React.FC<GuestSavePromptModalProps> = ({
             <span>
               {isUrdu
                 ? 'صرف فون میموری میں محفوظ رکھیں'
-                : 'Save to Phone Memory only (Offline)'}
+                : 'Keep on this phone only (already saved)'}
             </span>
           </button>
         </div>

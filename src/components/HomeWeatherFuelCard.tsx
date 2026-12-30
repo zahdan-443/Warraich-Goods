@@ -141,7 +141,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
       const cached = localStorage.getItem('wg_home_weather_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Date.now() - parsed.timestamp < 30 * 60 * 1000) {
+        if (Date.now() - parsed.timestamp < 30 * 60 * 1000 && (!parsed.cityId || parsed.cityId === selectedCityId)) {
           return parsed.data;
         }
       }
@@ -353,23 +353,9 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         ).catch(() => {});
       }
     } catch {
-      // Fallback sensible defaults if offline (never claim motorway is open when offline)
-      if (!weatherData) {
-        setWeatherData({
-          temp: 26,
-          feelsLike: 27,
-          humidity: 48,
-          windSpeed: 12,
-          visibilityKm: 8.5,
-          conditionUr: 'آف لائن / موسم دستیاب نہیں',
-          conditionEn: 'Offline / Check Live Status',
-          iconType: 'cloud',
-          roadStatusUr: 'موسم دستیاب نہیں · روانگی سے قبل 130 / این ایچ ایم پی چیک کریں',
-          roadStatusEn: 'Weather offline · Check NHMP 130 before motorway entry',
-          cityNameUr,
-          cityNameEn
-        });
-      }
+      // No fabricated offline values. Keep only real cached data (labelled by
+      // its updated time); otherwise show unavailable placeholders.
+      if (!weatherData) setWeatherData(null);
     } finally {
       setWeatherLoading(false);
     }
@@ -765,11 +751,11 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
             </div>
             <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-emerald-900 dark:text-emerald-300">
-                {weatherData ? (isUrdu ? weatherData.conditionUr : weatherData.conditionEn) : '--'}
+                {weatherData ? (isUrdu ? weatherData.conditionUr : weatherData.conditionEn) : (weatherLoading ? (isUrdu ? 'موسم لوڈ ہو رہا ہے…' : 'Loading weather…') : (isUrdu ? 'موسم دستیاب نہیں — NHMP 130 چیک کریں' : 'Weather unavailable — confirm NHMP 130'))}
               </span>
               <span>·</span>
               <span className="text-[#8e8e75] dark:text-slate-400">
-                {weatherData ? (isUrdu ? weatherData.roadStatusUr : weatherData.roadStatusEn) : '--'}
+                {weatherData ? (isUrdu ? weatherData.roadStatusUr : weatherData.roadStatusEn) : (isUrdu ? 'کوئی اندازہ نہیں دکھایا جا رہا' : 'No guessed values shown')}
               </span>
               {weatherData?.updatedAt && (
                 <>
@@ -787,7 +773,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         <div className="flex items-center gap-3 self-end md:self-auto text-[11px] text-[#5a5a40] dark:text-slate-200 font-mono bg-white/80 dark:bg-[#16181e] px-2.5 py-1.5 rounded-xl border border-[#ecece0] dark:border-[#2d313b]">
           <div className="flex items-center gap-1">
             <Eye className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <span>{isUrdu ? 'حدِ نگاہ:' : 'Vis:'} <b>{weatherData ? `${weatherData.visibilityKm}km` : '--'}</b></span>
+            <span>{isUrdu ? 'حدِ نگاہ (کم قدر):' : 'Visibility (lower of forecast/ground):'} <b>{weatherData ? `${weatherData.visibilityKm} km` : '--'}</b></span>
           </div>
           <span>|</span>
           <div className="flex items-center gap-1">
@@ -834,7 +820,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
                   <bdi dir="ltr">
                     {isUrdu
                       ? `گراؤنڈ حدِ نگاہ: ${motorwayAdvisory.metar.visibilityKm} km`
-                      : `Ground Vis: ${motorwayAdvisory.metar.visibilityKm} km`}
+                      : `Ground sensor vis: ${motorwayAdvisory.metar.visibilityKm} km (use lower value for safety)`}
                   </bdi>
                 </span>
               )}

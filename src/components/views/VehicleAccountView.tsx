@@ -64,7 +64,8 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<'gari_hisaab' | 'pnl' | 'roznamcha'>('gari_hisaab');
 
   // Vehicle info
-  const [vehicleNo, setVehicleNo] = useState<string>('LHR-7860');
+  const [vehicleNo, setVehicleNo] = useState<string>(() => vehicles[0]?.reg || 'LHR-7860');
+  const isSampleVehicle = vehicles.length === 0 && vehicleNo.trim().toUpperCase() === 'LHR-7860';
 
   // Incomes (آمدن / کرایہ) - Initialized with 2 clear editable Karaya entries
   const [incomes, setIncomes] = useState<FreightIncome[]>(() => [
@@ -881,6 +882,7 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
               <div className="w-full sm:w-auto flex items-center gap-2">
                 <label className="text-xs font-bold text-[#4a4a35] dark:text-[#f8fafc] shrink-0">
                   {isUrdu ? 'گاڑی نمبر:' : 'Vehicle Reg No:'}
+                  {isSampleVehicle && <span className="ms-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">{isUrdu ? 'نمونہ گاڑی' : 'Sample vehicle'}</span>}
                 </label>
                 <input
                   type="text"

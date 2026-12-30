@@ -41,6 +41,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const t = DICTIONARY[lang].fleet;
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!showModal) return;
@@ -194,14 +195,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               <button
                 type="button"
                 onClick={() => onAddVehicle({
-                  reg: 'LES-20-4124',
-                  model: 'Hino 500 FG 1628 (6-Wheeler)',
+                  reg: 'SAMPLE-0000',
+                  model: 'Sample Truck — delete or edit before use',
                   mileage: 4.2,
-                  owner: 'My Fleet',
+                  owner: 'Sample (demo)',
                   capacity: 16,
-                  regExpiry: '2026-10-25',
-                  routePermitExpiry: '2026-11-10',
-                  fitnessExpiry: '2026-10-15'
                 })}
                 className="px-4 py-2.5 bg-white border border-[#ecece0] hover:border-[#8b9d77] text-[#4a4a35] rounded-2xl text-xs font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
               >
@@ -344,13 +342,25 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                       <span>{t.useMileage}</span>
                     </button>
 
-                    <button
-                      onClick={() => onDeleteVehicle(v.id)}
-                      className="p-3 bg-white hover:bg-red-500 hover:text-white text-red-500 border border-[#ecece0] rounded-full transition-all cursor-pointer shadow-2xs"
-                      title={isUrdu ? 'گاڑی حذف کریں' : 'Remove vehicle'}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {confirmRemoveId === v.id ? (
+                      <span className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => { onDeleteVehicle(v.id); setConfirmRemoveId(null); }} className="min-h-[44px] px-3 rounded-full bg-red-600 text-white text-[11px] font-bold cursor-pointer">
+                          {isUrdu ? 'ہاں، حذف کریں — واپس نہیں آئے گا' : 'Yes, remove — cannot be undone'}
+                        </button>
+                        <button type="button" onClick={() => setConfirmRemoveId(null)} className="min-h-[44px] px-3 rounded-full border border-[#ecece0] text-[11px] font-bold cursor-pointer">
+                          {isUrdu ? 'منسوخ' : 'Cancel'}
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRemoveId(v.id)}
+                        className="min-w-[44px] min-h-[44px] p-3 bg-white hover:bg-red-500 hover:text-white text-red-500 border border-[#ecece0] rounded-full transition-all cursor-pointer shadow-2xs" aria-label={isUrdu ? 'گاڑی حذف کریں' : 'Remove vehicle'}
+                        title={isUrdu ? 'گاڑی حذف کریں' : 'Remove vehicle'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

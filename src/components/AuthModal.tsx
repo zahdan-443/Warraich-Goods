@@ -143,7 +143,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               <p className="text-[11px] text-emerald-800 mt-0.5 leading-relaxed">
                 {lang === 'ur'
                   ? 'اپنے آفیشل جی میل اکاؤنٹ کے ذریعے سائن ان کریں تاکہ آپ کا ریکارڈ کلاؤڈ میں خودکار طور پر بیک اپ رہے۔'
-                  : 'Sign in with your official Google Account to automatically synchronize and safeguard your fleet records.'}
+                  : 'Step 1: sign in to Driver Dost for cloud sync. Munshi Google tools (Calendar/Tasks/Docs) are an optional Step 2 later — you can skip that.'}
               </p>
             </div>
           </div>

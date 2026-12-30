@@ -427,9 +427,9 @@ export async function fetchAutomatedMotorwayAdvisory(
   const metar = metarMap[station.icao] || null;
   const visKmLabel = metar?.visibilityKm !== null && metar?.visibilityKm !== undefined ? `${metar.visibilityKm} km` : '';
 
-  let advisoryLevel: AutomatedMotorwayAdvisory['advisoryLevel'] = 'safe';
-  let headlineUr = `موسم و گراؤنڈ سینسر (${station.nameUr}) دستیاب · روانگی سے قبل 130 چیک کریں`;
-  let headlineEn = `Ground sensor (${station.nameEn}) active · Verify 130 before motorway entry`;
+  let advisoryLevel: AutomatedMotorwayAdvisory['advisoryLevel'] = metar ? 'safe' : 'caution';
+  let headlineUr = metar ? `موسم و گراؤنڈ سینسر (${station.nameUr}) دستیاب · روانگی سے قبل 130 چیک کریں` : `گراؤنڈ سینسر ڈیٹا دستیاب نہیں (${station.nameUr}) — روٹ کلیئر نہ سمجھیں، 130 چیک کریں`;
+  let headlineEn = metar ? `Ground sensor (${station.nameEn}) active · Verify 130 before motorway entry` : `Ground sensor data unavailable (${station.nameEn}) — do not treat route as clear, confirm NHMP 130`;
 
   if (newsAlert?.status === 'closed') {
     advisoryLevel = 'alert';

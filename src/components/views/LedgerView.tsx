@@ -2480,7 +2480,7 @@ const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               maxLength={8}
               value={newPin}
               onChange={e => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder={isUrdu ? '4–8 ہندسوں کا نیا پن' : '4–8 digit PIN'}
+              placeholder={isUrdu ? '4–8 ہندسوں کا نیا پن' : '4–8 digit PIN'} aria-label={isUrdu ? 'نیا پن — بھولنے پر کھاتہ بند ہو سکتا ہے' : 'New PIN — PIN lock can lock you out if forgotten'}
               className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-center font-mono tracking-widest text-slate-900 dark:text-white focus:outline-none"
             />
             <button

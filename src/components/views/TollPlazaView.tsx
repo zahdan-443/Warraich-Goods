@@ -50,7 +50,7 @@ export const TollPlazaView: React.FC<TollPlazaViewProps> = ({
   // Single-page Route & Corridor Calculator
   const [fromCity, setFromCity] = useState<TollCity>('Samundri');
   const [toCity, setToCity] = useState<TollCity>('Lahore');
-  const [vehicleClass, setVehicleClass] = useState<TollVehicleClass>('bus'); // Category 4 by default
+  const [vehicleClass, setVehicleClass] = useState<TollVehicleClass>('truck'); // Freight truck default
   const [hasMtag, setHasMtag] = useState<boolean>(true);
   const [rates, setRates] = useState<TollRatesConfig>(getCachedTollRates());
   const [copied, setCopied] = useState<boolean>(false);

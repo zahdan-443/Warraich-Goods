@@ -101,6 +101,8 @@ export const RouteWeatherAdvisoryBanner: React.FC<RouteWeatherAdvisoryBannerProp
 
   const staleTimeLabel = getStaleTimeText(weatherCachedTimestamp);
   const totalCachedCities = Object.keys(weatherMap).length;
+  const coveredRouteCities = routeCities.filter(c => weatherMap[c.id]).length;
+  const hasFullRouteCoverage = routeCities.length > 0 && coveredRouteCities === routeCities.length;
   const isCompletelyUnavailable = totalCachedCities === 0 && !loadingWeather;
 
   // 1. Analyze for cargo-relevant risk along route sequence
@@ -119,7 +121,7 @@ export const RouteWeatherAdvisoryBanner: React.FC<RouteWeatherAdvisoryBannerProp
                    (w.weatherCode >= 51 && w.weatherCode <= 67) || 
                    (w.weatherCode >= 80 && w.weatherCode <= 82) || 
                    (w.weatherCode >= 71 && w.weatherCode <= 77);
-    const isHighWind = w.windSpeed >= 30;
+    const isHighWind = w.windSpeed >= 30 || w.fogWarning || w.visibilityKm < 1.6;
 
     if (isThunderstorm || isRain || isHighWind) {
       atRiskCities.push({
@@ -139,7 +141,7 @@ export const RouteWeatherAdvisoryBanner: React.FC<RouteWeatherAdvisoryBannerProp
 
   // 2. Build concise advisory summary text in English & Urdu listing only at-risk cities in route sequence
   const buildAdvisorySummary = () => {
-    if (!hasRisk) {
+    if (!hasRisk && hasFullRouteCoverage && !loadingWeather) {
       return {
         titleEn: 'All Clear Along Route',
         titleUr: 'روٹ پر تمام اسٹیشنز محفوظ و صاف',
@@ -247,7 +249,7 @@ export const RouteWeatherAdvisoryBanner: React.FC<RouteWeatherAdvisoryBannerProp
   const advisory = buildAdvisorySummary();
 
   // If dismissed by user in this session, show a clean, unobtrusive chip that allows restoring if desired
-  if (isDismissed) {
+  if (isDismissed && hasFullRouteCoverage && !loadingWeather) {
     return (
       <div className={`flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs transition-all ${
         hasRisk
@@ -308,6 +310,20 @@ export const RouteWeatherAdvisoryBanner: React.FC<RouteWeatherAdvisoryBannerProp
             <RefreshCw className={`w-3 h-3 ${loadingWeather ? 'animate-spin' : ''}`} />
             <span>{isUrdu ? 'دوبارہ کوشش' : 'Retry'}</span>
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadingWeather || !hasFullRouteCoverage) {
+    return (
+      <div className="bg-slate-50 dark:bg-[#171a21] border border-slate-300 dark:border-slate-700 rounded-2xl p-3 text-slate-900 dark:text-slate-100" role="status">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-xs">{isUrdu ? 'موسمی ڈیٹا لوڈ ہو رہا ہے — ابھی روٹ کلیئر نہ سمجھیں' : 'Weather loading — do not treat route as clear yet'}</h3>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300">{isUrdu ? `${coveredRouteCities}/${routeCities.length} اسٹیشنز کا ڈیٹا ملا۔ روانگی سے پہلے NHMP 130 چیک کریں۔` : `${coveredRouteCities}/${routeCities.length} stations loaded. Confirm NHMP 130 before dispatch.`}{weatherCachedTimestamp && staleTimeLabel ? ` · ${isUrdu ? 'محفوظ ڈیٹا' : 'Cached'}: ${staleTimeLabel}` : ''}</p>
+          </div>
+          <button onClick={onRefreshWeather} disabled={loadingWeather} className="min-h-[44px] px-3 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50">{isUrdu ? 'دوبارہ کوشش' : 'Retry'}</button>
         </div>
       </div>
     );

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getPakistanDateKey } from '../../utils/dateUtils';
 import {
   Bell,
   Check,
@@ -124,7 +125,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   const [ordDest, setOrdDest] = useState('');
   const [ordGoods, setOrdGoods] = useState('');
   const [ordFare, setOrdFare] = useState('');
-  const [ordDate, setOrdDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [ordDate, setOrdDate] = useState(() => getPakistanDateKey());
 
   // Quick Task form state
   const [tskTitle, setTskTitle] = useState('');
@@ -193,51 +194,51 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               {isUr ? 'نیا ہیڈ آفس آرڈر شامل کریں' : 'New Head Office Order'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'پارٹی کا نام' : 'Party name'}<input
                 value={ordParty}
                 onChange={(e) => setOrdParty(e.target.value)}
                 placeholder={isUr ? 'پارٹی کا نام' : 'Party name'}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100"
-              />
-              <input
+              /></label>
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'فون' : 'Phone'}<input
                 value={ordPhone}
                 onChange={(e) => setOrdPhone(e.target.value)}
                 placeholder={isUr ? 'فون نمبر' : 'Phone'}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100 tabular-nums"
-              />
-              <input
+              /></label>
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'پک اپ تاریخ' : 'Pickup date (dd-Mon-yyyy)'}<input
                 type="date"
                 value={ordDate}
                 onChange={(e) => setOrdDate(e.target.value)}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100 tabular-nums"
-              />
-              <input
+              /></label>
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'روانگی' : 'Origin'}<input
                 value={ordOrigin}
                 onChange={(e) => setOrdOrigin(e.target.value)}
                 placeholder={isUr ? 'روانگی شہر' : 'Origin'}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100"
-              />
-              <input
+              /></label>
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'منزل *' : 'Destination *'}<input
                 value={ordDest}
                 onChange={(e) => setOrdDest(e.target.value)}
                 placeholder={isUr ? 'منزل شہر *' : 'Destination *'}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100"
-              />
-              <input
+              /></label>
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'متوقع کرایہ' : 'Est. freight (PKR)'}<input
                 value={ordFare}
                 type="number"
                 onChange={(e) => setOrdFare(e.target.value)}
                 placeholder={isUr ? 'متوقع کرایہ (PKR)' : 'Est. freight (PKR)'}
                 className="min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100 tabular-nums"
-              />
+              /></label>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
-              <input
+              <label className="block text-[11px] font-bold text-[#5d5e48] dark:text-slate-300">{isUr ? 'مال کی تفصیل' : 'Goods description'}<input
                 value={ordGoods}
                 onChange={(e) => setOrdGoods(e.target.value)}
                 placeholder={isUr ? 'مال کی تفصیل' : 'Goods description'}
                 className="flex-1 min-h-[42px] rounded-xl border border-[#ddd9c6] dark:border-[#343946] bg-[#fdfbf7] dark:bg-[#151820] px-3 text-xs text-[#26271d] dark:text-slate-100"
-              />
+              /></label>
               <button
                 type="button"
                 onClick={() => {
@@ -284,7 +285,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
                         {order.goodsDescription ? ` · ${order.goodsDescription}` : ''}
                       </div>
                       <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 tabular-nums mt-0.5">
-                        {order.pickupDate}
+                        {order.pickupDate ? new Date(order.pickupDate + 'T00:00:00').toLocaleDateString(isUr ? 'ur-PK' : 'en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}
                         {order.estimatedFreight > 0 ? ` · Est. PKR ${order.estimatedFreight.toLocaleString()}` : ''}
                         {order.linkedBiltyNo ? ` · Bilty ${order.linkedBiltyNo}` : ''}
                       </div>
@@ -604,7 +605,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               </div>
               <div className="text-[#6f705c] dark:text-slate-400 tabular-nums">
                 {isUr ? 'زیر التوا تبدیلیاں:' : 'Pending outbox:'} <strong>{pendingOutboxCount}</strong>
-                {lastSyncTime ? ` · Last sync: ${lastSyncTime.slice(0, 16).replace('T', ' ')}` : ' · Not synced yet'}
+                {lastSyncTime ? ` · ${isUr ? 'منشی آخری سنک' : 'Munshi last sync'}: ${new Date(lastSyncTime).toLocaleString(isUr ? 'ur-PK' : 'en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' })}` : ` · ${isUr ? 'منشی ابھی سنک نہیں ہوا' : 'Munshi not synced yet'}`}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

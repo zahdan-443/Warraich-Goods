@@ -12,6 +12,7 @@ import {
 import { getSyncStatus, subscribeToSyncEvents, triggerFullResync } from '../utils/storage';
 import { pushUserActivatedBackSlot } from '../utils/backNavigation';
 import type { Language, SyncStatusState } from '../types';
+import { syncTruthLabel } from '../utils/syncTruth';
 
 interface SyncStatusBadgeProps {
   lang: Language;
@@ -194,7 +195,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
           ) : (
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isGuest || hasProblem ? 'bg-red-500' : 'bg-emerald-500'
+                (hasProblem || isGuest) ? 'bg-red-500' : 'bg-emerald-500'
               }`}
             />
           )}
@@ -276,9 +277,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
                 )}
                 <div>
                   <span className="text-xs font-bold text-gray-800 dark:text-slate-100 block">
-                    {isGuest 
-                      ? (lang === 'ur' ? 'مہمان موڈ (فون اسٹوریج)' : 'Guest Mode (Local Only)')
-                      : (lang === 'ur' ? 'کلاؤڈ سنک فعال ہے' : 'Cloud Sync Active')}
+                    {syncTruthLabel(syncState, userEmail, lang)}
                   </span>
                   <span className="text-[10px] text-gray-500 dark:text-slate-400 block truncate max-w-[180px]">
                     {userEmail || (lang === 'ur' ? 'سائن ان نہیں ہوا' : 'Not signed in')}
@@ -363,7 +362,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
                     disabled={isManualSyncing || isOffline}
                     className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 ${
                       isManualSyncing || isOffline
-                        ? 'bg-gray-200 dark:bg-[#22252c] text-gray-500 dark:text-slate-500 cursor-not-allowed'
+                        ? 'bg-gray-200 dark:bg-[#22252c] text-gray-500 dark:text-slate-300 cursor-not-allowed'
                         : 'bg-[#1b4332] hover:bg-[#2d6a4f] text-white cursor-pointer'
                     }`}
                   >

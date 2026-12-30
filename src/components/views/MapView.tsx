@@ -157,7 +157,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       const cachedStr = localStorage.getItem(CACHE_KEY_WEATHER);
       if (cachedStr) {
         const parsed = JSON.parse(cachedStr);
-        if (parsed && parsed.data) {
+        if (parsed && parsed.data && parsed.timestamp && Date.now() - parsed.timestamp < CACHE_TTL_MS) {
           return parsed.data;
         }
       }
@@ -681,35 +681,9 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       }
     }
 
-    // 4. Safe offline fallback using cache or realistic Pakistani regional benchmark
-    const fallback: Record<string, LiveWeatherData> = {};
-    cities.forEach(city => {
-      const baseTemp = city.lat < 27 ? 31 : city.lat > 33 ? 23 : 27;
-      fallback[city.id] = {
-        temp: baseTemp,
-        apparentTemp: baseTemp,
-        humidity: 48,
-        windSpeed: 11,
-        visibilityKm: 9,
-        precipitationMm: 0,
-        precipitationProbability: 0,
-        weatherCode: 0,
-        conditionEn: 'Clear & Fair',
-        conditionUr: 'صاف موسم',
-        iconType: 'sun',
-        safetyLevel: 'safe',
-        roadStatusEn: 'Weather offline · Check NHMP 130 for Motorway',
-        roadStatusUr: 'موسم دستیاب نہیں · موٹروے کیلئے 130 چیک کریں',
-        fogWarning: false,
-        rainWarning: false,
-        updatedAt: new Date().toLocaleTimeString(lang === 'ur' ? 'ur-PK' : 'en-US', { 
-          timeZone: 'Asia/Karachi', 
-          hour: '2-digit', 
-          minute: '2-digit' 
-        })
-      };
-    });
-    return fallback;
+    // 4. No fabricated fallback: identical invented station values must never
+    // be presented as live/safe. Empty result -> banner shows unavailable.
+    return {};
   };
 
   // Key national transit hubs to keep synchronized alongside active route
@@ -725,21 +699,19 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       const activeResults = await fetchBatchCoords(activeCities);
 
       const now = Date.now();
-      setWeatherMap(prev => {
-        const merged = { ...prev, ...activeResults };
-        try {
-          localStorage.setItem(CACHE_KEY_WEATHER, JSON.stringify({
-            data: merged,
-            timestamp: now
-          }));
-        } catch {
-          // ignore
-        }
-        return merged;
-      });
-
-      setWeatherCachedTimestamp(now);
-      setWeatherFetchError(false);
+      if (Object.keys(activeResults).length === 0) {
+        setWeatherFetchError(true);
+      } else {
+        setWeatherMap(prev => {
+          const merged = { ...prev, ...activeResults };
+          try {
+            localStorage.setItem(CACHE_KEY_WEATHER, JSON.stringify({ data: merged, timestamp: now }));
+          } catch {}
+          return merged;
+        });
+        setWeatherCachedTimestamp(now);
+        setWeatherFetchError(false);
+      }
       setLoadingWeather(false);
 
       // 2. SECONDARY: Update remaining key transit hubs
@@ -767,7 +739,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       }
     } catch (e) {
       console.warn('Weather fetch warning (relying on cache):', e);
-      setWeatherFetchError(false);
+      setWeatherFetchError(true);
     } finally {
       setLoadingWeather(false);
     }
@@ -1827,7 +1799,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             ref={mapContainerRef} 
             id="pakistan-route-weather-map"
             className="w-full h-[200px] sm:h-[235px] md:h-[265px] rounded-xl z-0 overflow-hidden"
-            style={{ background: '#e5e7eb' }}
+            style={{ background: '#e5e7eb', minHeight: 200 }}
           />
         </div>
 
