@@ -813,9 +813,9 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
 
     const map = L.map(mapContainerRef.current, {
       center: [30.3753, 69.3451], // Center of Pakistan
-      zoom: 5,
+      zoom: 6,
       // Pakistan framing only: never zoom/pan out to a world view.
-      minZoom: 5,
+      minZoom: 6,
       maxZoom: 18,
       maxBounds: L.latLngBounds(PAKISTAN_BOUNDS),
       maxBoundsViscosity: 0.85,
@@ -936,6 +936,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       // Origin/destination always labelled; intermediates only when the
       // collision selector allows them at this zoom/screen size.
       const showCityLabel = labelCityIds.has(city.id);
+      const isIntermediateDot = !isOrigin && !isDest && !showCityLabel;
       const customIcon = L.divIcon({
         className: 'custom-leaflet-weather-pin',
         html: `
@@ -959,20 +960,20 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             color: #1f2937;
             transition: all 0.2s ease;
           ">
-            <span style="font-size: 13px;">${weatherEmoji}</span>
+            ${isIntermediateDot ? '<span style="width:10px;height:10px;border-radius:999px;background:#2563EB;display:block"></span>' : `<span style="font-size: 13px;">${weatherEmoji}</span>`}
             ${showCityLabel ? `<span style="color: ${bgBadgeColor};">${isUrdu ? city.nameUr.split('/')[0] : city.nameEn}</span>` : ''}
-            <span style="
+            ${isIntermediateDot ? '' : `<span style="
               background: ${bgBadgeColor};
               color: white;
               padding: 1px 5px;
               border-radius: 6px;
               font-size: 10px;
               font-weight: 800;
-            ">${tempBadge}</span>
+            ">${tempBadge}</span>`}
           </div>
         `,
-        iconSize: showCityLabel ? [140, 32] : [64, 30],
-        iconAnchor: showCityLabel ? [70, 16] : [32, 15]
+        iconSize: showCityLabel ? [140, 32] : [18, 18],
+        iconAnchor: showCityLabel ? [70, 16] : [9, 9]
       });
 
       const marker = L.marker([city.lat, city.lng], { icon: customIcon, zIndexOffset: isOrigin || isDest ? 900 : 500 }).addTo(markersGroup);
@@ -1275,15 +1276,16 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
         if (size.x < 50 || size.y < 50) return; // retry timer below
         fittedRouteKeyRef.current = routeKey;
         map.fitBounds(L.latLngBounds(pakistanRouteFitBounds(routeCities)), {
-          padding: [36, 36],
-          maxZoom: 10,
+          padding: [28, 28],
+          maxZoom: 8,
           animate: true
         });
       };
       fitRoute();
-      if (fittedRouteKeyRef.current !== routeKey) {
-        setTimeout(fitRoute, 400);
-      }
+      // Container may mount at wrong size (hidden/narrow) locking a wide
+      // Gulf-Nepal view; refit after layout settles regardless.
+      setTimeout(() => { fittedRouteKeyRef.current = ''; fitRoute(); }, 400);
+      setTimeout(() => { fittedRouteKeyRef.current = ''; fitRoute(); }, 1200);
     }
   }, [routeCities, weatherMap, lang, userLocation, isNavigating, navCurrentPos, visibleHazardReports, mapZoom]);
 
