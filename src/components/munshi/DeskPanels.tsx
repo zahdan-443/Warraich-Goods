@@ -103,6 +103,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   onAddNote,
   onToggleNotePin,
   onDeleteNote,
+  bilties = [],
   khataSummary,
   partyContacts,
   branchRegisters,
@@ -642,6 +643,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
               khataSummary={khataSummary}
               partyContacts={partyContacts}
               branchRegisters={branchRegisters}
+              bilties={bilties}
               vehicles={vehicles}
               drivers={drivers}
               roadStatusText={roadStatusText}

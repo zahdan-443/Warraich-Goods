@@ -27,6 +27,7 @@ import {
   createGoogleSheet,
   createGoogleTask
 } from './googleWorkspace';
+import { matchPastDriversForLoad } from './driverMatcher';
 import {
   createMunshiId,
   getNextOrderNo,
@@ -36,7 +37,12 @@ import {
   upsertMunshiOrder,
   upsertMunshiTask
 } from './store';
-import type { MunshiActionProposal, MunshiMemoryCategory } from './types';
+import type {
+  MunshiActionProposal,
+  MunshiBranchRegistersSnapshot,
+  MunshiMemoryCategory,
+  PastDriverMatch
+} from './types';
 
 export interface ProposalExecutionContext {
   onCreateHeadOfficeBilty: (record: Omit<BiltyRecord, 'id'>) => Promise<{ biltyNo: string; id?: number } | void>;
@@ -45,11 +51,14 @@ export interface ProposalExecutionContext {
   onAddDriver?: (driver: Omit<Driver, 'id'>) => void;
   onAddFuelLog?: (diesel?: number, petrol?: number, cng?: number) => void;
   onRefreshKhata?: () => void;
+  branchRegisters?: MunshiBranchRegistersSnapshot;
+  bilties?: BiltyRecord[];
 }
 
 export interface ProposalExecutionResult {
   savedRefId?: string;
   savedRefLabel?: string;
+  suggestedDrivers?: PastDriverMatch[];
 }
 
 async function copyText(text: string): Promise<void> {
@@ -156,9 +165,21 @@ export async function executeMunshiProposal(
         createdAt: nowIso,
         updatedAt: nowIso
       });
+      const suggestedDrivers = matchPastDriversForLoad(
+        {
+          pickupLocation: saved.origin,
+          dropoffLocation: saved.destination,
+          goodsType: saved.goodsDescription
+        },
+        {
+          branchRegisters: ctx.branchRegisters,
+          bilties: ctx.bilties
+        }
+      );
       return {
         savedRefId: saved.id,
-        savedRefLabel: `Order ${saved.orderNo} saved offline & queued for sync`
+        savedRefLabel: `Order ${saved.orderNo} saved offline & queued for sync`,
+        suggestedDrivers
       };
     }
 
@@ -294,7 +315,7 @@ export async function executeMunshiProposal(
     case 'party_contact_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
       if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
-        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+        throw new Error('Munshi has read-only access to Warraich Mini Mazda Adda. Open that branch workspace directly to save changes.');
       }
       const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
       const branchLabel = 'Warraich Goods Transport Company (Head Office)';
@@ -324,42 +345,6 @@ export async function executeMunshiProposal(
       };
     }
 
-    case 'fuel_log': {
-      if (!ctx.onAddFuelLog) {
-        throw new Error('Fuel log handler is not available right now.');
-      }
-      const diesel = n('diesel', 0) || undefined;
-      const petrol = n('petrol', 0) || undefined;
-      const cng = n('cng', 0) || undefined;
-      if (!diesel && !petrol && !cng) {
-        throw new Error('Enter at least one fuel price (Diesel, Petrol, or CNG).');
-      }
-      ctx.onAddFuelLog(diesel, petrol, cng);
-      return {
-        savedRefId: 'fuel_log',
-        savedRefLabel: 'Fuel prices saved to Fuel Log'
-      };
-    }
-
-    case 'vehicle': {
-      if (!ctx.onAddVehicle) {
-        throw new Error('Vehicle handler is not available right now.');
-      }
-      const reg = s('reg').toUpperCase();
-      if (!reg) throw new Error('Vehicle registration number is required.');
-      ctx.onAddVehicle({
-        reg,
-        model: s('model', 'Truck'),
-        capacity: Math.max(0, n('capacity', 0)),
-        mileage: Math.max(0, n('mileage', 4)),
-        owner: s('owner', 'Warraich Goods')
-      });
-      return {
-        savedRefId: reg,
-        savedRefLabel: `Vehicle ${reg} added to Fleet`
-      };
-    }
-
     case 'driver': {
       if (!ctx.onAddDriver) {
         throw new Error('Driver handler is not available right now.');
@@ -378,14 +363,14 @@ export async function executeMunshiProposal(
       });
       return {
         savedRefId: name,
-        savedRefLabel: `Driver ${name} added to Fleet`
+        savedRefLabel: `Driver ${name} added to Driver List`
       };
     }
 
     case 'branch_driver_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
       if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
-        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+        throw new Error('Munshi has read-only access to Warraich Mini Mazda Adda. Open that branch workspace directly to save changes.');
       }
       const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
       const targetBranch = DEFAULT_HEAD_OFFICE_BRANCH;
@@ -479,7 +464,7 @@ export async function executeMunshiProposal(
     case 'branch_order_upsert': {
       const rawBranch = s('branchId', DEFAULT_HEAD_OFFICE_BRANCH_ID);
       if (rawBranch && rawBranch !== DEFAULT_HEAD_OFFICE_BRANCH_ID) {
-        throw new Error('Munshi only manages Warraich Goods Transport Company (Head Office).');
+        throw new Error('Munshi has read-only access to Warraich Mini Mazda Adda. Open that branch workspace directly to save changes.');
       }
       const targetBranchId = DEFAULT_HEAD_OFFICE_BRANCH_ID;
       const targetBranch = DEFAULT_HEAD_OFFICE_BRANCH;
@@ -564,9 +549,23 @@ export async function executeMunshiProposal(
       void syncMiniMazdaRecordToFirestore(targetBranchId, 'miniMazdaOrders', savedOrder);
       ctx.onRefreshKhata?.();
 
+      const suggestedDrivers = matchPastDriversForLoad(
+        {
+          pickupLocation: savedOrder.pickupLocation,
+          dropoffLocation: savedOrder.dropoffLocation,
+          goodsType: savedOrder.goodsType,
+          requiredVehicleSize: savedOrder.requiredVehicleSize
+        },
+        {
+          branchRegisters: ctx.branchRegisters,
+          bilties: ctx.bilties
+        }
+      );
+
       return {
         savedRefId: savedOrder.id,
-        savedRefLabel: `${matchIdx >= 0 ? 'Updated' : 'Added'} order for ${savedOrder.customerName} in ${branchLabel}`
+        savedRefLabel: `${matchIdx >= 0 ? 'Updated' : 'Added'} order for ${savedOrder.customerName} in ${branchLabel}`,
+        suggestedDrivers
       };
     }
 

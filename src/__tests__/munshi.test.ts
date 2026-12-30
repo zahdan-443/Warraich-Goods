@@ -6,6 +6,7 @@ import {
   generateLocalBriefing,
   runOfflineMunshiEngine
 } from '../munshi/offlineEngine';
+import { matchPastDriversForLoad, PAST_DRIVER_AVAILABILITY_NOTE } from '../munshi/driverMatcher';
 import { mergeRecordsLww } from '../munshi/store';
 import { MUNSHI_WORKSPACE_SCOPES } from '../munshi/googleWorkspace';
 import { parseSseEvents } from '../munshi/apiClient';
@@ -222,19 +223,131 @@ describe('Munshi Creator-Only AI Assistant', () => {
     expect(partyRes.proposals[0].fields.amount).toBe(50000);
 
     const fuelRes = runOfflineMunshiEngine('Update fuel log diesel 278 petrol 265', ctx);
-    expect(fuelRes.proposals).toHaveLength(1);
-    expect(fuelRes.proposals[0].type).toBe('fuel_log');
-    expect(fuelRes.proposals[0].fields.diesel).toBe(278);
+    expect(fuelRes.proposals).toHaveLength(0);
+    expect(fuelRes.confident).toBe(true);
 
     const vehRes = runOfflineMunshiEngine('Add new vehicle FSD-4455', ctx);
-    expect(vehRes.proposals).toHaveLength(1);
-    expect(vehRes.proposals[0].type).toBe('vehicle');
-    expect(vehRes.proposals[0].fields.reg).toBe('FSD-4455');
+    expect(vehRes.proposals).toHaveLength(0);
+    expect(vehRes.confident).toBe(true);
 
     const drvRes = runOfflineMunshiEngine('Add driver Imtiaz 03005556677', ctx);
     expect(drvRes.proposals).toHaveLength(1);
-    expect(drvRes.proposals[0].type).toBe('driver');
-    expect(drvRes.proposals[0].fields.phone).toBe('03005556677');
+    expect(drvRes.proposals[0].type).toBe('branch_driver_upsert');
+    expect(drvRes.proposals[0].fields.branchId).toBe('head');
+    expect(drvRes.proposals[0].fields.driverPhone).toBe('03005556677');
+  });
+
+  it('routes EN, Urdu, and Roman Urdu Driver/Party/Order entries to Head Office registers and keeps Mini Mazda read-only', () => {
+    const ctx = makeContext({
+      branchRegisters: {
+        drivers: [
+          {
+            id: 'd1',
+            branchId: 'head',
+            branchLabel: 'Head Office',
+            readOnly: false,
+            date: '2026-11-20',
+            driverName: 'Bilal',
+            driverPhone: '03001112233',
+            gariNumber: 'LES-1122',
+            gariFeet: '10 wheeler',
+            city: 'Lahore',
+            status: 'Available'
+          },
+          {
+            id: 'md1',
+            branchId: 'warraich_mini_mazda',
+            branchLabel: 'Warraich Mini Mazda Adda (Read-Only)',
+            readOnly: true,
+            date: '2026-11-22',
+            driverName: 'Kashif',
+            driverPhone: '03214445566',
+            gariNumber: 'MZD-7788',
+            gariFeet: 'Mazda',
+            city: 'Faisalabad',
+            status: 'Available'
+          }
+        ],
+        orders: [
+          {
+            id: 'mo1',
+            branchId: 'warraich_mini_mazda',
+            branchLabel: 'Warraich Mini Mazda Adda (Read-Only)',
+            readOnly: true,
+            date: '2026-11-22',
+            customerName: 'Al-Noor Foods',
+            customerMobile: '03001231234',
+            pickupLocation: 'Samundri',
+            dropoffLocation: 'Faisalabad',
+            goodsType: 'Flour bags',
+            requiredVehicleSize: 'Mazda',
+            estimateFare: 18000,
+            status: 'delivered',
+            assignedDriverName: 'Kashif',
+            assignedGariNumber: 'MZD-7788',
+            assignedDriverPhone: '03214445566'
+          }
+        ]
+      }
+    });
+
+    // Roman Urdu driver
+    const drvUrRoman = runOfflineMunshiEngine('driver add karo Akram 03017778899 FDM-2233', ctx);
+    expect(drvUrRoman.proposals).toHaveLength(1);
+    expect(drvUrRoman.proposals[0].type).toBe('branch_driver_upsert');
+    expect(drvUrRoman.proposals[0].fields.branchId).toBe('head');
+
+    // Urdu script driver
+    const drvUrdu = runOfflineMunshiEngine('ڈرائیور شامل کریں سلیم 03025554433', ctx);
+    expect(drvUrdu.proposals).toHaveLength(1);
+    expect(drvUrdu.proposals[0].type).toBe('branch_driver_upsert');
+
+    // Party contact (non-payment)
+    const partyContact = runOfflineMunshiEngine('Add party Madina Traders 03009991122 Lahore', ctx);
+    expect(partyContact.proposals).toHaveLength(1);
+    expect(partyContact.proposals[0].type).toBe('party_contact_upsert');
+    expect(partyContact.proposals[0].fields.branchId).toBe('head');
+
+    // Payment stays on party_entry
+    const payment = runOfflineMunshiEngine('Party Madina Traders got Rs 25,000', ctx);
+    expect(payment.proposals).toHaveLength(1);
+    expect(payment.proposals[0].type).toBe('party_entry');
+
+    // Order -> Head Office branch_order_upsert
+    const ord = runOfflineMunshiEngine('New order from Samundri to Multan cotton Rs 95,000', ctx);
+    expect(ord.proposals).toHaveLength(1);
+    expect(ord.proposals[0].type).toBe('branch_order_upsert');
+    expect(ord.proposals[0].fields.branchId).toBe('head');
+
+    // Mini Mazda write is strictly refused
+    const mmWrite = runOfflineMunshiEngine('Add driver Rashid 03001119999 to Mini Mazda', ctx);
+    expect(mmWrite.proposals).toHaveLength(0);
+    expect(mmWrite.reply.toLowerCase()).toContain('read-only');
+
+    // Mini Mazda read-only query is allowed
+    const mmRead = runOfflineMunshiEngine('Show Mini Mazda drivers', ctx);
+    expect(mmRead.confident).toBe(true);
+    expect(mmRead.reply).toContain('Kashif');
+    expect(mmRead.reply.toLowerCase()).toContain('read-only');
+
+    // Past-Driver & Load Matcher combines Head Office + Mini Mazda Read-Only and never claims busy/free
+    const matches = matchPastDriversForLoad(
+      { pickupLocation: 'Samundri', dropoffLocation: 'Faisalabad', goodsType: 'Flour', requiredVehicleSize: 'Mazda' },
+      { bilties: ctx.bilties, branchRegisters: ctx.branchRegisters }
+    );
+    expect(matches.length).toBeGreaterThanOrEqual(1);
+    expect(matches[0].driverName).toBe('Kashif');
+    expect(matches[0].readOnly).toBe(true);
+    expect(matches[0].sourceLabel.toLowerCase()).toContain('read-only');
+    expect(matches[0].availabilityNote).toBe(PAST_DRIVER_AVAILABILITY_NOTE);
+    expect(matches[0].availabilityNote.toLowerCase()).not.toMatch(/\b(busy|free|available now)\b/);
+
+    // Clean empty array when no match exists
+    const noMatch = matchPastDriversForLoad(
+      { pickupLocation: 'Quetta', dropoffLocation: 'Gilgit', goodsType: 'Timber', requiredVehicleSize: '40ft' },
+      { bilties: [], branchRegisters: { drivers: [], orders: [] } }
+    );
+    expect(noMatch).toEqual([]);
   });
 
   it('supports offline AI Memory save/recall, Khata summaries, and cached website Q&A', () => {
@@ -306,7 +419,7 @@ describe('Munshi Creator-Only AI Assistant', () => {
   it('generates offline Head Office daily briefing including Khata and Memory counts', () => {
     const briefing = generateLocalBriefing(makeContext(), 'morning');
     expect(briefing.summaryText).toContain('Warraich Goods Transport Company');
-    expect(briefing.summaryText).toContain('270');
+    expect(briefing.summaryText).not.toContain('Diesel');
     expect(briefing.summaryText).toContain('185,000');
     expect(briefing.summaryText).toContain('Active AI Memories: 1');
   });

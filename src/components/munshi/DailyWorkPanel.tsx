@@ -1,27 +1,28 @@
 import React, { useMemo, useState } from 'react';
-import { FileWarning, Moon, Radar, Search, ShieldAlert, Sun, Truck } from 'lucide-react';
-import type { Driver, Language, Vehicle } from '../../types';
+import { FileWarning, Moon, Phone, Radar, Search, ShieldAlert, Sun, Users } from 'lucide-react';
+import type { BiltyRecord, Driver, Language, Vehicle } from '../../types';
 import type { MunshiApprovalItem } from '../../munshi/foundation';
 import {
   approvalDraftsFromPhase4,
   documentQualityWatch,
-  matchBackhaul,
   partyFollowupRadar,
   rateKhataGuardian
 } from '../../munshi/phase4';
-import type { BackhaulMatch } from '../../munshi/phase4';
+import { matchPastDriversForLoad } from '../../munshi/driverMatcher';
 import type {
   MunshiBranchRegistersSnapshot,
   MunshiKhataSnapshot,
   MunshiOrder,
   MunshiPartyContactsSnapshot,
-  MunshiTask
+  MunshiTask,
+  PastDriverMatch
 } from '../../munshi/types';
 
 interface DailyWorkPanelProps {
   lang: Language;
   orders: MunshiOrder[];
   tasks: MunshiTask[];
+  bilties?: BiltyRecord[];
   khataSummary?: MunshiKhataSnapshot;
   partyContacts?: MunshiPartyContactsSnapshot;
   branchRegisters?: MunshiBranchRegistersSnapshot;
@@ -46,19 +47,21 @@ const queueBtn =
 export const DailyWorkPanel: React.FC<DailyWorkPanelProps> = ({
   lang,
   orders,
+  bilties = [],
   khataSummary,
   partyContacts,
   branchRegisters,
-  vehicles,
   drivers,
   roadStatusText,
   onGenerateBriefingSlot,
   onQueueApprovalDraft
 }) => {
   const isUr = lang === 'ur';
-  const [emptyCity, setEmptyCity] = useState('');
-  const [capacity, setCapacity] = useState('');
-  const [matches, setMatches] = useState<BackhaulMatch[] | null>(null);
+  const [pickupCity, setPickupCity] = useState('');
+  const [dropoffCity, setDropoffCity] = useState('');
+  const [goodsType, setGoodsType] = useState('');
+  const [truckSize, setTruckSize] = useState('');
+  const [driverMatches, setDriverMatches] = useState<PastDriverMatch[] | null>(null);
   const [queuedIds, setQueuedIds] = useState<Set<string>>(new Set());
 
   const radar = useMemo(
@@ -69,10 +72,12 @@ export const DailyWorkPanel: React.FC<DailyWorkPanelProps> = ({
     () => rateKhataGuardian({ orders, khata: khataSummary }),
     [orders, khataSummary]
   );
-  const docs = useMemo(
-    () => documentQualityWatch({ vehicles, drivers, orders }),
-    [vehicles, drivers, orders]
-  );
+  // Broker model: skip own-vehicle expiry alerts, keep order missing-field quality checks only.
+  const orderQuality = useMemo(() => {
+    const res = documentQualityWatch({ vehicles: [], drivers, orders });
+    const missingAlerts = res.alerts.filter((a) => a.kind === 'missing_field');
+    return { missingFieldCount: res.missingFieldCount, alerts: missingAlerts };
+  }, [drivers, orders]);
 
   const queue = (key: string, item: MunshiApprovalItem | undefined) => {
     if (!item) return;
@@ -90,8 +95,8 @@ export const DailyWorkPanel: React.FC<DailyWorkPanelProps> = ({
         </h3>
         <p className={muted}>
           {isUr
-            ? 'پک اپ، کھلے/ڈیلیور آرڈرز، ایڈوانس/بقایا، بقایا پارٹیاں، وصولیاں، دستاویزات اور سڑک صورتحال — بغیر Gemini کریڈٹ کے۔'
-            : 'Pickups, open/delivered orders, advance/balance, overdue parties, receivables, documents and road status — no Gemini credit used.'}
+            ? 'پک اپ، کھلے/ڈیلیور آرڈرز، ایڈوانس/بقایا، بقایا پارٹیاں، وصولیاں اور سڑک صورتحال — بغیر آن لائن کریڈٹ کے۔'
+            : 'Pickups, open/delivered orders, advance/balance, overdue parties, receivables and road status — 100% offline.'}
           {roadStatusText ? '' : isUr ? ' سڑک اپڈیٹ نہ ہو تو NHMP 130 کی ہدایت شامل ہوگی۔' : ' Without a cached road update it falls back to NHMP 130 guidance.'}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -106,79 +111,110 @@ export const DailyWorkPanel: React.FC<DailyWorkPanelProps> = ({
         </div>
       </div>
 
-      {/* Backhaul matcher (yellow drafts) */}
+      {/* Past-Driver & Load Matcher (middleman broker, Head Office + Mini Mazda Read-Only) */}
       <div className={card}>
         <h3 className={heading}>
-          <Truck className="w-4 h-4" />
-          {isUr ? 'واپسی لوڈ میچر (مسودہ منظوری کے بعد)' : 'Backhaul Matcher (drafts need approval)'}
+          <Users className="w-4 h-4" />
+          {isUr ? 'پچھلے ڈرائیور اور لوڈ میچر (ہیڈ آفس + منی مزدا Read-Only)' : 'Past-Driver & Load Matcher (Head Office + Mini Mazda Read-Only)'}
         </h3>
         <p className={muted}>
           {isUr
-            ? 'خالی گاڑی کا شہر درج کریں؛ سمندری، فیصل آباد، گوجرہ، تاندلیانوالہ اور قریبی نامزد شہروں کی طرف کھلے لوڈ ملائے جائیں گے۔ کوئی پیغام خودکار نہیں بھیجا جاتا۔'
-            : 'Enter the empty vehicle city; open loads heading to Samundri, Faisalabad, Gojra, Tandlianwala and nearby named cities are matched. Nothing is ever sent automatically.'}
+            ? 'روٹ، مال یا گاڑی کا سائز لکھیں؛ منشی پچھلے ریکارڈ سے وہ ڈرائیور دکھائے گا جنہوں نے پہلے وہ روٹ یا مال اٹھایا ہو۔ دستیابی کے لیے کال کر کے تصدیق کریں۔'
+            : 'Enter route, goods, or truck size to find drivers who handled similar loads before. Munshi never guesses who is busy or free — call to confirm availability.'}
         </p>
-        <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
-            value={emptyCity}
-            onChange={(e) => setEmptyCity(e.target.value)}
-            placeholder={isUr ? 'خالی گاڑی کا شہر (مثلاً لاہور)' : 'Empty vehicle city (e.g. Lahore)'}
-            className={`${input} flex-1`}
+            value={pickupCity}
+            onChange={(e) => setPickupCity(e.target.value)}
+            placeholder={isUr ? 'روانگی شہر (مثلاً سمندری)' : 'Pickup city (e.g. Samundri)'}
+            className={input}
           />
           <input
-            value={capacity}
-            type="number"
-            onChange={(e) => setCapacity(e.target.value)}
-            placeholder={isUr ? 'گنجائش (ٹن)' : 'Capacity (tons)'}
-            className={`${input} sm:w-36 tabular-nums`}
+            value={dropoffCity}
+            onChange={(e) => setDropoffCity(e.target.value)}
+            placeholder={isUr ? 'منزل شہر (مثلاً کراچی)' : 'Dropoff city (e.g. Karachi)'}
+            className={input}
           />
-          <button
-            type="button"
-            className={primaryBtn}
-            onClick={() =>
-              setMatches(
-                matchBackhaul({
-                  emptyCity,
-                  vehicleCapacity: Number(capacity) || undefined,
-                  orders,
-                  branchRegisters,
-                  partyContacts
-                })
-              )
-            }
-          >
-            <Search className="w-3.5 h-3.5" />
-            {isUr ? 'لوڈ تلاش کریں' : 'Find Loads'}
-          </button>
+          <input
+            value={goodsType}
+            onChange={(e) => setGoodsType(e.target.value)}
+            placeholder={isUr ? 'مال کی قسم (مثلاً کپڑا)' : 'Goods type (e.g. Cloth / Kapra)'}
+            className={input}
+          />
+          <input
+            value={truckSize}
+            onChange={(e) => setTruckSize(e.target.value)}
+            placeholder={isUr ? 'گاڑی کا سائز (مثلاً 16 ft / Mazda)' : 'Truck size (e.g. 16 ft / Mazda)'}
+            className={input}
+          />
         </div>
-        {matches !== null &&
-          (matches.length === 0 ? (
-            <p className={muted}>{isUr ? 'اس شہر سے کوئی مماثل کھلا لوڈ نہیں ملا۔' : 'No matching open load from that city.'}</p>
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() =>
+            setDriverMatches(
+              matchPastDriversForLoad(
+                {
+                  pickupLocation: pickupCity,
+                  dropoffLocation: dropoffCity,
+                  goodsType,
+                  requiredVehicleSize: truckSize,
+                  limit: 8
+                },
+                { branchRegisters, bilties }
+              )
+            )
+          }
+        >
+          <Search className="w-3.5 h-3.5" />
+          {isUr ? 'مماثل ڈرائیور تلاش کریں' : 'Find Past Drivers'}
+        </button>
+
+        {driverMatches !== null &&
+          (driverMatches.length === 0 ? (
+            <p className={muted}>
+              {isUr
+                ? 'اس روٹ یا مال کے لیے ابھی کوئی پچھلا ڈرائیور ریکارڈ میں نہیں ملا۔ مزید آرڈرز محفوظ ہونے پر منشی خود یاد رکھے گا۔'
+                : 'No matching past driver found yet — Munshi will remember drivers as more orders and bilties are saved.'}
+            </p>
           ) : (
-            <div className="space-y-2.5">
-              {matches.map((m) => (
-                <div key={m.id} className="rounded-xl border border-[#ecece0] dark:border-[#2a2e38] p-3 space-y-1.5">
-                  <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
-                    {m.partyName} · {m.origin} → {m.destination}
-                    <span className="tabular-nums"> · {isUr ? 'اسکور' : 'Score'} {m.score}</span>
-                  </div>
-                  <ul className={muted}>
-                    {m.reasons.map((r) => (
-                      <li key={r}>• {r}</li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-[#26271d] dark:text-slate-200 whitespace-pre-wrap">{m.draft}</p>
-                  <button
-                    type="button"
-                    disabled={queuedIds.has(m.id)}
-                    className={`${queueBtn} disabled:opacity-50`}
-                    onClick={() => queue(m.id, approvalDraftsFromPhase4({ backhaul: [m] })[0])}
+            <div className="space-y-2">
+              {driverMatches.map((m) => {
+                const tel = m.driverPhone.replace(/[^\d+]/g, '');
+                return (
+                  <div
+                    key={m.key}
+                    className="rounded-xl border border-[#ecece0] dark:border-[#2a2e38] p-3 flex flex-wrap items-center justify-between gap-2.5"
                   >
-                    {queuedIds.has(m.id)
-                      ? isUr ? 'منظوری قطار میں ہے' : 'Queued for approval'
-                      : isUr ? 'مسودہ منظوری کے لیے رکھیں' : 'Queue Draft for Approval'}
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
+                        {m.driverName}
+                        {m.gariNumber ? ` · ${m.gariNumber}` : ''}
+                        {m.gariFeet ? ` (${m.gariFeet})` : ''}
+                      </div>
+                      <div className={muted}>
+                        {m.sourceLabel} · {m.reasons.join(' · ')}
+                      </div>
+                      <div className="text-[11px] text-[#8e8e75]">
+                        {isUr ? 'پچھلا ریکارڈ — دستیابی کی تصدیق کے لیے کال کریں' : m.availabilityNote}
+                      </div>
+                    </div>
+                    {tel ? (
+                      <a
+                        href={`tel:${tel}`}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#0f2942] hover:bg-[#193d5f] text-white text-xs font-bold flex items-center gap-1.5 no-underline shrink-0"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span className="tabular-nums">{m.driverPhone}</span>
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-[#8e8e75] shrink-0">
+                        {isUr ? 'فون نمبر درج نہیں' : 'No phone saved'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ))}
       </div>
@@ -243,20 +279,20 @@ export const DailyWorkPanel: React.FC<DailyWorkPanelProps> = ({
         )}
       </div>
 
-      {/* Document & quality watch (read-only) */}
+      {/* Order Missing-Field Check (no own-vehicle document expiry noise) */}
       <div className={card}>
         <h3 className={heading}>
           <FileWarning className="w-4 h-4" />
-          {isUr ? 'دستاویزات و معیار نگرانی' : 'Document & Quality Watch'}
+          {isUr ? 'آرڈر تفصیل کی جانچ' : 'Order Details Check'}
         </h3>
         <p className={muted}>
           {isUr
-            ? `ختم شدہ: ${docs.expiredCount} · 30 دن کے اندر: ${docs.expiringSoonCount} · آرڈر کمی: ${docs.missingFieldCount}`
-            : `Expired: ${docs.expiredCount} · Expiring within 30 days: ${docs.expiringSoonCount} · Orders with missing fields: ${docs.missingFieldCount}`}
+            ? `ادھورے آرڈرز: ${orderQuality.missingFieldCount}`
+            : `Open orders with missing fields: ${orderQuality.missingFieldCount}`}
         </p>
-        {docs.alerts.length > 0 && (
+        {orderQuality.alerts.length > 0 && (
           <ul className="space-y-1.5">
-            {docs.alerts.slice(0, 12).map((a) => (
+            {orderQuality.alerts.slice(0, 12).map((a) => (
               <li key={a.id} className="text-xs text-[#26271d] dark:text-slate-200">
                 • {a.message}
               </li>

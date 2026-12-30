@@ -185,27 +185,49 @@ export interface MunshiViewProps {
   initialSection?: MunshiWorkspaceSection;
 }
 
-const STARTER_CARDS: Array<{ labelEn: string; labelUr: string; prompt: string; canvas?: boolean; maps?: boolean }> = [
+const STARTER_CARDS: Array<{
+  labelEn: string;
+  labelUr: string;
+  hintEn: string;
+  hintUr: string;
+  prompt: string;
+  prefill?: boolean;
+  prefillUr?: string;
+  canvas?: boolean;
+}> = [
   {
-    labelEn: 'Daily briefing',
-    labelUr: 'آج کا خلاصہ',
-    prompt: 'Give me today’s Warraich Goods Head Office briefing with open orders, due reminders, party balances, and latest diesel rate.'
+    labelEn: 'Add Driver',
+    labelUr: 'ڈرائیور شامل کریں',
+    hintEn: 'Save to Head Office Driver Register (name, phone, truck no.)',
+    hintUr: 'ہیڈ آفس ڈرائیور رجسٹر میں نام، فون اور گاڑی نمبر محفوظ کریں',
+    prompt: 'Add driver ',
+    prefill: true,
+    prefillUr: 'ڈرائیور شامل کریں '
   },
   {
-    labelEn: 'Party & Khata check',
-    labelUr: 'کھاتہ اور پارٹی بقایا',
-    prompt: 'Show all party balances and unpaid bills from Khata.'
+    labelEn: 'Add Party',
+    labelUr: 'پارٹی شامل کریں',
+    hintEn: 'Save to Head Office Party Contacts (name, phone, city)',
+    hintUr: 'ہیڈ آفس پارٹی کانٹیکٹس میں نام، فون اور شہر محفوظ کریں',
+    prompt: 'Add party ',
+    prefill: true,
+    prefillUr: 'پارٹی شامل کریں '
   },
   {
-    labelEn: 'Draft Urdu notice',
-    labelUr: 'اردو نوٹس لکھیں',
-    prompt: 'Draft a polite official Urdu notice for regular parties from Warraich Goods Transport Company Samundri Head Office about booking timings and contact numbers.',
-    canvas: true
+    labelEn: 'New Order',
+    labelUr: 'نیا آرڈر درج کریں',
+    hintEn: 'Log load in Head Office Orders & match past drivers',
+    hintUr: 'ہیڈ آفس آرڈر رجسٹر میں لوڈ درج کریں اور پرانے ڈرائیور دیکھیں',
+    prompt: 'New order from Samundri to ',
+    prefill: true,
+    prefillUr: 'نیا آرڈر سمندری سے '
   },
   {
-    labelEn: 'Add expense or reminder',
-    labelUr: 'خرچہ یا یاددہانی',
-    prompt: 'Add daily expense Rs 3500 fuel for today.'
+    labelEn: 'Daily Briefing & Khata',
+    labelUr: 'آج کا خلاصہ اور کھاتہ',
+    hintEn: 'Open orders, due reminders, and party balances from own memory',
+    hintUr: 'کھلے آرڈرز، یاددہانیاں اور پارٹی بقایا آف لائن میموری سے دیکھیں',
+    prompt: 'Give me today’s Warraich Goods Head Office briefing with open orders, due reminders, and party balances.'
   }
 ];
 
@@ -663,6 +685,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     opts?: {
       attachment?: MunshiAttachmentPayload | null;
       forceCanvas?: boolean;
+      forceOnline?: boolean;
     }
   ) => {
     const attachment = opts?.attachment ?? null;
@@ -671,10 +694,14 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     const wantsOnlineFeature = hasMedia || webSearch || mapsMode || wantCanvas;
     const detectedLang = detectMunshiLang(promptText);
 
-    // 1. Offline-First Decision (ZERO quota & instant local response!)
+    // 1. Offline-First Decision (own memory first — ZERO automatic online calls!)
     const offlineEval = runOfflineMunshiEngine(promptText, buildInput);
     const routeDecision = decideVoiceRoute({
-      isOnline, routingMode, offlineConfident: offlineEval.confident, wantsOnlineFeature
+      isOnline,
+      routingMode,
+      offlineConfident: offlineEval.confident,
+      wantsOnlineFeature,
+      explicitOnline: Boolean(opts?.forceOnline)
     });
     setVoiceRouteLabel(routeDecision.label);
     if (routeDecision.route === 'offline_draft') {
@@ -741,9 +768,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
     try {
       const contextSnapshot = buildMunshiContextSnapshot(buildInput);
-      const historyPayload = historyMsgs.slice(-10).map((m) => ({
+      const historyPayload = historyMsgs.slice(-6).map((m) => ({
         role: m.role,
-        text: m.text.slice(0, 700)
+        text: m.text.slice(0, 450)
       }));
 
       let accText = '';
@@ -825,7 +852,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     }
   };
 
-  const handleSendMessage = async (overrideText?: string, opts?: { forceCanvas?: boolean }) => {
+  const handleSendMessage = async (overrideText?: string, opts?: { forceCanvas?: boolean; forceOnline?: boolean }) => {
     if (isStreaming) return;
     const text = String(overrideText ?? inputText).trim();
     const attachment = pendingAttachment;
@@ -835,6 +862,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     const thread = ensureThread(effectiveText);
     const priorMsgs = loadMunshiMessages(thread.id, false);
     const now = new Date().toISOString();
+    const wantOnline = Boolean(opts?.forceOnline || attachment || webSearch || mapsMode || opts?.forceCanvas || canvasMode);
 
     const userMsg: MunshiChatMessage = {
       id: createMunshiId('msg'),
@@ -842,7 +870,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       role: 'user',
       text: effectiveText,
       detectedLang: detectMunshiLang(effectiveText),
-      mode: isOnline && routingMode !== 'offline_only' ? 'online' : 'offline',
+      mode: wantOnline && isOnline && routingMode !== 'offline_only' ? 'online' : 'offline',
       gemId: activeGemId,
       imagePreview: pendingImagePreview || undefined,
       attachment: attachment
@@ -862,7 +890,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
     await runAssistantReply(thread, effectiveText, priorMsgs, {
       attachment,
-      forceCanvas: opts?.forceCanvas
+      forceCanvas: opts?.forceCanvas,
+      forceOnline: opts?.forceOnline
     });
   };
 
@@ -908,6 +937,21 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     await runAssistantReply(thread, prevUser.text, priorMsgs.slice(0, -1));
   };
 
+  const handleAskOnline = async (assistantMsg: MunshiChatMessage) => {
+    if (isStreaming || !isOnline || routingMode === 'offline_only') return;
+    const thread = threads.find((t) => t.id === assistantMsg.threadId);
+    if (!thread) return;
+    const currentMsgs = loadMunshiMessages(thread.id, false);
+    const idx = currentMsgs.findIndex((m) => m.id === assistantMsg.id);
+    if (idx <= 0) return;
+    const prevUser = [...currentMsgs.slice(0, idx)].reverse().find((m) => m.role === 'user');
+    if (!prevUser) return;
+
+    const priorMsgs = truncateMunshiMessagesFrom(thread.id, assistantMsg.id);
+    refreshLocalState();
+    await runAssistantReply(thread, prevUser.text, priorMsgs.slice(0, -1), { forceOnline: true });
+  };
+
   const handleConfirmProposal = async (
     msgId: string,
     proposal: MunshiActionProposal,
@@ -919,6 +963,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       onAddVehicle,
       onAddDriver,
       onAddFuelLog,
+      branchRegisters,
+      bilties,
       onRefreshKhata: () => setKhataVersion((v) => v + 1)
     });
 
@@ -934,6 +980,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                 status: 'saved',
                 savedRefId: result.savedRefId,
                 savedRefLabel: result.savedRefLabel,
+                suggestedDrivers: result.suggestedDrivers,
                 errorMessage: undefined
               }
             : p
@@ -1308,8 +1355,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                       </h1>
                       <p className="text-sm text-[#6f705c] dark:text-slate-400">
                         {isUr
-                          ? 'آف لائن پہلے · AI میموری · ڈرائیور دوست کھاتہ و فلیٹ · کینوس'
-                          : 'Offline-first assistant with Memory, Khata & Fleet actions, Website Cache, and Canvas.'}
+                          ? 'پہلے اپنی میموری (آف لائن) · ہیڈ آفس ڈرائیور/پارٹی/آرڈر رجسٹر · منی مزدا صرف پڑھنے کے لیے'
+                          : 'Own memory first · Head Office Driver, Party & Order registers · Mini Mazda read-only.'}
                       </p>
                     </div>
 
@@ -1318,14 +1365,21 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                         <button
                           key={card.labelEn}
                           type="button"
-                          onClick={() => void handleSendMessage(card.prompt, { forceCanvas: card.canvas })}
+                          onClick={() => {
+                            if (card.prefill) {
+                              setInputText(isUr && card.prefillUr ? card.prefillUr : card.prompt);
+                              composerRef.current?.focus();
+                            } else {
+                              void handleSendMessage(card.prompt, { forceCanvas: card.canvas });
+                            }
+                          }}
                           className="text-start p-3.5 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] hover:border-[#5e714c] dark:hover:border-emerald-500 transition-colors cursor-pointer space-y-1 min-h-[74px]"
                         >
                           <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
                             {isUr ? card.labelUr : card.labelEn}
                           </div>
                           <div className="text-xs text-[#6f705c] dark:text-slate-400 line-clamp-2">
-                            {card.prompt}
+                            {isUr ? card.hintUr : card.hintEn}
                           </div>
                         </button>
                       ))}
@@ -1521,6 +1575,17 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 <span>{isUr ? 'دوبارہ' : 'Regenerate'}</span>
                               </button>
+                              {msg.mode === 'offline' && !isStreaming && isOnline && routingMode !== 'offline_only' && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleAskOnline(msg)}
+                                  title={isUr ? 'آن لائن AI سے پوچھیں (تیز جواب)' : 'Ask Online AI (fast reply)'}
+                                  className="min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold text-[#0f2942] dark:text-emerald-300 border border-[#d6d2be] dark:border-[#343946] bg-[#f8f5ec] dark:bg-[#171a22] inline-flex items-center gap-1 hover:border-[#5e714c] dark:hover:border-emerald-500 cursor-pointer"
+                                >
+                                  <Globe className="w-3.5 h-3.5" />
+                                  <span>{isUr ? 'آن لائن AI سے پوچھیں' : 'Ask Online AI'}</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>

@@ -161,7 +161,7 @@ const PERMISSION_KEYS: Array<{
   { key: 'editDeleteBilty', ur: 'بلٹی ترمیم/حذف', en: 'Edit / Delete Bilty' },
   { key: 'viewAllBilties', ur: 'تمام برانچ بلٹیاں دیکھیں', en: 'View All Bilties' },
   { key: 'khataAccess', ur: 'کھاتہ و لیجر رسائی', en: 'Khata & Ledger Access' },
-  { key: 'fleetAccess', ur: 'فلیٹ، گاڑیاں و اخراجات', en: 'Fleet & Expenses' },
+  { key: 'fleetAccess', ur: 'اڈہ اخراجات و بروکرز', en: 'Adda Expenses & Brokers' },
   { key: 'viewBranchReports', ur: 'برانچ رپورٹس دیکھیں', en: 'Branch Reports' },
   { key: 'manageBranchStaff', ur: 'برانچ اسٹاف مینیج کریں', en: 'Manage Branch Staff' }
 ];

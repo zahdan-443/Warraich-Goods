@@ -521,13 +521,14 @@ export function buildPartyContactBiltyPrefill(contact: PartyContact): PartyConta
 
 export function buildPartyContactsMunshiSnapshot() {
   const today = getPakistanDateKey();
-  const summarize = (branchId: string, branchName: string) =>
+  const summarize = (branchId: string, branchName: string, readOnly = false) =>
     getPartyContacts(branchId)
       .slice(0, 60)
       .map((c) => ({
         id: c.id,
         branchId,
         branchName,
+        readOnly,
         name: c.name,
         phone: c.phone,
         itemName: c.itemName,
@@ -545,6 +546,7 @@ export function buildPartyContactsMunshiSnapshot() {
       }));
 
   return {
-    head: summarize(DEFAULT_HEAD_OFFICE_BRANCH_ID, 'Warraich Goods Transport Company')
+    head: summarize(DEFAULT_HEAD_OFFICE_BRANCH_ID, 'Warraich Goods Transport Company', false),
+    miniMazda: summarize(WARRAICH_MINI_MAZDA_BRANCH_ID, 'Warraich Mini Mazda Adda (Read-Only)', true)
   };
 }

@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  Phone,
   X
 } from 'lucide-react';
 import type { Language } from '../../types';
@@ -278,18 +279,6 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     { key: 'overdueDaysThreshold', labelEn: 'Overdue Alert (Days)', labelUr: 'اوورڈیو دن', type: 'number' },
     { key: 'notes', labelEn: 'Notes', labelUr: 'نوٹ', type: 'textarea', fullWidth: true }
   ],
-  fuel_log: [
-    { key: 'diesel', labelEn: 'Diesel (PKR/L)', labelUr: 'ڈیزل ریٹ', type: 'number' },
-    { key: 'petrol', labelEn: 'Petrol (PKR/L)', labelUr: 'پیٹرول ریٹ', type: 'number' },
-    { key: 'cng', labelEn: 'CNG (PKR/kg)', labelUr: 'سی این جی ریٹ', type: 'number' }
-  ],
-  vehicle: [
-    { key: 'reg', labelEn: 'Registration No', labelUr: 'رجسٹریشن نمبر', required: true },
-    { key: 'model', labelEn: 'Model / Type', labelUr: 'ماڈل' },
-    { key: 'capacity', labelEn: 'Capacity (tons)', labelUr: 'گنجائش', type: 'number' },
-    { key: 'mileage', labelEn: 'Avg Mileage (km/L)', labelUr: 'مائلیج', type: 'number' },
-    { key: 'owner', labelEn: 'Owner Name', labelUr: 'مالک', fullWidth: true }
-  ],
   driver: [
     { key: 'name', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام', required: true },
     { key: 'phone', labelEn: 'Phone', labelUr: 'فون نمبر' },
@@ -444,6 +433,59 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             </a>
           )}
         </div>
+        {(proposal.type === 'branch_order_upsert' || proposal.type === 'order') &&
+          Array.isArray(proposal.suggestedDrivers) && (
+            <div className="pt-2 border-t border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
+              <div className="text-[11px] font-bold text-[#0f2942] dark:text-emerald-200">
+                {isUr
+                  ? 'اس روٹ یا مال کے پچھلے ڈرائیور (دستیابی کے لیے کال کریں)'
+                  : 'Past drivers for this route / load (call to confirm availability)'}
+              </div>
+              {proposal.suggestedDrivers.length === 0 ? (
+                <p className="text-[11px] text-emerald-900/75 dark:text-emerald-200/75">
+                  {isUr
+                    ? 'ابھی کوئی پچھلا مماثل ڈرائیور نہیں ملا — مزید آرڈرز محفوظ ہونے پر منشی خود یاد رکھے گا۔'
+                    : 'No matching past driver found yet — Munshi will remember drivers as more orders are saved.'}
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {proposal.suggestedDrivers.map((d) => {
+                    const tel = d.driverPhone.replace(/[^\d+]/g, '');
+                    return (
+                      <div
+                        key={d.key}
+                        className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/50 bg-white/85 dark:bg-[#151820] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
+                            {d.driverName}
+                            {d.gariNumber ? ` · ${d.gariNumber}` : ''}
+                            {d.gariFeet ? ` (${d.gariFeet})` : ''}
+                          </div>
+                          <div className="text-[11px] text-[#6d6e59] dark:text-slate-400">
+                            {d.sourceLabel} · {d.reasons.join(' · ')}
+                          </div>
+                        </div>
+                        {tel ? (
+                          <a
+                            href={`tel:${tel}`}
+                            className="min-h-[36px] px-3 py-1 rounded-lg bg-[#0f2942] hover:bg-[#193d5f] text-white text-[11px] font-bold flex items-center gap-1.5 no-underline shrink-0"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span className="tabular-nums">{d.driverPhone}</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-[#8e8e75] shrink-0">
+                            {isUr ? 'فون درج نہیں' : 'No phone'}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
       </div>
     );
   }

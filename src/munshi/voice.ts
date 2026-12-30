@@ -99,13 +99,18 @@ export interface VoiceRouteInput {
   routingMode: 'offline_first' | 'offline_only' | 'online_prefer';
   offlineConfident: boolean;
   wantsOnlineFeature: boolean; // web search / maps / canvas / attachment
+  /** When false, stay offline even on low confidence until the owner taps Ask Online AI. */
+  explicitOnline?: boolean;
 }
 export interface VoiceRouteDecision { route: VoiceRoute; usesGeminiCredit: boolean; label: string }
 
-/** Offline brain first; Gemini only complex/online/low-confidence, and labelled. */
+/** Offline brain first; Gemini only when explicitly asked / online feature needed, and labelled. */
 export function decideVoiceRoute(input: VoiceRouteInput): VoiceRouteDecision {
   if (input.routingMode === 'offline_only' || (input.offlineConfident && !input.wantsOnlineFeature)) {
     return { route: 'offline', usesGeminiCredit: false, label: 'Offline · Free' };
+  }
+  if (input.explicitOnline === false && !input.wantsOnlineFeature) {
+    return { route: 'offline', usesGeminiCredit: false, label: 'Offline · Own memory' };
   }
   if (!input.isOnline) {
     return { route: 'offline_draft', usesGeminiCredit: false, label: 'Offline draft · Free' };
@@ -113,7 +118,7 @@ export function decideVoiceRoute(input: VoiceRouteInput): VoiceRouteDecision {
   if (input.routingMode === 'offline_first' && input.offlineConfident) {
     return { route: 'offline', usesGeminiCredit: false, label: 'Offline · Free' };
   }
-  return { route: 'gemini', usesGeminiCredit: true, label: 'Gemini · uses credit' };
+  return { route: 'gemini', usesGeminiCredit: true, label: 'Online AI · Fast mode' };
 }
 
 // --- Offline draft queue (complex requests made with no network) ---

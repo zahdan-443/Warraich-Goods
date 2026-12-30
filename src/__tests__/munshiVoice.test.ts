@@ -47,11 +47,18 @@ describe('credit routing', () => {
   });
   it('complex online request is labelled Gemini credit', () => {
     const d = decideVoiceRoute({ isOnline: true, routingMode: 'offline_first', offlineConfident: false, wantsOnlineFeature: false });
-    expect(d.route).toBe('gemini'); expect(d.label).toContain('credit');
+    expect(d.route).toBe('gemini');
+    expect(d.usesGeminiCredit).toBe(true);
+    expect(d.label).toContain('Online AI');
   });
   it('no network queues an offline draft, no credit', () => {
     const d = decideVoiceRoute({ isOnline: false, routingMode: 'offline_first', offlineConfident: false, wantsOnlineFeature: true });
     expect(d.route).toBe('offline_draft'); expect(d.usesGeminiCredit).toBe(false);
+  });
+  it('stays strictly offline when explicitOnline is false', () => {
+    const d = decideVoiceRoute({ isOnline: true, routingMode: 'offline_first', offlineConfident: false, wantsOnlineFeature: false, explicitOnline: false });
+    expect(d.route).toBe('offline');
+    expect(d.usesGeminiCredit).toBe(false);
   });
 });
 

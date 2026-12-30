@@ -9,6 +9,7 @@ import type {
   MunshiTask
 } from './types';
 import { estimateFreightRateFromHistory } from './rateHistory';
+import { matchPastDriversForLoad } from './driverMatcher';
 import { parseSpokenAmount } from './voice';
 import { buildDailyBriefing } from './phase4';
 
@@ -105,9 +106,38 @@ function extractDueIso(text: string): string {
 
 function extractPartyName(text: string): string {
   const m = text.match(
-    /(?:party|customer|sender|for|کو|پارٹی)\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:se|to|from|phone|mobile|03|rs|pkr|ki|ka|ke|par|weight|kg|ton|bori|gave|got|paid|received|$))/i
+    /(?:party|customer|sender|client|for|ko|کو|پارٹی|گاہک)(?:\s+(?:contact|register|database|record|add|new|banao|bana|likho|شامل|نئی|بناؤ))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s&-]{1,30}?)(?=\s+(?:from|to|se|tak|تا|سے|phone|mobile|no|num|03|\+92|rs|pkr|rupees|kiraya|fare|freight|rate|ki|ka|ke|par|weight|kg|ton|tons|mann|bori|gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|order|add|banao|likho|karo|کر|شامل|بناؤ|$))/i
   );
-  return m ? m[1].trim() : '';
+  if (m) return m[1].trim();
+  const rev = text.match(
+    /^([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s&-]{1,26}?)\s+(?:party|پارٹی|order|آرڈر)\b/i
+  );
+  if (rev && !/^(new|add|create|make|save|log|update|naya|nayi|نیا|نئی|شو|show|list)$/i.test(rev[1].trim())) {
+    return rev[1].trim();
+  }
+  return '';
+}
+
+function extractDriverName(text: string): string {
+  const m = text.match(
+    /(?:driver|ڈرائیور)(?:\s+(?:register|name|add|new|naya|banao|likho|darj|شامل|نیا|نام))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:phone|mobile|no|num|number|03|\+92|gari|gadi|truck|vehicle|مزدا|شہزور|گاڑی|کی|کا|کے|سے|in|from|to|available|loaded|dispatched|status|feet|ft|ton|tons|mann|kg|add|save|karo|likho|شامل|درج|[A-Z]{2,4}[-\s]?\d{2,4}|$))/i
+  );
+  if (m) return m[1].trim();
+  return '';
+}
+
+function extractTruckSize(text: string): string {
+  const ftMatch = text.match(/\b(\d{1,2})\s*(?:ft|feet|foot|فٹ)\b/i);
+  if (ftMatch) return `${ftMatch[1]} ft`;
+  const kindMatch = text.match(/\b(mini\s*mazda|mazda|shehzore|shahzor|shazor|jac|hino|bedford|isuzu|trailer|10\s*wheeler|6\s*wheeler|مزدا|شہزور)\b/i);
+  return kindMatch ? kindMatch[1].trim() : '';
+}
+
+function extractGoodsType(text: string): string {
+  const m = text.match(
+    /\b(cloth|kapra|kapda|fabric|textile|cotton|rui|kapas|yarn|dhaga|rice|chawal|sugar|cheeni|chini|wheat|gandum|flour|atta|cement|fertilizer|khad|urea|dap|feed|wanda|furniture|saman|household|iron|steel|saria|plastic|medicine|pharma|electronics|fruit|sabzi|vegetable)\b|(کپڑا|ٹیکسٹائل|روئی|کپاس|دھاگہ|چاول|چینی|گندم|آٹا|سیمنٹ|کھاد|فرنیچر|سامان|لوہا|سریا|پلاسٹک|دوا|سبزی|پھل)/i
+  );
+  return m ? (m[1] || m[2] || '').trim() : '';
 }
 
 function detectExpenseCategory(lower: string): 'fuel' | 'toll' | 'meals' | 'repair' | 'parking' | 'fine' | 'other' {
@@ -160,7 +190,6 @@ export function generateLocalBriefing(
           khata ? `پارٹی وصول طلب: PKR ${khata.totalReceivable.toLocaleString()} · واجب الادا: PKR ${khata.totalPayable.toLocaleString()}` : '',
           khata ? `آج کے روزمرہ اخراجات: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}` : '',
           `محفوظ AI میموریز: ${activeMemCount}`,
-          latestFuel?.diesel ? `تازہ ڈیزل ریٹ: PKR ${latestFuel.diesel}/L` : 'ڈیزل ریٹ ابھی درج نہیں',
           dueReminders.length > 0
             ? `اہم یاددہانیاں:\n${dueReminders
                 .slice(0, 4)
@@ -178,7 +207,6 @@ export function generateLocalBriefing(
             ? `Khata — Receivable: PKR ${khata.totalReceivable.toLocaleString()} · Payable: PKR ${khata.totalPayable.toLocaleString()} · Today Expenses: PKR ${khata.dailyExpensesTotalToday.toLocaleString()}`
             : '',
           `Active AI Memories: ${activeMemCount}`,
-          latestFuel?.diesel ? `Latest Diesel Rate: PKR ${latestFuel.diesel}/L` : 'Diesel rate not logged locally',
           dueReminders.length > 0
             ? `Priority Reminders:\n${dueReminders
                 .slice(0, 4)
@@ -577,47 +605,88 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  // 10. Fuel Log rate entry
-  if (/(diesel|petrol|fuel rate|fuel log|ڈیزل|پیٹرول)/i.test(lower) && /(log|update|set|save|add|درج|اپڈیٹ)/i.test(lower)) {
-    const dieselMatch = text.match(/diesel\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
-    const petrolMatch = text.match(/petrol\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
-    const cngMatch = text.match(/cng\s*[:=-]?\s*(\d+(?:\.\d+)?)/i);
-    const proposal: MunshiActionProposal = {
-      id: makeProposalId(),
-      type: 'fuel_log',
-      title: pick('Log Fuel Prices', 'فیول ریٹ درج کریں', 'Fuel Rate Log Draft'),
-      summary: pick('Updates Driver Dost Fuel Log offline.', 'ڈرائیور دوست فیول لاگ اپڈیٹ ہوگا۔', 'Driver Dost Fuel Log update hoga.'),
-      fields: {
-        diesel: dieselMatch ? Number(dieselMatch[1]) : 0,
-        petrol: petrolMatch ? Number(petrolMatch[1]) : 0,
-        cng: cngMatch ? Number(cngMatch[1]) : 0
-      },
-      status: 'pending'
-    };
-    return {
-      reply: pick(
-        'I prepared a Fuel Rate log card below. Adjust rates and tap Confirm & Save.',
-        'فیول ریٹ لاگ کارڈ تیار ہے، ریٹ درست کر کے محفوظ کریں۔',
-        'Fuel rate log card tayyar hai. Confirm & Save dabain.'
-      ),
-      detectedLang: lang,
-      proposals: [proposal],
-      sourceTag: 'offline',
-      confident: true
-    };
-  }
-
-  // 10a. Head Office Scope Guard (Munshi works strictly with Warraich Goods Transport Company)
+  // 10. Scope & Read-Only Mini Mazda Rules
+  // Head Office ('head'): Read & Write.
+  // Warraich Mini Mazda Adda ('warraich_mini_mazda'): READ-ONLY inside Munshi (writes strictly blocked).
   const branchReg = context.branchRegisters;
+  const partyContactsSnap = context.partyContacts;
   const mentionsMiniMazda = /(mini\s*mazda|منی\s*مزدا|mazda\s*adda)/i.test(lower);
   const mentionsHeadOffice = /(head\s*office|warraich\s*goods|وڑائچ\s*گڈز|ہیڈ\s*آفس)/i.test(lower);
+  const isRegWrite = /(add|new|log|register|create|make|book|banao|bana|update|edit|delete|remove|change|mark|set|assign|save|likho|likh|darj|dakhil|pa\s*do|add\s*kar|shamil|شامل|درج|نیا|نئی|اپڈیٹ|تبدیل|لکھو|لکھ|محفوظ|بناؤ|بنائیں|حذف)/i.test(lower);
+  const isDeleteIntent = /(delete|remove|clear|hatado|hatao|mitao|حذف|ختم)/i.test(lower);
+
+  const headBranchLabel = 'Warraich Goods Transport Company (Head Office)';
+  const mentionsDriverWord = /(driver|driver\s*register|available\s*driver|ڈرائیور|ڈرائیور\s*رجسٹر|dastiyab\s*gari|head\s*office\s*driver)/i.test(lower) ||
+    (mentionsHeadOffice && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
+  const mentionsOrderWord = /(order|order\s*register|booking|pending\s*order|active\s*order|delivered\s*order|آرڈر|آرڈر\s*رجسٹر|بکنگ|head\s*office\s*order)/i.test(lower) ||
+    (mentionsHeadOffice && /(order|آرڈر)/i.test(lower));
+  const mentionsPartyContacts =
+    /(party\s*contact|party\s*register|party\s*database|party\s*list|party\s*record|party\s*directory|پارٹی\s*رابطہ|پارٹی\s*رجسٹر|پارٹی\s*لسٹ|پارٹی\s*فون|پارٹی\s*ریکارڈ)/i.test(lower) ||
+    (/(overdue|due\s*reminder|follow\s*up|order\s*reminder|no\s*order|last\s*freight|آخری\s*کرایہ|فالو\s*اپ|اوورڈیو)/i.test(lower) &&
+      /(part(?:y|ies)|customer|پارٹی|پارٹیاں|گاہک)/i.test(lower));
+  const mentionsPlainPartyWrite =
+    /(party|customer|پارٹی|گاہک)/i.test(lower) &&
+    isRegWrite &&
+    !/(gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|udhar|khata|کھاتہ|ledger|order|booking|آرڈر|بکنگ|bilty|بلٹی|reminder|remind|yaad|یاد|note|نوٹ|review|ریویو)/i.test(lower);
+
+  // 10a. Mini Mazda: block writes, allow READ-ONLY queries!
   if (mentionsMiniMazda && !isWritingOrAnalysis) {
+    if (isRegWrite || isDeleteIntent) {
+      return {
+        reply: pick(
+          'Munshi has **read-only access** to **Warraich Mini Mazda Adda** registers. I can read its drivers, orders, and party contacts, but I cannot add, edit, or delete them. Please open the **Warraich Mini Mazda** workspace directly to make changes.',
+          'منشی کو **وڑائچ منی مزدا اڈہ** کے رجسٹر صرف **پڑھنے (Read-Only)** کی اجازت ہے۔ نیا اندراج، تبدیلی یا حذف کرنے کے لیے براہِ کرم **وڑائچ منی مزدا** ورک اسپیس خود کھولیں۔',
+          'Munshi sirf **Warraich Mini Mazda Adda** ke registers **read** kar sakta hai (Read-Only). Add/edit/delete ke liye direct Mini Mazda workspace kholein.'
+        ),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'offline',
+        confident: true
+      };
+    }
+    const mmDrivers = (branchReg?.drivers || []).filter((d) => d.branchId === 'warraich_mini_mazda');
+    const mmOrders = (branchReg?.orders || []).filter((o) => o.branchId === 'warraich_mini_mazda');
+    const mmParties = partyContactsSnap?.miniMazda || [];
+    const wantDrivers = /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower);
+    const wantOrders = /(order|booking|آرڈر|بکنگ)/i.test(lower);
+    const wantParties = /(party|contact|customer|پارٹی|گاہک)/i.test(lower);
+    const showAll = !wantDrivers && !wantOrders && !wantParties;
+    const sections: string[] = [];
+
+    if (showAll || wantDrivers) {
+      sections.push(
+        mmDrivers.length > 0
+          ? `Mini Mazda Drivers — Read-Only (${mmDrivers.length}):\n` +
+              mmDrivers.slice(0, 15).map((d) => `• ${d.driverName || '—'} · ${d.gariNumber || '—'}${d.gariFeet ? ` (${d.gariFeet})` : ''} · ${d.city || '—'}${d.driverPhone ? ` · ${d.driverPhone}` : ''}`).join('\n')
+          : pick('No drivers cached for Warraich Mini Mazda (Read-Only).', 'وڑائچ منی مزدا کے ڈرائیور ریکارڈ محفوظ نہیں۔', 'Mini Mazda ke drivers cached nahi hain.')
+      );
+    }
+    if (showAll || wantOrders) {
+      sections.push(
+        mmOrders.length > 0
+          ? `Mini Mazda Orders — Read-Only (${mmOrders.length}):\n` +
+              mmOrders.slice(0, 15).map((o) => `• ${o.customerName || '—'} | ${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'} | ${o.goodsType || '—'} | PKR ${o.estimateFare.toLocaleString()} [${o.status}]${o.assignedDriverName ? ` · Driver: ${o.assignedDriverName}` : ''}`).join('\n')
+          : pick('No orders cached for Warraich Mini Mazda (Read-Only).', 'وڑائچ منی مزدا کے آرڈر ریکارڈ محفوظ نہیں۔', 'Mini Mazda ke orders cached nahi hain.')
+      );
+    }
+    if (showAll || wantParties) {
+      sections.push(
+        mmParties.length > 0
+          ? `Mini Mazda Party Contacts — Read-Only (${mmParties.length}):\n` +
+              mmParties.slice(0, 15).map((p) => `• ${p.name}${p.phone ? ` (${p.phone})` : ''}${p.itemName ? ` · ${p.itemName}` : ''}${p.fromCity || p.toCity ? ` · ${[p.fromCity, p.toCity].filter(Boolean).join(' → ')}` : ''}`).join('\n')
+          : pick('No party contacts cached for Warraich Mini Mazda (Read-Only).', 'وڑائچ منی مزدا کی پارٹیاں محفوظ نہیں۔', 'Mini Mazda party contacts cached nahi hain.')
+      );
+    }
+
     return {
-      reply: pick(
-        'Munshi only works with **Warraich Goods Transport Company (Head Office)**. Please open the **Warraich Mini Mazda** Adda workspace directly to view or edit its records.',
-        'منشی صرف **وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)** کے لیے کام کرتا ہے۔ براہِ کرم منی مزدا کے ریکارڈ کے لیے الگ سے **وڑائچ منی مزدا** اڈہ کھولیں۔',
-        'Munshi sirf **Warraich Goods Transport Company (Head Office)** ke liye kaam karta hai. Mini Mazda records ke liye direct Mini Mazda Adda kholein.'
-      ),
+      reply: [
+        pick(
+          '**Warraich Mini Mazda Adda (Read-Only)** — showing saved records for reference only:',
+          '**وڑائچ منی مزدا اڈہ (صرف دیکھنے کے لیے — Read-Only):**',
+          '**Warraich Mini Mazda Adda (Read-Only)** — sirf dekhne ke liye:'
+        ),
+        ...sections
+      ].join('\n\n'),
       detectedLang: lang,
       proposals: [],
       sourceTag: 'offline',
@@ -625,21 +694,61 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  const headBranchLabel = 'Warraich Goods Transport Company (Head Office)';
-  const mentionsDriverReg = /(driver\s*register|available\s*driver|ڈرائیور\s*رجسٹر|dastiyab\s*gari|head\s*office\s*driver)/i.test(lower) ||
-    (mentionsHeadOffice && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
-  const mentionsOrderReg = /(order\s*register|pending\s*order|active\s*order|delivered\s*order|آرڈر\s*رجسٹر|head\s*office\s*order)/i.test(lower) ||
-    (mentionsHeadOffice && /(order|آرڈر)/i.test(lower));
-  const isRegWrite = /(add|new|log|register|create|update|change|mark|set|assign|save|شامل|درج|نیا|اپڈیٹ|تبدیل|لکھ|محفوظ)/i.test(lower);
+  // 10b. Past-Driver Lookup (middleman matcher across Head Office + Mini Mazda Read-Only)
+  if (
+    !isRegWrite &&
+    !isWritingOrAnalysis &&
+    /(driver|ڈرائیور)/i.test(lower) &&
+    /(match|find|suggest|which|kaun|kon|kis|batao|dhundo|search|past|worked|before|چلا|پہلے|ملا|تلاش|بتاؤ|کون)/i.test(lower)
+  ) {
+    const route = extractRouteCities(text);
+    const goods = extractGoodsType(text);
+    const size = extractTruckSize(text);
+    const matches = matchPastDriversForLoad(
+      {
+        pickupLocation: route.origin || undefined,
+        dropoffLocation: route.destination || undefined,
+        goodsType: goods || undefined,
+        requiredVehicleSize: size || undefined,
+        limit: 6
+      },
+      { branchRegisters: branchReg, bilties: context.bilties }
+    );
+    if (matches.length === 0) {
+      return {
+        reply: pick(
+          'No matching past driver found yet for that route or load. As more orders and bilties are saved, Munshi will remember matching drivers here.',
+          'اس روٹ یا مال کے لیے ابھی کوئی پرانا مماثل ڈرائیور ریکارڈ میں نہیں ملا۔ مزید آرڈرز محفوظ ہونے پر منشی خود یاد رکھے گا۔',
+          'Is route ya maal ke liye abhi koi purana driver record nahi mila. Jaise aur orders save honge, Munshi yaad rakhay ga.'
+        ),
+        detectedLang: lang,
+        proposals: [],
+        sourceTag: 'offline',
+        confident: true
+      };
+    }
+    const lines = matches.map(
+      (m) =>
+        `• **${m.driverName}**${m.driverPhone ? ` · ${m.driverPhone}` : ''}${m.gariNumber ? ` · ${m.gariNumber}` : ''}${m.gariFeet ? ` (${m.gariFeet})` : ''} [${m.sourceLabel}] — ${m.reasons.join(', ')}`
+    );
+    return {
+      reply: [
+        pick(
+          `Found **${matches.length}** past driver match(es) (call to confirm availability — I do not know who is busy or free right now):`,
+          `**${matches.length}** پرانے مماثل ڈرائیور ملے (دستیابی کی تصدیق کے لیے کال کریں — مجھے معلوم نہیں کون ابھی مصروف یا فارغ ہے):`,
+          `**${matches.length}** puranay matching driver mile (call kar ke availability confirm karein):`
+        ),
+        ...lines
+      ].join('\n'),
+      detectedLang: lang,
+      proposals: [],
+      sourceTag: 'offline',
+      confident: true
+    };
+  }
 
-  // 10b. Head Office Party Contacts Database
-  const partyContactsSnap = context.partyContacts;
-  const mentionsPartyContacts =
-    /(party\s*contact|party\s*register|party\s*database|party\s*list|party\s*record|party\s*directory|پارٹی\s*رابطہ|پارٹی\s*رجسٹر|پارٹی\s*لسٹ|پارٹی\s*فون|پارٹی\s*ریکارڈ)/i.test(lower) ||
-    (/(overdue|due\s*reminder|follow\s*up|order\s*reminder|no\s*order|last\s*freight|آخری\s*کرایہ|فالو\s*اپ|اوورڈیو)/i.test(lower) &&
-      /(part(?:y|ies)|customer|پارٹی|پارٹیاں|گاہک)/i.test(lower));
-
-  if (mentionsPartyContacts && isRegWrite && !isWritingOrAnalysis) {
+  // 10c. Head Office Party Contacts Create / Update (works with natural phrasing in EN / Urdu / Roman Urdu!)
+  if ((mentionsPartyContacts || mentionsPlainPartyWrite) && isRegWrite && !isWritingOrAnalysis) {
     const isUpdate = /(update|change|edit|set|reminder|اپڈیٹ|تبدیل)/i.test(lower);
     const route = extractRouteCities(text);
     const freight = extractAmount(text);
@@ -658,13 +767,14 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       type: 'party_contact_upsert',
       title: matched
         ? pick('Update Party Contact', 'پارٹی ریکارڈ اپڈیٹ کریں', 'Party Contact Update')
-        : pick('Add Party Contact', 'نئی پارٹی شامل کریں', 'Add Party Contact'),
+        : pick('Add Party Contact (Head Office)', 'نئی پارٹی شامل کریں (ہیڈ آفس)', 'Add Party Contact (Head Office)'),
+      summary: pick('Saves to Warraich Goods Head Office Party Contacts.', 'وڑائچ گڈز ہیڈ آفس پارٹی رابطہ رجسٹر میں محفوظ ہوگا۔', 'Warraich Goods Head Office Party Contacts mein save hoga.'),
       fields: {
         branchId: 'head',
         ...(matched ? { id: matched.id } : {}),
         name: matched?.name || extractPartyName(text) || '',
         phone: phone || matched?.phone || '',
-        itemName: matched?.itemName || '',
+        itemName: extractGoodsType(text) || matched?.itemName || '',
         weight: extractWeight(text) || matched?.weight || '',
         fromCity: route.origin || matched?.fromCity || '',
         toCity: route.destination || matched?.toCity || '',
@@ -744,10 +854,13 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  if (mentionsDriverReg && isRegWrite && !isWritingOrAnalysis) {
-    const isUpdate = /(update|change|mark|set|اپڈیٹ|تبدیل)/i.test(lower);
+  // 10d. Head Office Driver Register Create / Update (works naturally without saying "driver register"!)
+  if (mentionsDriverWord && isRegWrite && !isWritingOrAnalysis && !/(bilty|بلٹی|order|booking|آرڈر|بکنگ)/i.test(lower)) {
+    const isUpdate = /(update|change|mark|set|edit|اپڈیٹ|تبدیل)/i.test(lower);
     const phone = extractPhone(text);
     const vehicleNo = extractVehicleNo(text);
+    const truckSize = extractTruckSize(text);
+    const route = extractRouteCities(text);
     const statusMatch = lower.match(/\b(available|loaded|dispatched)\b/i);
     const matchedDriver = isUpdate && branchReg
       ? branchReg.drivers.find(
@@ -765,15 +878,16 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       type: 'branch_driver_upsert',
       title: matchedDriver
         ? pick('Update Driver Register Entry', 'ڈرائیور رجسٹر اپڈیٹ کریں', 'Driver Register Update')
-        : pick('Add to Driver Register', 'ڈرائیور رجسٹر میں شامل کریں', 'Driver Register Entry'),
+        : pick('Add to Driver Register (Head Office)', 'ڈرائیور رجسٹر میں شامل کریں (ہیڈ آفس)', 'Add to Driver Register (Head Office)'),
+      summary: pick('Saves to Warraich Goods Head Office Driver Register.', 'وڑائچ گڈز ہیڈ آفس ڈرائیور رجسٹر میں محفوظ ہوگا۔', 'Warraich Goods Head Office Driver Register mein save hoga.'),
       fields: {
         branchId: 'head',
         ...(matchedDriver ? { id: matchedDriver.id } : {}),
-        driverName: matchedDriver?.driverName || extractPartyName(text) || '',
+        driverName: matchedDriver?.driverName || extractDriverName(text) || extractPartyName(text) || '',
         driverPhone: phone || matchedDriver?.driverPhone || '',
         gariNumber: vehicleNo || matchedDriver?.gariNumber || '',
-        gariFeet: matchedDriver?.gariFeet || '',
-        city: matchedDriver?.city || '',
+        gariFeet: truckSize || matchedDriver?.gariFeet || '',
+        city: route.destination || route.origin || matchedDriver?.city || '',
         weight: extractWeight(text) || matchedDriver?.weight || '',
         status: statusVal,
         date: matchedDriver?.date || getTodayIso(),
@@ -794,11 +908,19 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  if (mentionsOrderReg && isRegWrite && !isWritingOrAnalysis) {
-    const isUpdate = /(update|change|mark|set|status|اپڈیٹ|تبدیل)/i.test(lower);
+  // 10e. Head Office Order Register Create / Update (natural phrasing in EN / Urdu / Roman Urdu!)
+  if (
+    mentionsOrderWord &&
+    isRegWrite &&
+    !isWritingOrAnalysis &&
+    !/(bilty|بلٹی)/i.test(lower)
+  ) {
+    const isUpdate = /(update|change|mark|set|status|edit|اپڈیٹ|تبدیل)/i.test(lower);
     const route = extractRouteCities(text);
     const fare = extractAmount(text);
     const phone = extractPhone(text);
+    const truckSize = extractTruckSize(text);
+    const goodsType = extractGoodsType(text);
     const statusMatch = lower.match(/\b(new|assigned|loaded|dispatched|delivered|cancelled)\b/i);
     const matchedOrder = isUpdate && branchReg
       ? branchReg.orders.find(
@@ -813,7 +935,12 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       type: 'branch_order_upsert',
       title: matchedOrder
         ? pick('Update Order Register Entry', 'آرڈر رجسٹر اپڈیٹ کریں', 'Order Register Update')
-        : pick('Add to Order Register', 'آرڈر رجسٹر میں شامل کریں', 'Order Register Entry'),
+        : pick('Add to Order Register (Head Office)', 'آرڈر رجسٹر میں شامل کریں (ہیڈ آفس)', 'Add to Order Register (Head Office)'),
+      summary: pick(
+        'Saves to Warraich Goods Head Office Order Register. Past matching drivers will appear after saving.',
+        'وڑائچ گڈز ہیڈ آفس آرڈر رجسٹر میں محفوظ ہوگا۔ محفوظ ہونے پر پچھلے مماثل ڈرائیور دکھائے جائیں گے۔',
+        'Head Office Order Register mein save hoga. Save hone par matching past drivers show honge.'
+      ),
       fields: {
         branchId: 'head',
         ...(matchedOrder ? { id: matchedOrder.id } : {}),
@@ -821,9 +948,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         customerMobile: phone || matchedOrder?.customerMobile || '',
         pickupLocation: route.origin || matchedOrder?.pickupLocation || 'Samundri',
         dropoffLocation: route.destination || matchedOrder?.dropoffLocation || '',
-        goodsType: matchedOrder?.goodsType || '',
+        goodsType: goodsType || matchedOrder?.goodsType || '',
         weight: extractWeight(text) || matchedOrder?.weight || '',
-        requiredVehicleSize: matchedOrder?.requiredVehicleSize || '',
+        requiredVehicleSize: truckSize || matchedOrder?.requiredVehicleSize || '',
         estimateFare: fare || matchedOrder?.estimateFare || 0,
         status: statusMatch ? statusMatch[1].toLowerCase() : matchedOrder?.status || 'new',
         assignedDriverName: matchedOrder?.assignedDriverName || '',
@@ -847,9 +974,10 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  if (branchReg && (mentionsDriverReg || mentionsOrderReg) && !isWritingOrAnalysis) {
+  // 10f. Read Driver / Order Register lists (Head Office primary, Mini Mazda Read-Only clearly noted if present)
+  if (branchReg && (mentionsDriverWord || mentionsOrderWord) && !isWritingOrAnalysis) {
     const out: string[] = [];
-    if (mentionsDriverReg) {
+    if (mentionsDriverWord) {
       const wantAvail = /(available|dastiyab|free|دستیاب)/i.test(lower);
       const list = branchReg.drivers.filter(
         (d) =>
@@ -858,15 +986,15 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       );
       out.push(
         list.length > 0
-          ? `Driver Register (${list.length}):\n` +
+          ? `Head Office Driver Register (${list.length}):\n` +
               list
                 .slice(0, 20)
-                .map((d) => `• [${d.branchLabel}] ${d.driverName || '—'} · ${d.gariNumber || '—'} (${d.gariFeet || '—'}) · ${d.city || '—'} [${d.status}]${d.driverPhone ? ` · ${d.driverPhone}` : ''}`)
+                .map((d) => `• ${d.driverName || '—'} · ${d.gariNumber || '—'}${d.gariFeet ? ` (${d.gariFeet})` : ''} · ${d.city || '—'} [${d.status}]${d.driverPhone ? ` · ${d.driverPhone}` : ''}`)
                 .join('\n')
           : pick('No matching drivers found in Warraich Goods Driver Register.', 'وڑائچ گڈز کے ڈرائیور رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Warraich Goods Driver Register mein koi record nahi mila.')
       );
     }
-    if (mentionsOrderReg) {
+    if (mentionsOrderWord) {
       const wantPending = /(pending|active|new|open|بقایا|فعال)/i.test(lower);
       const wantDelivered = /(delivered|مکمل)/i.test(lower);
       const list = branchReg.orders.filter(
@@ -877,10 +1005,10 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       );
       out.push(
         list.length > 0
-          ? `Order Register (${list.length}):\n` +
+          ? `Head Office Order Register (${list.length}):\n` +
               list
                 .slice(0, 20)
-                .map((o) => `• [${o.branchLabel}] ${o.customerName || '—'} | ${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'} | ${o.goodsType || '—'} | PKR ${o.estimateFare.toLocaleString()} [${o.status}]${o.linkedBiltyNo ? ` · Bilty #${o.linkedBiltyNo}` : ''}`)
+                .map((o) => `• ${o.customerName || '—'} | ${o.pickupLocation || '—'} → ${o.dropoffLocation || '—'} | ${o.goodsType || '—'} | PKR ${o.estimateFare.toLocaleString()} [${o.status}]${o.linkedBiltyNo ? ` · Bilty #${o.linkedBiltyNo}` : ''}`)
                 .join('\n')
           : pick('No matching orders found in Warraich Goods Order Register.', 'وڑائچ گڈز کے آرڈر رجسٹر میں کوئی ریکارڈ نہیں ملا۔', 'Warraich Goods Order Register mein koi record nahi mila.')
       );
@@ -894,55 +1022,16 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  // 11. Add Vehicle / Driver offline proposal
-  if (/(vehicle|truck|gari|گاڑی)/i.test(lower) && /(add|register|new|save|شامل|نئی)/i.test(lower)) {
-    const proposal: MunshiActionProposal = {
-      id: makeProposalId(),
-      type: 'vehicle',
-      title: pick('Add Fleet Vehicle', 'نئی گاڑی شامل کریں', 'Add Vehicle Draft'),
-      fields: {
-        reg: extractVehicleNo(text) || '',
-        model: '',
-        capacity: 0,
-        mileage: 0,
-        owner: 'Warraich Goods'
-      },
-      status: 'pending'
-    };
+  // Own-vehicle / fuel-log / mileage actions removed from Munshi (middleman broker model)
+  if (/(fuel\s*log|diesel\s*rate|petrol\s*rate|add\s+(?:new\s+)?vehicle|add\s+(?:new\s+)?truck|فیول\s*لاگ|نئی\s*گاڑی)/i.test(lower) && isRegWrite) {
     return {
       reply: pick(
-        'I prepared a Vehicle card below. Fill in the details and confirm to add it to your fleet.',
-        'گاڑی کا کارڈ تیار ہے، تفصیل بھر کر محفوظ کریں۔',
-        'Vehicle card tayyar hai. Details bhar kar save karein.'
+        'Munshi is configured for your middleman/broker adda workflow (no own vehicles, mileage, or fuel-log cards). To record an external driver and truck, say **"Add driver [name] [phone] [truck no]"**.',
+        'منشی آپ کے بروکر/آڈہ کام کے لیے ترتیب دیا گیا ہے (ذاتی گاڑی، مائلیج یا فیول لاگ کارڈ ہٹا دیے گئے ہیں)۔ کسی ڈرائیور اور گاڑی کا اندراج کرنے کے لیے کہیں: **"نیا ڈرائیور [نام] [فون] [گاڑی نمبر]"**۔',
+        'Munshi broker/adda mode mein hai (own vehicle, mileage aur fuel-log cards hata diye gaye hain). External driver/gari add karne ke liye likhein: **"Add driver [naam] [phone] [gari no]"**.'
       ),
       detectedLang: lang,
-      proposals: [proposal],
-      sourceTag: 'offline',
-      confident: true
-    };
-  }
-
-  if (/(driver|ڈرائیور)/i.test(lower) && /(add|register|new|save|شامل|نیا)/i.test(lower)) {
-    const proposal: MunshiActionProposal = {
-      id: makeProposalId(),
-      type: 'driver',
-      title: pick('Add Driver Profile', 'نیا ڈرائیور شامل کریں', 'Add Driver Draft'),
-      fields: {
-        name: extractPartyName(text) || '',
-        phone: extractPhone(text),
-        lictype: 'HTV',
-        license: ''
-      },
-      status: 'pending'
-    };
-    return {
-      reply: pick(
-        'I prepared a Driver card below. Fill in any missing fields and tap Confirm & Save.',
-        'ڈرائیور کا کارڈ تیار ہے، تفصیل مکمل کر کے محفوظ کریں۔',
-        'Driver card tayyar hai. Confirm & Save dabain.'
-      ),
-      detectedLang: lang,
-      proposals: [proposal],
+      proposals: [],
       sourceTag: 'offline',
       confident: true
     };
@@ -998,35 +1087,42 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  // 13. Order creation proposal
-  if (/(order|booking|dispatch|load|آرڈر|بکنگ|لوڈ)/i.test(lower) && /(create|new|add|book|banao|likho|دے|بنائیں|بناؤ|نیا)/i.test(lower)) {
+  // 13. Order creation fallback -> Head Office Order Register
+  if (/(order|booking|dispatch|load|آرڈر|بکنگ|لوڈ)/i.test(lower) && /(create|new|add|book|banao|bana|likho|دے|بنائیں|بناؤ|نیا)/i.test(lower)) {
     const { origin, destination } = extractRouteCities(text);
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
-      type: 'order',
-      title: pick('New Booking Order Draft', 'نیا بکنگ آرڈر ڈرافٹ', 'Naya Order Draft'),
+      type: 'branch_order_upsert',
+      title: pick('Add to Order Register (Head Office)', 'آرڈر رجسٹر میں شامل کریں (ہیڈ آفس)', 'Add to Order Register (Head Office)'),
+      summary: pick(
+        'Saves to Warraich Goods Head Office Order Register. Past matching drivers will appear after saving.',
+        'وڑائچ گڈز ہیڈ آفس آرڈر رجسٹر میں محفوظ ہوگا۔ محفوظ ہونے پر پچھلے مماثل ڈرائیور دکھائے جائیں گے۔',
+        'Head Office Order Register mein save hoga. Save hone par matching past drivers show honge.'
+      ),
       fields: {
-        partyName: extractPartyName(text) || '',
-        partyPhone: extractPhone(text),
-        origin: origin || 'Samundri',
-        destination: destination || '',
-        goodsDescription: '',
+        branchId: 'head',
+        customerName: extractPartyName(text) || '',
+        customerMobile: extractPhone(text),
+        pickupLocation: origin || 'Samundri',
+        dropoffLocation: destination || '',
+        goodsType: extractGoodsType(text),
         weight: extractWeight(text),
-        qty: '1',
-        vehicleNo: extractVehicleNo(text),
-        driverName: '',
-        estimatedFreight: extractAmount(text),
-        advance: 0,
-        pickupDate: getTodayIso(),
+        requiredVehicleSize: extractTruckSize(text),
+        estimateFare: extractAmount(text),
+        status: 'new',
+        assignedDriverName: '',
+        assignedGariNumber: extractVehicleNo(text),
+        linkedBiltyNo: '',
+        date: getTodayIso(),
         notes: text
       },
       status: 'pending'
     };
     return {
       reply: pick(
-        'I prepared a new Order draft below. Edit the fields and confirm to save it offline & synced.',
-        'نیا آرڈر ڈرافٹ تیار ہے۔ تفصیل چیک کر کے محفوظ کریں۔',
-        'Naya order draft tayyar hai. Check kar ke save karein.'
+        'I drafted an Order Register entry for Head Office below. Edit details and tap Confirm & Save.',
+        'آرڈر رجسٹر (ہیڈ آفس) کا کارڈ تیار ہے۔ تفصیل چیک کر کے محفوظ کریں۔',
+        'Order Register (Head Office) ka card tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
       proposals: [proposal],
@@ -1169,8 +1265,14 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     const foundEmployees = (context.khataSummary?.employees || [])
       .filter((e) => matches(`${e.name} ${e.role} ${e.phone || ''}`))
       .slice(0, 4);
-    const foundVehicles = context.vehicles
-      .filter((v) => matches(`${v.reg} ${v.model} ${v.owner}`))
+    const foundRegDrivers = (context.branchRegisters?.drivers || [])
+      .filter((d) => matches(`${d.driverName} ${d.driverPhone} ${d.gariNumber} ${d.gariFeet} ${d.city} ${d.notes || ''}`))
+      .slice(0, 6);
+    const foundRegOrders = (context.branchRegisters?.orders || [])
+      .filter((o) => matches(`${o.customerName} ${o.customerMobile} ${o.pickupLocation} ${o.dropoffLocation} ${o.goodsType} ${o.assignedDriverName || ''} ${o.assignedGariNumber || ''}`))
+      .slice(0, 6);
+    const foundMmParties = (context.partyContacts?.miniMazda || [])
+      .filter((p) => matches(`${p.name} ${p.phone} ${p.itemName} ${p.fromCity} ${p.toCity}`))
       .slice(0, 4);
     const foundDrivers = context.drivers
       .filter((d) => matches(`${d.name} ${d.phone} ${d.cnic} ${d.license}`))
@@ -1188,6 +1290,24 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     const sections: string[] = [];
     if (foundMemories.length) {
       sections.push(`AI Memory (${foundMemories.length}):\n` + foundMemories.map((m) => `• [${m.category}] ${m.fact}`).join('\n'));
+    }
+    if (foundRegDrivers.length) {
+      sections.push(
+        `Driver Registers (${foundRegDrivers.length}):\n` +
+          foundRegDrivers.map((d) => `• [${d.readOnly ? 'Mini Mazda · Read-Only' : 'Head Office'}] ${d.driverName || '—'} · ${d.gariNumber || '—'}${d.gariFeet ? ` (${d.gariFeet})` : ''}${d.driverPhone ? ` · ${d.driverPhone}` : ''}`).join('\n')
+      );
+    }
+    if (foundRegOrders.length) {
+      sections.push(
+        `Order Registers (${foundRegOrders.length}):\n` +
+          foundRegOrders.map((o) => `• [${o.readOnly ? 'Mini Mazda · Read-Only' : 'Head Office'}] ${o.customerName || '—'} | ${o.pickupLocation} → ${o.dropoffLocation} [${o.status}]`).join('\n')
+      );
+    }
+    if (foundMmParties.length) {
+      sections.push(
+        `Mini Mazda Party Contacts — Read-Only (${foundMmParties.length}):\n` +
+          foundMmParties.map((p) => `• ${p.name}${p.phone ? ` (${p.phone})` : ''} · ${[p.fromCity, p.toCity].filter(Boolean).join(' → ')}`).join('\n')
+      );
     }
     if (foundParties.length) {
       sections.push(
@@ -1216,9 +1336,6 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     if (foundEmployees.length) {
       sections.push(`Employees (${foundEmployees.length}):\n` + foundEmployees.map((e) => `• ${e.name} (${e.role}): PKR ${Math.abs(e.netBalance).toLocaleString()} ${e.status}`).join('\n'));
     }
-    if (foundVehicles.length) {
-      sections.push(`Vehicles (${foundVehicles.length}):\n` + foundVehicles.map((v) => `• ${v.reg} — ${v.model} (${v.owner || 'Fleet'})`).join('\n'));
-    }
     if (foundDrivers.length) {
       sections.push(`Drivers (${foundDrivers.length}):\n` + foundDrivers.map((d) => `• ${d.name} — ${d.phone || 'No phone'} (${d.lictype})`).join('\n'));
     }
@@ -1234,9 +1351,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
         /(draft|write|letter|notice|agreement|translate|explain|why|how to|compare|plan|summarize|analyze|rewrite|pdf|document|email|لکھو|ترجمہ|وضاحت|خط|نوٹس)/i.test(lower);
       return {
         reply: pick(
-          `Offline Head Office search results:\n\n${sections.join('\n\n')}`,
-          `آف لائن ہیڈ آفس ریکارڈ میں یہ نتائج ملے:\n\n${sections.join('\n\n')}`,
-          `Offline Head Office records mein yeh mila:\n\n${sections.join('\n\n')}`
+          `Offline search results (Head Office + Mini Mazda Read-Only):\n\n${sections.join('\n\n')}`,
+          `آف لائن تلاش کے نتائج (ہیڈ آفس + منی مزدا صرف دیکھنے کے لیے):\n\n${sections.join('\n\n')}`,
+          `Offline results (Head Office + Mini Mazda Read-Only):\n\n${sections.join('\n\n')}`
         ),
         detectedLang: lang,
         proposals: [],
@@ -1248,9 +1365,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
 
   return {
     reply: pick(
-      'Offline mode is active. I can search your Driver Dost fleet, Khata parties, bills, expenses, employees, memories, and cached websites; estimate freight rates from history; show a daily briefing; or create editable Bilty, Order, Task, Reminder, Note, Memory, Expense, Fuel Log, Party Entry, Vehicle, and Driver cards. Switch to Online AI or reconnect for live Gemini drafting, PDF/image Q&A, Web Search, and Google Maps.',
-      'میں اس وقت آف لائن موڈ میں کام کر رہا ہوں۔ آپ مجھ سے گاڑیاں، ڈرائیورز، بلٹیاں، کھاتہ پارٹیاں، بل، اخراجات، میموری اور محفوظ ویب سائٹ معلومات تلاش کروا سکتے ہیں یا نئی بلٹی، آرڈر، یاددہانی، نوٹ، خرچہ اور کھاتہ اندراج بنا سکتے ہیں۔ لائیو ڈرافٹنگ اور PDF تجزیہ کے لیے انٹرنیٹ کنیکٹ کریں۔',
-      'Abhi offline mode chal raha hai. Main Driver Dost records, Khata, bills, expenses, memories aur website cache search kar sakta hun aur bilty/order/reminder/expense/party entry draft bana sakta hun.'
+      'I checked your offline memory and registers first and did not find a direct match. I can add/update Head Office **Drivers**, **Parties**, and **Orders**, create Bilties, Reminders, Notes, Expenses, or Khata entries in English, Urdu, or Roman Urdu — and read **Mini Mazda** registers (read-only). Tap **Ask Online AI** below only if you want an online answer.',
+      'میں نے پہلے اپنی آف لائن میموری اور رجسٹر دیکھے لیکن براہِ راست جواب نہیں ملا۔ آپ انگریزی، اردو یا رومن اردو میں **ڈرائیور، پارٹی یا آرڈر** شامل کر سکتے ہیں یا **منی مزدا** کے ریکارڈ صرف پڑھ سکتے ہیں۔ آن لائن جواب کے لیے نیچے **Ask Online AI** دبائیں۔',
+      'Maine pehle offline memory aur registers dekhe lekin exact match nahi mila. Aap English, Urdu ya Roman Urdu mein **Driver, Party, Order** add kar sakte hain aur **Mini Mazda** read-only dekh sakte hain. Online jawab ke liye neeche **Ask Online AI** dabain.'
     ),
     detectedLang: lang,
     proposals: [],

@@ -3,10 +3,12 @@ import { auth, db } from '../utils/firebase';
 import {
   isOwnerEmail,
   verifyEmailVerifiedOwner,
-  DEFAULT_HEAD_OFFICE_BRANCH_ID
+  DEFAULT_HEAD_OFFICE_BRANCH_ID,
+  WARRAICH_MINI_MAZDA_BRANCH_ID
 } from '../utils/authUtils';
 import {
-  DEFAULT_HEAD_OFFICE_BRANCH
+  DEFAULT_HEAD_OFFICE_BRANCH,
+  DEFAULT_WARRAICH_MINI_MAZDA_BRANCH
 } from '../utils/branchContext';
 import { readQuickLedgerSnapshot } from '../miniMazda/storage';
 import { normalizeOrderStatus } from '../miniMazda/orderMatch';
@@ -838,7 +840,14 @@ export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
     {
       branchId: DEFAULT_HEAD_OFFICE_BRANCH_ID,
       branch: DEFAULT_HEAD_OFFICE_BRANCH,
-      label: 'Warraich Goods Transport Company (Head Office)'
+      label: 'Warraich Goods Transport Company (Head Office)',
+      readOnly: false
+    },
+    {
+      branchId: WARRAICH_MINI_MAZDA_BRANCH_ID,
+      branch: DEFAULT_WARRAICH_MINI_MAZDA_BRANCH,
+      label: 'Warraich Mini Mazda Adda (Read-Only)',
+      readOnly: true
     }
   ];
 
@@ -855,6 +864,7 @@ export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
           id: d.id,
           branchId: target.branchId,
           branchLabel: target.label,
+          readOnly: target.readOnly,
           date: d.date || '',
           driverName: d.driverName || '',
           driverPhone: d.mobileNumber || '',
@@ -873,6 +883,7 @@ export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
           id: o.id,
           branchId: target.branchId,
           branchLabel: target.label,
+          readOnly: target.readOnly,
           date: o.date || '',
           customerName: o.customerName || '',
           customerMobile: o.customerMobile || '',
@@ -885,6 +896,7 @@ export function buildBranchRegistersSnapshot(): MunshiBranchRegistersSnapshot {
           status: normalizeOrderStatus(o.status),
           assignedDriverName: o.assignedDriverName || '',
           assignedGariNumber: o.assignedGariNumber || '',
+          assignedDriverPhone: o.assignedDriverPhone || '',
           linkedBiltyNo: o.linkedBiltyNo || '',
           notes: o.notes || ''
         });
@@ -945,7 +957,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
 
   const recentBilties = [...input.bilties]
     .filter((b) => !b._deleted)
-    .slice(0, 40)
+    .slice(0, 20)
     .map((b) => ({
       biltyNo: b.biltyNo || '',
       date: b.date || '',
@@ -962,7 +974,7 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
       payable: Number(b.payable) || 0
     }));
 
-  const recentTrips = [...input.trips].slice(0, 30).map((t) => ({
+  const recentTrips = [...input.trips].slice(0, 10).map((t) => ({
     name: t.name || '',
     date: t.date || '',
     origin: t.origin,
@@ -973,21 +985,17 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
     vehicleNo: t.vehicleNo
   }));
 
-  const routes = input.routes.slice(0, 25).map((r) => ({
+  const routes = input.routes.slice(0, 12).map((r) => ({
     from: r.from,
     to: r.to,
     dist: r.dist,
     toll: r.toll
   }));
 
-  const vehicles = input.vehicles.slice(0, 25).map((v) => ({
-    reg: v.reg,
-    model: v.model,
-    capacity: v.capacity,
-    owner: v.owner
-  }));
+  // Broker/middleman adda does not own vehicles; keep array empty to avoid inflating online prompts.
+  const vehicles: MunshiContextSnapshot['vehicles'] = [];
 
-  const drivers = input.drivers.slice(0, 25).map((d) => ({
+  const drivers = input.drivers.slice(0, 10).map((d) => ({
     name: d.name,
     phone: d.phone,
     lictype: d.lictype
@@ -996,10 +1004,10 @@ export function buildMunshiContextSnapshot(input: BuildContextInput): MunshiCont
   const pinnedNotes = input.notes
     .filter((n) => !n._deleted)
     .sort((a, b) => (a.pinned === b.pinned ? 0 : a.pinned ? -1 : 1))
-    .slice(0, 12)
+    .slice(0, 8)
     .map((n) => ({
       title: n.title,
-      content: n.content.slice(0, 280),
+      content: n.content.slice(0, 220),
       category: n.category
     }));
 

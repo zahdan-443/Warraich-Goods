@@ -182,9 +182,7 @@ export type MunshiProposalType =
   | 'note'
   | 'memory'
   | 'expense'
-  | 'fuel_log'
   | 'party_entry'
-  | 'vehicle'
   | 'driver'
   | 'branch_driver_upsert'
   | 'branch_order_upsert'
@@ -198,6 +196,21 @@ export type MunshiProposalType =
 
 export type MunshiProposalStatus = 'pending' | 'saved' | 'discarded' | 'error';
 
+export interface PastDriverMatch {
+  key: string;
+  driverName: string;
+  driverPhone: string;
+  gariNumber: string;
+  gariFeet: string;
+  sourceBranchId: 'head' | 'warraich_mini_mazda';
+  sourceLabel: string;
+  readOnly: boolean;
+  reasons: string[];
+  score: number;
+  lastDate?: string;
+  availabilityNote: string;
+}
+
 export interface MunshiActionProposal {
   id: string;
   type: MunshiProposalType;
@@ -209,6 +222,7 @@ export interface MunshiActionProposal {
   savedRefLabel?: string;
   errorMessage?: string;
   requiresGoogleAuth?: boolean;
+  suggestedDrivers?: PastDriverMatch[];
 }
 
 export type MunshiMessageSourceTag = 'offline' | 'memory' | 'website_cache' | 'online';
@@ -347,6 +361,7 @@ export interface MunshiBranchDriverSummary {
   id: string;
   branchId: string;
   branchLabel: string;
+  readOnly?: boolean;
   date: string;
   driverName: string;
   driverPhone: string;
@@ -363,6 +378,7 @@ export interface MunshiBranchOrderSummary {
   id: string;
   branchId: string;
   branchLabel: string;
+  readOnly?: boolean;
   date: string;
   customerName: string;
   customerMobile: string;
@@ -375,6 +391,7 @@ export interface MunshiBranchOrderSummary {
   status: string;
   assignedDriverName?: string;
   assignedGariNumber?: string;
+  assignedDriverPhone?: string;
   linkedBiltyNo?: string;
   notes?: string;
 }
@@ -388,6 +405,7 @@ export interface MunshiPartyContactSummary {
   id: string;
   branchId: string;
   branchName: string;
+  readOnly?: boolean;
   name: string;
   phone: string;
   itemName: string;
@@ -406,6 +424,7 @@ export interface MunshiPartyContactSummary {
 
 export interface MunshiPartyContactsSnapshot {
   head: MunshiPartyContactSummary[];
+  miniMazda?: MunshiPartyContactSummary[];
 }
 
 export interface MunshiContextSnapshot {
