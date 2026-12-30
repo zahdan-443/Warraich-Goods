@@ -146,6 +146,29 @@ export class SyncPathError extends Error {
   }
 }
 
+export function getSyncErrorCode(err: unknown): string {
+  const code = err && typeof err === 'object' && 'code' in err ? String((err as {code?:unknown}).code||'') : '';
+  return code || (isPermissionDeniedError(err) ? 'permission-denied' : 'unknown');
+}
+export function formatSyncPermissionError(coll: string, err: unknown, fallbackPath?: string): string {
+  const path = getSyncFailingPath(err) || fallbackPath || `users/{uid}/${coll}`;
+  return `Permission denied syncing ${coll} at ${path} (${getSyncErrorCode(err)})`;
+}
+async function readWithPath<T>(path: string, fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (err) {
+    if (isPermissionDeniedError(err)) throw new SyncPathError(`Permission denied at ${path}`, path, getSyncErrorCode(err));
+    throw err;
+  }
+}
+function stripUndefinedDeep(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stripUndefinedDeep);
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    const out: Record<string,unknown> = {};
+    for (const [k,val] of Object.entries(v as Record<string,unknown>)) if (val !== undefined) out[k]=stripUndefinedDeep(val);
+    return out;
+  }
+  return v;
+}
 export function getSyncFailingPath(err: unknown): string | null {
   if (err && typeof err === 'object' && 'failingPath' in err) {
     const fp = (err as { failingPath?: unknown }).failingPath;
@@ -945,7 +968,7 @@ async function writePerDocCollectionToFirestore(
           delete copy.legalVault;
           return copy;
         })
-      : unseededItems;
+      : (stripUndefinedDeep(unseededItems) as Array<Record<string, unknown>>);
 
   // 1. Upsert ONLY changed/missing documents into {users|branches}/{rootId}/{subColl}/{docId}
   for (const item of safeItems) {
@@ -1039,7 +1062,15 @@ async function writePerDocCollectionToFirestore(
   }
 
   // 4. Maintain legacy doc if payload fits under 600KB; skip redundant rewrites on steady-state incremental passes (#2, #8)
-  const shouldMaintainLegacy = !options.skipLegacyRewriteWhenNoChanges || ops.length > 0;
+  // PR32: never push an empty legacy doc on every reconcile. Signed-in
+  // routes are often empty/seeded-only; that pointless write to
+  // users/{uid}/collections/routes was the recurring denied op under
+  // live rules lag, even though there was nothing to sync.
+  const shouldMaintainLegacy =
+    (!options.skipLegacyRewriteWhenNoChanges || ops.length > 0) &&
+    (ops.length > 0 ||
+      safeItems.length > 0 ||
+      (options.hasLegacySnapshot === true && Boolean(options.existingLegacyData)));
   if (shouldMaintainLegacy) {
     const legacyRef = doc(db, cloudRoot[0], cloudRoot[1], 'collections', collName);
     const serializedSize = JSON.stringify(safeItems).length;
@@ -1196,7 +1227,7 @@ export async function syncToFirestore<T>(
           retryCount: 1,
           status: 'blocked',
           lastError: failingPath
-            ? `Permission denied syncing ${key} at ${failingPath}`
+            ? `Permission denied syncing ${key} at ${failingPath} (${getSyncErrorCode(err)})`
             : `Permission denied syncing ${key}`
         },
         auth.currentUser?.uid
@@ -1575,7 +1606,7 @@ export async function processOfflineQueue(): Promise<{
         blockedCount++;
         const failingPath = getSyncFailingPath(err);
         const blockedMsg = failingPath
-          ? `Permission denied syncing ${action.type} at ${failingPath}`
+          ? `Permission denied syncing ${action.type} at ${failingPath} (${getSyncErrorCode(err)})`
           : `Permission denied syncing ${action.type}`;
         errorLogs.push(blockedMsg);
         remainingQueue.push({
@@ -1835,7 +1866,7 @@ export async function autoReconcileAllLocalToCloud(
                 getDoc(doc(db, target.cloudRoot[0], target.cloudRoot[1], 'collections', collName)),
                 8000
               ).catch(() => null),
-          withTimeout(getDocs(docsQuery), 8000)
+          readWithPath(`${target.cloudRoot[0]}/${target.cloudRoot[1]}/${subColl}`, () => withTimeout(getDocs(docsQuery), 8000))
         ]);
 
         const hasLegacySnapshot = Boolean(legacySnap);
@@ -2094,13 +2125,7 @@ export async function autoReconcileAllLocalToCloud(
             await clearLocalBranchAndAddaCaches({ preserveBranchesMetadata: true });
             setActiveBranchId(null);
           }
-          const failingPath = getSyncFailingPath(e);
-          safeStorage.setItem(
-            'ah-last-sync-error',
-            failingPath
-              ? `Permission denied syncing ${collName} at ${failingPath}`
-              : `Permission denied syncing ${collName}`
-          );
+          safeStorage.setItem('ah-last-sync-error', formatSyncPermissionError(collName, e, `${uid ? `users/${uid}` : 'users/{uid}'}/${getSubCollectionForRoot(collName, resolveCollectionSyncTarget(collName, uid).cloudRoot)}`));
         }
         console.warn(`Reconciliation notice for ${collName}:`, e);
       }
@@ -3831,8 +3856,9 @@ export async function triggerManualSync(): Promise<{
 
     safeStorage.setItem('ah-last-sync-time', new Date().toISOString());
     const totalBlocked = result.blocked + (reconcileRes.blockedCount || 0);
-    if (totalBlocked > 0) {
-      safeStorage.setItem('ah-last-sync-error', result.errors[0] || 'Some records failed permission check');
+    if (totalBlocked > 0 || !reconcileRes.synced) {
+      const preserved = safeStorage.getItem('ah-last-sync-error');
+      safeStorage.setItem('ah-last-sync-error', result.errors[0] || preserved || 'Some records failed permission check');
     } else if (reconcileRes.synced) {
       safeStorage.removeItem('ah-last-sync-error');
     }
@@ -3843,7 +3869,7 @@ export async function triggerManualSync(): Promise<{
       processed: totalProcessed,
       remaining: result.remaining,
       blocked: result.blocked,
-      errors: result.errors
+      errors: reconcileRes.synced ? result.errors : [...result.errors, safeStorage.getItem('ah-last-sync-error') || 'Sync incomplete']
     };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);

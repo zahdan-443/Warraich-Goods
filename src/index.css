@@ -975,3 +975,6 @@ img {
 .dark .dark\:text-slate-500{color:#94a3b8 !important}
 input::placeholder,textarea::placeholder{color:#6f705c !important;opacity:1}
 .dark input::placeholder,.dark textarea::placeholder{color:#94a3b8 !important}
+
+.leaflet-control-attribution{max-width:72vw;white-space:normal;line-height:1.25;font-size:9px;padding:2px 6px;border-radius:8px 0 0 0}
+.leaflet-bottom.leaflet-right .leaflet-control-zoom{margin-bottom:28px}

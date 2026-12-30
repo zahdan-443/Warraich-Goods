@@ -143,7 +143,9 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
       }
       const nextStatus = getSyncStatus();
       setSyncState(nextStatus);
-      if ((nextStatus.blockedCount || 0) > 0) {
+      if ((nextStatus.blockedCount || 0) > 0 || nextStatus.lastError || hasSyncProblem(nextStatus)) {
+        setSyncFeedbackMsg(nextStatus.lastError || (lang === 'ur' ? 'سنک مکمل نہیں ہوا' : 'Sync did not complete'));
+      } else if (false) {
         setSyncFeedbackMsg(
           lang === 'ur'
             ? `${nextStatus.blockedCount} ریکارڈز اجازت نہ ہونے کی وجہ سے رکے ہوئے ہیں`
@@ -339,7 +341,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
 
             {/* Feedback message */}
             {syncFeedbackMsg && (
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 text-center animate-in fade-in">
+              <div className={`p-2 rounded-xl border text-[11px] font-bold text-center animate-in fade-in break-words ${hasProblem ? "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300" : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"}`}>
                 {syncFeedbackMsg}
               </div>
             )}

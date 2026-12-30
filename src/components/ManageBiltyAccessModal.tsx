@@ -469,6 +469,9 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
           </button>
         </header>
 
+        <div data-owner-sync className="shrink-0 px-3 py-2 rounded-2xl bg-[#fdfbf7] dark:bg-slate-800 border border-[#ecece0] dark:border-slate-700 text-[11px]">
+          <SyncTruthLine lang={lang} userEmail={currentUserEmail} />
+        </div>
         {/* Clean, Focused Owner Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[#ecece0] dark:border-slate-700 shrink-0">
           <button
