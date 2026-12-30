@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { CustomExpense, FreightIncome, Language, Vehicle, Trip, CashEntry } from '../../types';
 import { PublicImage } from '../../assets/dashboardIcons';
 import {
@@ -63,14 +63,21 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
   // Sub-tabs: 'gari_hisaab' (گاڑی کا حساب) | 'pnl' (گاڑی P&L) | 'roznamcha' (روزنامچہ)
   const [activeSubTab, setActiveSubTab] = useState<'gari_hisaab' | 'pnl' | 'roznamcha'>('gari_hisaab');
 
-  // Vehicle info
-  const [vehicleNo, setVehicleNo] = useState<string>(() => vehicles[0]?.reg || 'LHR-7860');
-  const isSampleVehicle = vehicles.length === 0 && vehicleNo.trim().toUpperCase() === 'LHR-7860';
+  // Vehicle info: never prefill a sample registration. Only a real saved
+  // vehicle may prefill; otherwise the field stays empty with a placeholder.
+  const [vehicleNo, setVehicleNo] = useState<string>(() => vehicles[0]?.reg || '');
+  const vehicleNoTouchedRef = useRef(false);
+  useEffect(() => {
+    if (!vehicleNoTouchedRef.current && !vehicleNo && vehicles[0]?.reg) {
+      setVehicleNo(vehicles[0].reg);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vehicles]);
 
   // Incomes (آمدن / کرایہ) - Initialized with 2 clear editable Karaya entries
   const [incomes, setIncomes] = useState<FreightIncome[]>(() => [
-    { id: 'income_1', label: lang === 'ur' ? 'کرایہ 1 (جانے کا مال / پارٹی)' : 'Freight 1 (Outbound Cargo / Party)', amount: 0 },
-    { id: 'income_2', label: lang === 'ur' ? 'کرایہ 2 (واپسی کا مال / پارٹی)' : 'Freight 2 (Return Cargo / Party)', amount: 0 },
+    { id: 'income_1', label: '', amount: 0 },
+    { id: 'income_2', label: '', amount: 0 },
   ]);
 
   // Expenses (اخراجات)
@@ -142,12 +149,11 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
 
   // Add Income entry
   const handleAddIncome = () => {
-    const nextIdx = incomes.length + 1;
     setIncomes((prev) => [
       ...prev,
       {
         id: `income_${Date.now()}`,
-        label: isUrdu ? `کرایہ ${nextIdx} (اضافی پارٹی یا مال)` : `Freight ${nextIdx} (Extra Party or Cargo)`,
+        label: '',
         amount: 0,
       },
     ]);
@@ -181,7 +187,7 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
     const newId = `custom_${Date.now()}`;
     setCustomExpenses((prev) => [
       ...prev,
-      { id: newId, label: isUrdu ? 'نیا متفرق خرچہ' : 'Custom Expense', amount: 0 },
+      { id: newId, label: '', amount: 0 },
     ]);
   };
 
@@ -219,8 +225,8 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
 
   const handleReset = () => {
     setIncomes([
-      { id: 'income_1', label: isUrdu ? 'کرایہ 1 (جانے کا مال / پارٹی)' : 'Freight 1 (Outbound Cargo / Party)', amount: 0 },
-      { id: 'income_2', label: isUrdu ? 'کرایہ 2 (واپسی کا مال / پارٹی)' : 'Freight 2 (Return Cargo / Party)', amount: 0 },
+      { id: 'income_1', label: '', amount: 0 },
+      { id: 'income_2', label: '', amount: 0 },
     ]);
     setDiesel('0');
     setToll('0');
@@ -264,8 +270,12 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
       return;
     }
 
+    if (!vehicleNo.trim()) {
+      setFormError(isUrdu ? 'براہ کرم پہلے اصل گاڑی نمبر درج کریں۔' : 'Please enter the real vehicle registration number first.');
+      return;
+    }
     if (onSaveTrip) {
-      const defaultVeh = isUrdu ? 'ٹرک' : 'Truck';
+      const defaultVeh = vehicleNo.trim();
       const tripRecord = {
         id: `trip_acc_${Date.now()}`,
         vehicleNo: vehicleNo || defaultVeh,
@@ -882,15 +892,15 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
               <div className="w-full sm:w-auto flex items-center gap-2">
                 <label className="text-xs font-bold text-[#4a4a35] dark:text-[#f8fafc] shrink-0">
                   {isUrdu ? 'گاڑی نمبر:' : 'Vehicle Reg No:'}
-                  {isSampleVehicle && <span className="ms-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">{isUrdu ? 'نمونہ گاڑی' : 'Sample vehicle'}</span>}
+                  {!vehicleNo.trim() && <span className="ms-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">{isUrdu ? 'نمبر درج کریں — نمونہ محفوظ نہیں' : 'Enter reg — sample not saved'}</span>}
                 </label>
                 <input
                   type="text"
                   value={vehicleNo}
-                  onChange={(e) => setVehicleNo(e.target.value)}
+                  onChange={(e) => { vehicleNoTouchedRef.current = true; setVehicleNo(e.target.value); }}
                   onFocus={(e) => e.target.select()}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
-                  placeholder={isUrdu ? 'مثلاً: LHR-7860' : 'e.g. LHR-7860'}
+                  placeholder={isUrdu ? 'گاڑی نمبر لکھیں (مثلاً LHR-7860)' : 'Enter vehicle reg (e.g. LHR-7860)'}
                   className="bg-[#fdfbf7] dark:bg-[#181913] border-2 border-[#ecece0] dark:border-[#48493b] rounded-xl px-3 py-1.5 text-sm font-bold text-[#4a4a35] dark:text-[#f8fafc] focus:border-[#8b9d77] focus:outline-none w-full sm:w-44 font-mono dir-ltr text-left"
                 />
               </div>
@@ -919,8 +929,8 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
 
             {/* SECTION 1: آمدن و کرایہ جات (FREIGHT INCOMES) */}
             <div className="bg-[#f4f9f1] dark:bg-[#142219] p-4 sm:p-6 rounded-[24px] border-2 border-emerald-600/30 dark:border-emerald-700/60 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2.5 bg-emerald-600/15 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 rounded-xl">
                     <Wallet className="w-5 h-5 text-emerald-700 dark:text-emerald-300" />
                   </div>
@@ -936,10 +946,10 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddIncome}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{isUrdu ? '+ نیا کرایہ شامل کریں' : '+ Add Freight Income'}</span>
+                  <span className="whitespace-normal text-start leading-snug">{isUrdu ? 'نیا کرایہ شامل کریں' : 'Add Freight Income'}</span>
                 </button>
               </div>
 
@@ -1015,8 +1025,8 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
 
             {/* SECTION 2: سفری اخراجات (TRIP EXPENSES) */}
             <div className="bg-[#fdfbf7] p-4 sm:p-6 rounded-[24px] border-2 border-[#ecece0] space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2.5 bg-[#ecece0] text-[#4a4a35] rounded-xl">
                     <Receipt className="w-5 h-5 text-[#4a4a35]" />
                   </div>
@@ -1032,10 +1042,10 @@ export const VehicleAccountView: React.FC<VehicleAccountViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddCustomExpense}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#4a4a35] hover:bg-[#383827] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 bg-[#4a4a35] hover:bg-[#383827] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{isUrdu ? '+ اضافی خرچہ شامل کریں' : '+ Add Custom Expense'}</span>
+                  <span className="whitespace-normal text-start leading-snug">{isUrdu ? 'اضافی خرچہ شامل کریں' : 'Add Custom Expense'}</span>
                 </button>
               </div>
 

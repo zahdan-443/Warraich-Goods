@@ -30,7 +30,7 @@ describe('UX Critical/High fixes 2026-12-30', () => {
   });
   it('guest/sample/confirm labels present', () => {
     expect(read('src/App.tsx')).toContain('only on this device');
-    expect(read('src/components/views/VehicleAccountView.tsx')).toContain('Sample vehicle');
+    expect(read('src/components/views/VehicleAccountView.tsx')).toContain('sample not saved');
     expect(read('src/components/views/VehiclesView.tsx')).toContain('cannot be undone');
   });
 });

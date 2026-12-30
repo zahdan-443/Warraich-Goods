@@ -62,17 +62,17 @@ export const FoundationPanels: React.FC<FoundationPanelsProps> = ({
                 <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">{isUr ? job.nameUr : job.nameEn}</div>
                 <p className="text-xs text-[#5d5e48] dark:text-slate-300 mt-0.5">{isUr ? job.descriptionUr : job.descriptionEn}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${permissionStyle[job.permission]}`}>{job.permission === 'green' ? (isUr ? 'خود چلے گا' : 'Runs alone') : job.permission === 'yellow' ? (isUr ? 'منظوری چاہیے' : 'Needs approval') : (isUr ? 'کبھی خود نہیں' : 'Never automatic')}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${!job.enabled ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' : permissionStyle[job.permission]}`}>{!job.enabled ? (isUr ? 'رکا ہوا — نہیں چلے گا' : 'Paused — will not run') : job.permission === 'green' ? (isUr ? 'خود چلے گا' : 'Runs alone') : job.permission === 'yellow' ? (isUr ? 'منظوری چاہیے' : 'Needs approval') : (isUr ? 'کبھی خود نہیں' : 'Never automatic')}</span>
             </div>
             <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 tabular-nums">
               {job.id === 'job_road_conditions'
-                ? <>{isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT · {isUr ? 'اگلا' : 'Next'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)}</>
+                ? <>{isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT{job.enabled ? <> · {isUr ? 'اگلا' : 'Next run'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)}</> : <> · {isUr ? 'رکا ہوا ہے، اگلا وقت نہیں' : 'Paused — no next run'}</>}</>
                 : (isUr ? 'جب منشی کھلے / دستی — خودکار شیڈول نہیں' : 'When Munshi opens / manual — no automatic schedule')}
               {' · '}{isUr ? 'آخری' : 'Last run'}: {fmtPkt(job.lastRunAt)}
             </div>
             <div className="text-[11px] text-[#7c7d67] dark:text-slate-400">
               {isUr ? 'حالت' : 'Status'}: <span className="font-bold">{job.enabled ? (isUr ? 'آن' : 'On') : (isUr ? 'بند' : 'Off')}</span>
-              {job.id === 'job_road_conditions' ? <> · {isUr ? 'خود چلتا ہے' : 'Runs itself'}</> : null}
+              {job.id === 'job_road_conditions' && job.enabled ? <> · {isUr ? 'خود چلتا ہے' : 'Runs itself'}</> : null}
               {' · '}{job.enabled ? (isUr ? 'فعال' : 'Enabled') : (isUr ? 'رکا ہوا' : 'Paused')}
               {job.lastResult ? <div className="mt-0.5">{isUr ? 'آخری نتیجہ' : 'Last result'}: {job.lastResult}</div> : null}
               {job.id === 'job_road_conditions' ? (

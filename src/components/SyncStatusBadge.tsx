@@ -12,7 +12,7 @@ import {
 import { getSyncStatus, subscribeToSyncEvents, triggerFullResync } from '../utils/storage';
 import { pushUserActivatedBackSlot } from '../utils/backNavigation';
 import type { Language, SyncStatusState } from '../types';
-import { syncTruthLabel } from '../utils/syncTruth';
+import { syncTruthLabel, syncTruthKind, syncTruthTimestamp, hasSyncProblem } from '../utils/syncTruth';
 
 interface SyncStatusBadgeProps {
   lang: Language;
@@ -88,7 +88,14 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
   const isSyncing = isManualSyncing || syncState.status === 'syncing';
   const hasBlocked = (syncState.blockedCount || 0) > 0;
   const isGuest = !userEmail;
-  const hasProblem = hasBlocked || (syncState.status === 'error' && !isOffline && !isSyncing);
+  // Single sync truth: problem ONLY when blocked>0 or a named error exists.
+  const hasProblem = hasSyncProblem(syncState) && !isOffline && !isSyncing;
+  const truthKind = syncTruthKind(syncState, userEmail, isOnline);
+  const truthLabel = syncTruthLabel(syncState, userEmail, lang, isOnline);
+  // Deliberate Owner-dot design: red only for guest or a real sync problem
+  // (blocked>0 / named error); signed-in stays green offline/queued, with the
+  // exact state in the shared truth label (title + panel + Munshi + Desk).
+  const dotClass = (hasProblem || isGuest) ? 'bg-red-500' : 'bg-emerald-500';
 
   const roleLabel = isOwnerUser
     ? (lang === 'ur' ? 'آنر' : 'Owner')
@@ -96,16 +103,9 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
     ? (lang === 'ur' ? 'برانچ آنر' : 'Branch')
     : (lang === 'ur' ? 'ڈرائیور' : 'Driver');
 
-  // Format human-friendly time
-  const formatTime = (iso?: string | null) => {
-    if (!iso) return lang === 'ur' ? 'ابھی نہیں' : 'Not yet';
-    try {
-      const d = new Date(iso);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return lang === 'ur' ? 'کامیاب' : 'Ready';
-    }
-  };
+  // Same timestamp string the label, Munshi sidebar and Desk show.
+  const formatTime = (_iso?: string | null) =>
+    syncTruthTimestamp(syncState, lang) || (lang === 'ur' ? 'ابھی نہیں' : 'Not yet');
 
   const handleTogglePopover = () => {
     setShowTooltip((prev) => {
@@ -183,8 +183,8 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
               ? (lang === 'ur' ? 'آف لائن - سائن ان یا کلاؤڈ سنک کھولیں' : 'Offline - Open sync and sign-in status')
               : (lang === 'ur' ? `${roleLabel} - کلاؤڈ سنک اسٹیٹس کھولیں` : `${roleLabel} - Open cloud sync status`)
           }
-          title={userEmail || (lang === 'ur' ? 'آف لائن (گوگل سے سائن ان کریں)' : 'Offline (Sign in to sync)')}
-          className={`min-h-[38px] py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
+          title={truthLabel}
+          className={`min-h-[44px] py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
             isGuest || hasProblem
               ? 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800/70 text-red-700 dark:text-red-300 hover:bg-red-100/80 dark:hover:bg-red-950/80'
               : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/80'
@@ -193,11 +193,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
           {isSyncing && !isGuest ? (
             <RefreshCw className={`w-3 h-3 animate-spin shrink-0 ${hasProblem ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
           ) : (
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                (hasProblem || isGuest) ? 'bg-red-500' : 'bg-emerald-500'
-              }`}
-            />
+            <span data-sync-kind={truthKind} className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
           )}
           <span className="max-w-[78px] sm:max-w-[125px] truncate">
             {isGuest ? (lang === 'ur' ? 'آف لائن' : 'Offline') : roleLabel}
@@ -212,7 +208,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shadow-2xs select-none active:scale-95 ${
             isOffline
               ? 'bg-amber-500/10 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-500/15'
-              : hasBlocked || syncState.status === 'error'
+              : hasProblem
               ? 'bg-rose-500/10 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500/15'
               : isSyncing
               ? 'bg-blue-500/10 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-800 hover:bg-blue-500/15'
@@ -226,7 +222,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
               <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>{lang === 'ur' ? 'آف لائن (محفوظ)' : 'Offline (Saved)'}</span>
             </>
-          ) : hasBlocked || syncState.status === 'error' ? (
+          ) : hasProblem ? (
             <>
               <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>{lang === 'ur' ? 'سنک انتباہ' : 'Sync Attention'}</span>
@@ -270,14 +266,14 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
               <div className="flex items-center gap-2">
                 {isGuest ? (
                   <Database className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-                ) : hasBlocked ? (
+                ) : hasProblem ? (
                   <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                 ) : (
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}
                 <div>
                   <span className="text-xs font-bold text-gray-800 dark:text-slate-100 block">
-                    {syncTruthLabel(syncState, userEmail, lang)}
+                    {truthLabel}
                   </span>
                   <span className="text-[10px] text-gray-500 dark:text-slate-400 block truncate max-w-[180px]">
                     {userEmail || (lang === 'ur' ? 'سائن ان نہیں ہوا' : 'Not signed in')}
@@ -304,6 +300,14 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
                 ? (lang === 'ur'
                     ? 'انٹرنیٹ بند ہے۔ تمام تبدیلیاں محفوظ ہیں اور انٹرنیٹ آتے ہی خودکار کلاؤڈ سے ہم آہنگ ہو جائیں گی۔'
                     : 'Device is offline. All changes are saved locally and will auto-sync once connected.')
+                : hasProblem
+                ? (lang === 'ur'
+                    ? 'کچھ ریکارڈز سنک نہیں ہو سکے۔ نیچے رکے ہوئے ریکارڈز دیکھیں اور دوبارہ سنک کریں۔'
+                    : 'Some records could not sync. See the blocked count below and sync again.')
+                : truthKind === 'pending'
+                ? (lang === 'ur'
+                    ? 'تبدیلیاں قطار میں ہیں اور جلد کلاؤڈ سے ہم آہنگ ہو جائیں گی۔'
+                    : 'Changes are queued and will sync to the cloud shortly.')
                 : (lang === 'ur'
                     ? 'آپ کا کھاتہ، گاڑیاں، ڈرائیورز اور دستاویزات کلاؤڈ ڈیٹابیس کے ساتھ منسلک ہیں۔'
                     : 'Your trips, vehicles, fuel logs, and ledger are backed up to cloud database.')}

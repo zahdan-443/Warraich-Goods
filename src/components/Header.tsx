@@ -465,7 +465,7 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                   <button
                     onClick={onToggleLang}
-                    className="px-4 py-2 rounded-xl bg-[#8b9d77] dark:bg-emerald-700 hover:bg-[#798a67] dark:hover:bg-emerald-600 text-white font-bold text-xs shadow-xs cursor-pointer active:scale-95"
+                    className="min-h-[44px] min-w-[76px] px-4 py-2 rounded-xl bg-[#8b9d77] dark:bg-emerald-700 hover:bg-[#798a67] dark:hover:bg-emerald-600 text-white font-bold text-sm leading-[1.9] shadow-xs cursor-pointer active:scale-95 overflow-visible"
                   >
                     {lang === 'en' ? 'اردو' : 'English'}
                   </button>

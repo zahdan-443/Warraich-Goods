@@ -152,6 +152,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
   });
 
   const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
   const [motorwayAdvisory, setMotorwayAdvisory] = useState<AutomatedMotorwayAdvisory | null>(() => {
     try {
       const cached = localStorage.getItem('wg_home_motorway_advisory_cache');
@@ -222,6 +223,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
     cityIdKey: string
   ) => {
     setWeatherLoading(true);
+    setWeatherError(null);
     setLocationStatus(null);
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,visibility&timezone=Asia%2FKarachi&_t=${Date.now()}`;
@@ -352,9 +354,10 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
           { force: false }
         ).catch(() => {});
       }
-    } catch {
+    } catch (err) {
       // No fabricated offline values. Keep only real cached data (labelled by
-      // its updated time); otherwise show unavailable placeholders.
+      // its updated time); otherwise show unavailable placeholders + the error.
+      setWeatherError(err instanceof Error ? err.message : 'Weather fetch failed');
       if (!weatherData) setWeatherData(null);
     } finally {
       setWeatherLoading(false);
@@ -408,7 +411,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
 
         fetchWeatherForCoords(latitude, longitude, resolvedEn, resolvedUr, cityIdToSet);
         setLocatingUser(false);
-        setLocationStatus(isUrdu ? `📍 مقام: ${resolvedUr} کے مطابق لائیو ویدر و الرٹس فعال` : `📍 Detected: ${resolvedEn} — Live weather & alerts active`);
+        setLocationStatus(isUrdu ? `📍 مقام: ${resolvedUr} — موسم اپڈیٹ ہو رہا ہے` : `📍 Detected: ${resolvedEn} — updating weather`);
         setTimeout(() => setLocationStatus(null), 4000);
       },
       (error) => {
@@ -761,7 +764,16 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
                 <>
                   <span>·</span>
                   <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
-                    {isUrdu ? `تازہ ترین: ${weatherData.updatedAt}` : `Updated: ${weatherData.updatedAt}`}
+                    {isUrdu ? `آخری اپڈیٹ: ${weatherData.updatedAt}` : `Last updated: ${weatherData.updatedAt}`}
+                  </span>
+                </>
+              )}
+              {!weatherData && !weatherLoading && (
+                <>
+                  <span>·</span>
+                  <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold">
+                    {isUrdu ? 'آخری اپڈیٹ: کوئی نہیں' : 'Last updated: never'}
+                    {weatherError ? ` · ${isUrdu ? 'خرابی' : 'Error'}: ${weatherError}` : ''}
                   </span>
                 </>
               )}
@@ -773,7 +785,11 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
         <div className="flex items-center gap-3 self-end md:self-auto text-[11px] text-[#5a5a40] dark:text-slate-200 font-mono bg-white/80 dark:bg-[#16181e] px-2.5 py-1.5 rounded-xl border border-[#ecece0] dark:border-[#2d313b]">
           <div className="flex items-center gap-1">
             <Eye className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <span>{isUrdu ? 'حدِ نگاہ (کم قدر):' : 'Visibility (lower of forecast/ground):'} <b>{weatherData ? `${weatherData.visibilityKm} km` : '--'}</b></span>
+            <span>{weatherData
+              ? (isUrdu ? 'حدِ نگاہ (کم قدر):' : 'Visibility (lower of forecast/ground):')
+              : motorwayAdvisory?.metar?.visibilityKm != null
+                ? (isUrdu ? 'گراؤنڈ حدِ نگاہ صرف:' : 'Ground visibility only:')
+                : (isUrdu ? 'حدِ نگاہ دستیاب نہیں:' : 'Visibility unavailable:')} <b>{weatherData ? `${weatherData.visibilityKm} km` : motorwayAdvisory?.metar?.visibilityKm != null ? `${motorwayAdvisory.metar.visibilityKm} km` : '--'}</b></span>
           </div>
           <span>|</span>
           <div className="flex items-center gap-1">
@@ -837,11 +853,15 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
               )}
             </div>
             <p className="text-[11px] font-semibold leading-snug">
-              {motorwayAdvisory
+              {motorwayAdvisory?.metar
                 ? (isUrdu ? motorwayAdvisory.headlineUr : motorwayAdvisory.headlineEn)
-                : (isUrdu
-                    ? 'گراؤنڈ ویدر سینسر اور تازہ ترین خبروں سے خودکار نگرانی فعال · روانگی سے قبل 130 کنفرم کریں'
-                    : 'Automated ground visibility & news monitor active · Confirm NHMP 130 before departure')}
+                : motorwayAdvisory
+                  ? (isUrdu
+                      ? 'گراؤنڈ حدِ نگاہ دستیاب نہیں — روٹ صاف نہ سمجھیں، روانگی سے قبل NHMP 130 کنفرم کریں'
+                      : 'Ground visibility unavailable — do not treat route as clear, confirm NHMP 130')
+                  : (isUrdu
+                      ? 'گراؤنڈ حدِ نگاہ چیک نہیں ہو سکی — روانگی سے قبل NHMP 130 کنفرم کریں'
+                      : 'Ground visibility not checked — confirm NHMP 130 before departure')}
             </p>
           </div>
         </div>
@@ -860,7 +880,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
             rel="noopener noreferrer"
             className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#22252c] hover:bg-slate-50 dark:hover:bg-[#2a2e37] text-[#4a4a35] dark:text-slate-100 border border-[#d9dbc9] dark:border-[#373c48] text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors"
           >
-            <span>{isUrdu ? 'NHMP لائیو' : 'NHMP Live'}</span>
+            <span>{isUrdu ? 'NHMP ایڈوائزری' : 'NHMP Advisory'}</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>

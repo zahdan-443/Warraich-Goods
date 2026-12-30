@@ -199,6 +199,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
   const [shareSuccess, setShareSuccess] = useState<boolean>(false);
   const [autoRefreshInterval] = useState<boolean>(true);
   const [showAllCities, setShowAllCities] = useState<boolean>(false);
+  const [mapZoom, setMapZoom] = useState<number>(6);
+  const fittedRouteKeyRef = useRef<string>('');
 
   useEffect(() => {
     if (leafletMapRef.current) {
@@ -823,6 +825,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     tileLayerRef.current = tiles;
     markersLayerGroupRef.current = L.layerGroup().addTo(map);
     leafletMapRef.current = map;
+    map.on('zoomend', () => setMapZoom(map.getZoom()));
 
     const timer1 = setTimeout(() => map.invalidateSize(), 100);
     const timer2 = setTimeout(() => map.invalidateSize(), 400);
@@ -920,6 +923,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             ? '#2563EB' 
             : '#4A4A35';
 
+      const smallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
+      const showCityLabel = isOrigin || isDest || (!smallScreen && mapZoom >= 7) || mapZoom >= 8;
       const customIcon = L.divIcon({
         className: 'custom-leaflet-weather-pin',
         html: `
@@ -942,7 +947,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             transition: all 0.2s ease;
           ">
             <span style="font-size: 13px;">${weatherEmoji}</span>
-            <span style="color: ${bgBadgeColor};">${isUrdu ? city.nameUr.split('/')[0] : city.nameEn}</span>
+            ${showCityLabel ? `<span style="color: ${bgBadgeColor};">${isUrdu ? city.nameUr.split('/')[0] : city.nameEn}</span>` : ''}
             <span style="
               background: ${bgBadgeColor};
               color: white;
@@ -953,8 +958,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
             ">${tempBadge}</span>
           </div>
         `,
-        iconSize: [110, 30],
-        iconAnchor: [55, 15]
+        iconSize: showCityLabel ? [110, 30] : [64, 30],
+        iconAnchor: showCityLabel ? [55, 15] : [32, 15]
       });
 
       const marker = L.marker([city.lat, city.lng], { icon: customIcon }).addTo(markersGroup);
@@ -1249,11 +1254,14 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
       });
     });
 
-    // Auto-fit bounds
-    if (bounds.isValid() && routeCities.length >= 2 && !isNavigating) {
+    // Auto-fit bounds only when the route itself changes — never on zoom,
+    // otherwise label-density redraws would fight the user's zoom.
+    const routeKey = routeCities.map(c => c.id).join('>');
+    if (bounds.isValid() && routeCities.length >= 2 && !isNavigating && fittedRouteKeyRef.current !== routeKey) {
+      fittedRouteKeyRef.current = routeKey;
       map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10, animate: true });
     }
-  }, [routeCities, weatherMap, lang, userLocation, isNavigating, navCurrentPos, visibleHazardReports]);
+  }, [routeCities, weatherMap, lang, userLocation, isNavigating, navCurrentPos, visibleHazardReports, mapZoom]);
 
   // Swap Origin and Destination
   const handleSwapCities = () => {
@@ -1454,11 +1462,11 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
               <button
                 type="button"
                 onClick={() => setIsReportModalOpen(true)}
-                className="px-2 py-1 bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-700 hover:to-amber-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shadow-2xs active:scale-95"
+                className="min-h-[44px] px-2.5 py-1.5 bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-700 hover:to-amber-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95 shrink-0"
                 title={isUrdu ? 'سڑک پر خطرہ رپورٹ کریں' : 'Report Road Hazard'}
               >
                 <AlertTriangle className="w-3 h-3" />
-                <span>{isUrdu ? 'خطرہ رپورٹ' : 'Report Hazard'}</span>
+                <span className="whitespace-normal leading-snug">{isUrdu ? 'خطرہ رپورٹ' : 'Report Hazard'}</span>
               </button>
 
               <div className="bg-[#fdfbf7] px-2 py-0.5 rounded-lg border border-[#ecece0] flex items-center gap-1 text-[11px]">
@@ -1905,7 +1913,9 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
               </div>
               <div className={isUrdu ? 'text-right' : 'text-left'}>
                 <h3 className="text-xs sm:text-sm font-serif font-bold text-[#4a4a35] leading-tight">
-                  {isUrdu ? 'روٹ کوریڈور کے اسٹیشنز اور موسمی صورتحال' : 'Route Corridor Stations & Live Weather'}
+                  {allDisplayCities.some(c => weatherMap[c.id])
+                    ? (isUrdu ? 'روٹ کوریڈور کے اسٹیشنز اور موسمی صورتحال' : 'Route Corridor Stations & Live Weather')
+                    : (isUrdu ? 'روٹ کوریڈور کے اسٹیشنز — موسم دستیاب نہیں' : 'Route Corridor Stations — Weather Unavailable')}
                 </h3>
                 <span className="text-[10px] text-[#8e8e75]">
                   {allDisplayCities.length} {isUrdu ? 'اسٹیشنز و چیک پوائنٹس' : 'Route stations & transit stops'}
@@ -1924,9 +1934,13 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs text-[#8e8e75] font-serif">
-                {isUrdu 
-                  ? `منتخب کردہ روٹ کے تمام درمیانی اسٹیشنز کا تازہ ترین موسمی احوال:` 
-                  : `Live weather for transit stations along selected route:`}
+                {allDisplayCities.some(c => weatherMap[c.id])
+                  ? (isUrdu
+                      ? `منتخب کردہ روٹ کے تمام درمیانی اسٹیشنز کا تازہ ترین موسمی احوال:`
+                      : `Live weather for transit stations along selected route:`)
+                  : (isUrdu
+                      ? `موسم دستیاب نہیں — کوئی اندازہ نہیں دکھایا جا رہا۔ آخری اپڈیٹ: ${weatherCachedTimestamp ? new Date(weatherCachedTimestamp).toLocaleString('ur-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : 'کوئی نہیں'}${weatherFetchError ? ' · خرابی: موسم حاصل نہیں ہو سکا' : ''} · NHMP 130 کنفرم کریں`
+                      : `Weather unavailable — no guessed values shown. Last updated: ${weatherCachedTimestamp ? new Date(weatherCachedTimestamp).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : 'never'}${weatherFetchError ? ' · Error: weather fetch failed' : ''} · Confirm NHMP 130`)}
               </span>
               <span className="text-[10px] text-[#8e8e75]">
                 {isUrdu ? 'تفصیل کے لیے شہر پر کلک کریں' : 'Click card to focus on map'}
@@ -1948,6 +1962,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
                         leafletMapRef.current.flyTo([city.lat, city.lng], 9, { animate: true });
                       }
                     }}
+                    dir={isUrdu ? 'rtl' : 'ltr'}
                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group ${
                       isUrdu ? 'text-right' : 'text-left'
                     } ${
@@ -1961,7 +1976,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className={isUrdu ? 'text-left' : 'text-right'}>
+                      <div className={`${isUrdu ? 'text-left order-2' : 'text-right order-2'}`}>
                         <div className="text-base sm:text-lg font-serif font-bold text-[#4a4a35]">
                           {weather ? `${weather.temp}°C` : '--'}
                         </div>
@@ -1975,8 +1990,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
                         </div>
                       </div>
 
-                      <div className={isUrdu ? 'text-right' : 'text-left'}>
-                        <div className={`flex items-center ${isUrdu ? 'justify-end' : 'justify-start'} gap-1.5`}>
+                      <div className={`${isUrdu ? 'text-right order-1' : 'text-left order-1'}`}>
+                        <div className={`flex items-center ${isUrdu ? 'justify-start' : 'justify-start'} gap-1.5`}>
                           <h3 className="font-serif font-bold text-xs sm:text-sm text-[#4a4a35]">
                             {isUrdu ? city.nameUr : city.nameEn}
                           </h3>

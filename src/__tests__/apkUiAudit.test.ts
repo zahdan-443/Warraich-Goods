@@ -85,7 +85,9 @@ describe('APK UI/UX, Android WebView CSS & Dark Mode Regression Audit', () => {
     expect(home).toContain('whitespace-nowrap truncate leading-relaxed');
 
     const appTsx = readProjectFile('src/App.tsx');
-    expect(appTsx).toContain('top-[68px] start-3 sm:start-5');
+    // Single Back: sticky ViewHeader only, no duplicate floating Back overlay.
+    expect(appTsx).not.toContain('top-[68px] start-3 sm:start-5');
+    expect(appTsx).not.toContain('showFloatingBack');
     expect(appTsx).toContain('bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))]');
 
     const ledger = readProjectFile('src/components/views/LedgerView.tsx');
