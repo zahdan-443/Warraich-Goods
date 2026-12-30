@@ -381,6 +381,32 @@ service cloud.firestore {
                                  request.resource.data.legalHold is bool;
       }
 
+      // PR33: explicit per-collection matches for the sync engine's list
+      // queries. A recursive {subcollection=**} wildcard alone is fragile
+      // for getDocs() list evaluation; these simple uid checks (no email
+      // helper functions that can error) unambiguously allow the owner.
+      match /routesDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /tripsDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /vehiclesDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /driversDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /fuelDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /biltiesDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /collections/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+
       match /{subcollection=**} {
         allow read: if ((isSignedIn() && request.auth.uid == userId) ||
                        (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments';

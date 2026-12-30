@@ -814,8 +814,11 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
     const map = L.map(mapContainerRef.current, {
       center: [30.3753, 69.3451], // Center of Pakistan
       zoom: 6,
-      // Pakistan framing only: never zoom/pan out to a world view.
-      minZoom: 6,
+      // PR33: minZoom 6 clamped fitBounds in the short container, cutting
+      // off Samundri/Karachi. Allow fractional zoom-out to fit the route.
+      minZoom: 5,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
       maxZoom: 18,
       maxBounds: L.latLngBounds(PAKISTAN_BOUNDS),
       maxBoundsViscosity: 0.85,
@@ -1276,7 +1279,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
         if (size.x < 50 || size.y < 50) return; // retry timer below
         fittedRouteKeyRef.current = routeKey;
         map.fitBounds(L.latLngBounds(pakistanRouteFitBounds(routeCities)), {
-          padding: [28, 28],
+          paddingTopLeft: [36, 36],
+          paddingBottomRight: [36, 48],
           maxZoom: 8,
           animate: true
         });
@@ -1820,7 +1824,7 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
           </div>
 
           {/* Weather Legend Float on Map */}
-          <div className={`absolute bottom-3 ${isUrdu ? 'left-3 text-right' : 'right-3 text-left'} z-[500] bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-xl shadow-xs border border-[#ecece0] text-[9px] text-[#4a4a35] space-y-0.5 hidden sm:block`}>
+          <div className={`absolute top-3 ${isUrdu ? 'left-3 text-right' : 'right-3 text-left'} z-[500] bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-xl shadow-xs border border-[#ecece0] text-[9px] text-[#4a4a35] space-y-0.5 hidden sm:block`}>
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-0.5">{isUrdu ? '🟢 صاف' : '🟢 Clear'}</span>
               <span className="flex items-center gap-0.5">{isUrdu ? '🟡 دھند/بارش' : '🟡 Rain/Fog'}</span>
@@ -1832,8 +1836,8 @@ export const MapView: React.FC<MapViewProps> = ({ lang, onNavigate, onOpenTollCa
           <div 
             ref={mapContainerRef} 
             id="pakistan-route-weather-map"
-            className="w-full h-[200px] sm:h-[235px] md:h-[265px] rounded-xl z-0 overflow-hidden"
-            style={{ background: '#e5e7eb', minHeight: 200 }}
+            className="w-full h-[300px] sm:h-[360px] md:h-[400px] rounded-xl z-0 overflow-hidden"
+            style={{ background: '#e5e7eb', minHeight: 300 }}
           />
         </div>
 

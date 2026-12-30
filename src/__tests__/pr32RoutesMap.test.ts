@@ -16,7 +16,7 @@ describe('PR32', () => {
     expect(owner).toContain('data-owner-sync');
     const map = readFileSync('src/components/views/MapView.tsx','utf8');
     expect(map).toContain('isIntermediateDot');
-    expect(map).toContain('minZoom: 6');
+    expect(map).toContain('minZoom: 5');
     expect(map).toContain('maxZoom: 8');
   });
 });
