@@ -78,7 +78,7 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
   const initialFuel = getStoredFuelPrices();
   const [originCity, setOriginCity] = useState<string>('Samundri');
   const [destCity, setDestCity] = useState<string>('Lahore');
-  const [distance, setDistance] = useState<string>('195');
+  const [distance, setDistance] = useState<string>('156');
   const [liveDieselBenchmark, setLiveDieselBenchmark] = useState<string>(initialFuel.diesel);
   const [fuelPrice, setFuelPrice] = useState<string>(initialFuel.diesel);
   const hasUserEditedFuelPriceRef = useRef<boolean>(false);
@@ -365,7 +365,7 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
   const handleReset = () => {
     setOriginCity('Samundri');
     setDestCity('Lahore');
-    setDistance('195');
+    setDistance('156');
     hasUserEditedFuelPriceRef.current = false;
     setFuelPrice(liveDieselBenchmark);
     setMileage('7');
@@ -1083,6 +1083,7 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
                 </div>
               </div>
 
+              <p className="text-[11px] text-[#7c7d67]">{isUrdu ? 'یہ دروازے سے دروازے تک کا تخمینہ ہے؛ ٹول کوریڈور کا فاصلہ (مثلاً سمندری–لاہور M-3: 145 کلومیٹر) اس سے مختلف ہو سکتا ہے۔' : 'Door-to-door estimate. Toll-corridor distance can differ (e.g. Samundri–Lahore M-3 corridor: 145 km).'}</p>
               {/* Field 4: Fuel Rate */}
               <div className="bg-white p-3 sm:p-3.5 rounded-2xl border-2 border-[#e0e0d2] shadow-2xs flex flex-col justify-center">
                 <div className="flex items-center justify-between mb-1.5 gap-2">
@@ -1382,7 +1383,7 @@ export const TripCostView: React.FC<TripCostViewProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between pb-2 border-b border-[#ecece0]">
-                      <span className="font-bold text-[#4a4a35]">{isUrdu ? 'ڈرائیور، ٹول و دیگر اخراجات:' : 'Driver, Toll & Other Expenses:'}</span>
+                      <span className="font-bold text-[#4a4a35]">{isUrdu ? 'ڈرائیور + ٹول + دیگر (ایک لائن، ٹول شامل):' : 'Driver + Toll + Other (one line, toll included):'}</span>
                       <span className="font-mono font-bold text-[#383827]">{fmtCurrency(lastCalc.combinedExpensesVal || 0)}</span>
                     </div>
 

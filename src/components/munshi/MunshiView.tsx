@@ -1691,7 +1691,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     <option value="en">English</option>
                   </select>
                   <span className={isOnline ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
-                    {isOnline ? 'Online' : 'Offline'} · {voiceRouteLabel}
+                    {voiceRouteLabel}{!isOnline ? (isUr ? ' · انٹرنیٹ بند' : ' · no internet') : ''}
                   </span>
                   {listening && <span className="text-rose-600">{isUr ? 'سن رہا ہوں… ترمیم کر کے بھیجیں' : 'Listening… edit transcript, then send'}</span>}
                   {voiceDraftCount > 0 && <span className="text-[#6f705c] dark:text-slate-400">{voiceDraftCount} offline draft{voiceDraftCount > 1 ? 's' : ''} queued</span>}
@@ -1823,7 +1823,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => {
+                        aria-pressed={webSearch} title={webSearch ? 'Web search ON (uses Gemini credit)' : 'Web search OFF'} onClick={() => {
                           setWebSearch((v) => {
                             if (!v) setMapsMode(false);
                             return !v;
@@ -1841,7 +1841,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => {
+                        aria-pressed={mapsMode} title={mapsMode ? 'Maps ON (uses Gemini credit)' : 'Maps OFF'} onClick={() => {
                           setMapsMode((v) => {
                             if (!v) setWebSearch(false);
                             return !v;
@@ -1859,7 +1859,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setCanvasMode((v) => !v)}
+                        aria-pressed={canvasMode} title={canvasMode ? 'Canvas ON' : 'Canvas OFF'} onClick={() => setCanvasMode((v) => !v)}
                         className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
                           canvasMode
                             ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
@@ -1872,7 +1872,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setIncludeWebsite((v) => !v)}
+                        aria-pressed={includeWebsite} onClick={() => setIncludeWebsite((v) => !v)}
                         title="Include official Warraich Goods website context"
                         className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0 ${
                           includeWebsite
@@ -1888,27 +1888,27 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setAutoSpeak((v) => { try { localStorage.setItem('munshi_auto_speak', v ? '0' : '1'); } catch { /* ignore */ } if (v) { stopSpeaking(); setSpeakingMsgId(null); } return !v; })}
-                        aria-label="Toggle voice replies"
-                        className={`min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center cursor-pointer ${
+                        aria-label={autoSpeak ? "Voice replies ON — tap to mute" : "Voice replies OFF — tap to hear replies"} aria-pressed={autoSpeak} title={isUr ? "آواز جواب" : "Voice replies"}
+                        className={`min-w-[44px] min-h-[44px] px-1.5 gap-0.5 rounded-full flex items-center justify-center cursor-pointer ${
                           autoSpeak
                             ? 'bg-[#efeadd] dark:bg-[#232732] text-[#0f2942] dark:text-emerald-300'
                             : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
                         }`}
                       >
-                        {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                        {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}<span className="text-[10px] font-semibold">{isUr ? 'آواز' : 'Speak'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleToggleMic}
-                        aria-label="Voice dictation"
-                        className={`min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center cursor-pointer ${
+                        aria-label={listening ? "Stop dictation" : "Dictate by voice (editable before sending)"} aria-pressed={listening} title={isUr ? "بول کر لکھیں" : "Dictate"}
+                        className={`min-w-[44px] min-h-[44px] px-1.5 gap-0.5 rounded-full flex items-center justify-center cursor-pointer ${
                           listening
                             ? 'bg-rose-600 text-white'
                             : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
                         }`}
                       >
-                        {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                        {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}<span className="text-[10px] font-semibold">{isUr ? 'بولیں' : 'Dictate'}</span>
                       </button>
 
                       {isStreaming ? (

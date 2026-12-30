@@ -91,7 +91,7 @@
 @theme {
   --breakpoint-xs: 23.75rem;
   --font-sans: "Plus Jakarta Sans", "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Akbar", "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Plus Jakarta Sans", "Playfair Display", ui-serif, Georgia, serif;
+  --font-serif: "Libre Baskerville", "Plus Jakarta Sans", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-urdu: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-nastaliq: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "PDMS Nastaleeq Nafees", serif;
@@ -134,8 +134,17 @@ body.urdu, [dir="rtl"], [lang="ur"] {
   letter-spacing: normal !important;
 }
 
-.font-ledger, [data-view="ledger"], .ledger-view {
+/* English must never use Nastaleeq/Akbar display fonts: their Latin space
+   glyph collapses word spacing (DriverDost/TripCostCalculator). Urdu only. */
+body.urdu .font-serif, [dir="rtl"] .font-serif {
+  font-family: "Akbar", "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif;
+}
+body.urdu .font-ledger, body.urdu [data-view="ledger"], body.urdu .ledger-view,
+[dir="rtl"] .font-ledger, [dir="rtl"] [data-view="ledger"], [dir="rtl"] .ledger-view {
   font-family: var(--font-urdu);
+}
+html[lang="en"] body, body:not(.urdu) {
+  word-spacing: normal;
 }
 
 .font-nastaliq, .font-jameel, .font-lahori, .font-nafees {

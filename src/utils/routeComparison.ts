@@ -104,7 +104,11 @@ export async function getRouteComparisonOptions(params: {
   }
 
   if (routeDef) {
-    const dist = fallbackDist;
+    // One distance source for comparison/toll: official toll-corridor segment
+    // km (e.g. Samundri-Lahore M-3 = 145 km). Trip Cost's OSRM value is a
+    // door-to-door estimate and is labelled as such there.
+    const segmentKm = routeDef.segments?.reduce((sum, seg) => sum + (seg.km || 0), 0) || 0;
+    const dist = segmentKm > 0 ? segmentKm : fallbackDist;
     const timeEst = estimateDrivingTime(dist, routeDef.routeType);
     const fuelCost = Math.round((dist / effectiveMileage) * effectiveFuelPrice);
     const totalCost = fuelCost + matrixToll;
@@ -121,7 +125,7 @@ export async function getRouteComparisonOptions(params: {
       tollCost: matrixToll,
       fuelCost,
       totalTripCost: totalCost,
-      descriptionEn: `Official Corridor: ${routeDef.routeType.toUpperCase()}`,
+      descriptionEn: `Official toll-corridor distance (${dist} km): ${routeDef.routeType.toUpperCase()}`,
       descriptionUr: `آفیشل کوریڈور: ${routeDef.routeType === 'motorway' ? 'موٹروے' : routeDef.routeType === 'highway' ? 'قومی شاہراہ' : 'مکسڈ روٹ'}`
     });
   } else {

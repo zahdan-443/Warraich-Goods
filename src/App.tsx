@@ -150,6 +150,7 @@ import { GuestImportPromptModal } from './components/GuestImportPromptModal';
 import { LanguageSelectionModal } from './components/LanguageSelectionModal';
 import { ArrowLeft } from 'lucide-react';
 import { checkExpiringDocuments, processExpiryNotifications } from './utils/documentExpiry';
+import { isStaleSignInNotification } from './utils/syncTruth';
 import {
   dispatchDailyDigestNotification,
   decodeWeatherAndMotorway,
@@ -982,7 +983,10 @@ export default function App() {
 
   // Keep notification list synced with active user storage scope without injecting redundant guest notices
   useEffect(() => {
-    setNotifications(getStoredNotifications());
+    const all = getStoredNotifications();
+    const cleaned = userEmail ? all.filter(n => !isStaleSignInNotification(n, userEmail)) : all;
+    if (cleaned.length !== all.length) saveStoredNotifications(cleaned);
+    setNotifications(cleaned);
   }, [userEmail]);
 
   const handleRoleChange = (newRole: UserRole) => {
@@ -2452,6 +2456,11 @@ export default function App() {
             </div>
           )}
 
+          {!userEmail && activeTab !== 'navigation' && (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-center text-[11px] font-semibold text-amber-900 dark:text-amber-200" role="status">
+              {lang === 'ur' ? 'مہمان موڈ: ہر محفوظ ریکارڈ صرف اس ڈیوائس پر ہے — کلاؤڈ سنک/بیک اپ نہیں۔' : 'Guest mode: anything you save stays only on this device — not synced or backed up.'}
+            </div>
+          )}
           <main
             className={`wmm-print-main-reset flex-1 flex flex-col w-full min-h-0 ${
               isMiniMazdaScreenActive ? '' : 'pb-16 sm:pb-20'
@@ -2459,9 +2468,11 @@ export default function App() {
           >
             <React.Suspense
               fallback={
-                <div className="flex-1 flex items-center justify-center p-12 text-[#8e8e75] text-sm">
-                  <div className="w-6 h-6 border-2 border-[#8b9d77] border-t-transparent rounded-full animate-spin inline-block mr-2" />
-                  <span>{lang === 'ur' ? 'لوڈ ہو رہا ہے...' : 'Loading...'}</span>
+                <div className="flex-1 p-4 sm:p-6 space-y-3" role="status" aria-label={lang === 'ur' ? 'لوڈ ہو رہا ہے' : 'Loading'}>
+                  <div className="h-8 w-2/3 max-w-sm rounded-xl bg-[#e8e8da] dark:bg-[#22252c] animate-pulse" />
+                  <div className="h-24 rounded-3xl bg-[#eeeee2] dark:bg-[#1a1c22] animate-pulse" />
+                  <div className="h-24 rounded-3xl bg-[#eeeee2] dark:bg-[#1a1c22] animate-pulse" />
+                  <p className="text-sm text-[#6b6b55] dark:text-slate-300">{lang === 'ur' ? 'لوڈ ہو رہا ہے…' : 'Loading…'}</p>
                 </div>
               }
             >

@@ -102,7 +102,7 @@ export const GoogleHubPanel: React.FC<GoogleHubPanelProps> = ({
         <p className="text-xs text-[#60614c] dark:text-slate-400 leading-relaxed">
           {isUr
             ? 'صرف گوگل کیلنڈر، گوگل ٹاسکس، اور اس ایپ کے ذریعے بنائے گئے گوگل ڈاکیومنٹس و شیٹس (app-only drive.file) تک محفوظ رسائی کے لیے اپنے مالک اکاؤنٹ سے سائن ان کریں۔ ٹوکن صرف میموری میں رہتا ہے اور سائن آؤٹ پر ختم ہو جاتا ہے۔'
-            : 'Connect your authorized owner Google account for Google Calendar events, Google Tasks reminders, and creating app-only Google Docs & Sheets (drive.file). Access tokens stay strictly in memory and are cleared on sign-out.'}
+            : 'Step 2 (optional): Driver Dost sign-in was Step 1. This separate Google consent only lets Munshi use Calendar, Tasks and app-only Docs/Sheets (drive.file). You can skip it — Munshi still works. Tokens stay in memory and clear on sign-out.'}
         </p>
       </div>
       {authError && <p className="text-xs text-rose-600 font-medium">{authError}</p>}
