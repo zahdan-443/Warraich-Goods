@@ -381,29 +381,102 @@ service cloud.firestore {
                                  request.resource.data.legalHold is bool;
       }
 
-      // PR33: explicit per-collection matches for the sync engine's list
-      // queries. A recursive {subcollection=**} wildcard alone is fragile
-      // for getDocs() list evaluation; these simple uid checks (no email
-      // helper functions that can error) unambiguously allow the owner.
-      match /routesDocs/{docId} {
+      // PR34: explicit simple-uid matches for EVERY user sync
+      // subcollection (storageSync Docs mapping, legacy collections/
+      // tombstones, cashbook and khata mirrors) before the recursive
+      // wildcard. A recursive {subcollection=**} wildcard alone proved
+      // fragile for getDocs() list evaluation (routesDocs, then fuelDocs
+      // permission-denied live); these unambiguous uid checks allow only
+      // the signed-in owner of this userId. biltyAttachments is
+      // deliberately absent: its strict creator-only match above stands.
+      match /collections/{docId} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
-      match /tripsDocs/{docId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
-      }
-      match /vehiclesDocs/{docId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
-      }
-      match /driversDocs/{docId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
-      }
-      match /fuelDocs/{docId} {
+      match /collections/{docId}/{nested=**} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
       match /biltiesDocs/{docId} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
-      match /collections/{docId} {
+      match /biltiesDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /tripsDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /tripsDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /vehiclesDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /vehiclesDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /driversDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /driversDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /fuelDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /fuelDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /routesDocs/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /routesDocs/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /cashbookEntries/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /cashbookEntries/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataSettings/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataSettings/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataBills/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataBills/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataEmployees/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataEmployees/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataEmployeeEntries/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataEmployeeEntries/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataReceivingPoints/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataReceivingPoints/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataReceivingEntries/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataReceivingEntries/{docId}/{nested=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataDailyExpenses/{docId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /khataDailyExpenses/{docId}/{nested=**} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
 
