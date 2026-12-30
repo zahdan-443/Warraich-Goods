@@ -168,7 +168,7 @@ const FIELD_SPECS: Record<MunshiProposalType, FieldSpec[]> = {
     }
   ],
   branch_driver_upsert: [
-    { key: 'driverName', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام', required: true },
+    { key: 'driverName', labelEn: 'Driver Name', labelUr: 'ڈرائیور کا نام' },
     { key: 'driverPhone', labelEn: 'Mobile Number', labelUr: 'موبائل نمبر' },
     { key: 'gariNumber', labelEn: 'Vehicle No.', labelUr: 'گاڑی نمبر' },
     {
@@ -518,9 +518,17 @@ export const ConfirmationCard: React.FC<ConfirmationCardProps> = ({
             proposal.type === 'branch_order_upsert' ||
             proposal.type === 'party_contact_upsert') && (
             <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5 font-semibold">
-              {isUr
-                ? 'برانچ: وڑائچ گڈز ٹرانسپورٹ کمپنی (ہیڈ آفس)'
-                : 'Warraich Goods Transport Company (Head Office)'}
+              {proposal.type === 'branch_driver_upsert'
+                ? isUr
+                  ? 'رجسٹر: ہیڈ آفس · ڈرائیور اور گاڑی رجسٹر'
+                  : 'Register: Head Office · Driver & Gari Register'
+                : proposal.type === 'branch_order_upsert'
+                  ? isUr
+                    ? 'رجسٹر: ہیڈ آفس · آرڈر رجسٹر'
+                    : 'Register: Head Office · Order Register'
+                  : isUr
+                    ? 'رجسٹر: ہیڈ آفس · پارٹی رابطہ رجسٹر'
+                    : 'Register: Head Office · Party Contacts Register'}
             </p>
           )}
         </div>

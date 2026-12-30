@@ -69,7 +69,7 @@ function extractRouteCities(text: string): { origin: string; destination: string
 }
 
 function extractVehicleNo(text: string): string {
-  const m = text.match(/\b([A-Z]{2,4}[-\s]?\d{2,4})\b/);
+  const m = text.match(/\b([A-Z]{2,4}[-\s]?\d{2,4})\b/i);
   return m ? m[1].toUpperCase().replace(/\s+/g, '-') : '';
 }
 
@@ -104,25 +104,34 @@ function extractDueIso(text: string): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+const NAME_NOISE_RE = /^(?:کی|کا|کے|کو|سے|میں|پر|انٹری|اندراج|کریں|کرو|کرنا|شامل|درج|اپڈیٹ|تبدیل|بناؤ|بنائیں|محفوظ|لکھو|لکھ|نیا|نئی|نئے|پارٹی|گاہک|ڈرائیور|آرڈر|آڈر|ارڈر|بکنگ|گاڑی|ٹرک|رجسٹر|لسٹ|فون|نمبر|entry|new|add|create|make|save|log|update|edit|register|list|party|order|driver|vehicle|truck|contact|ki|ka|ke|ko|se|karo|karein|karna|naya|nayi|naye|shamil|darj|banao|likho|show|find|please|\s)+$/i;
+
+function cleanExtractedName(raw: string): string {
+  const cleaned = raw
+    .replace(/^(?:کی|کا|کے|انٹری|اندراج|نیا|نئی|نئے|نام|name)\s+/i, '')
+    .replace(/\s+(?:کی|کا|کے|انٹری|اندراج|کریں|کرو|کرنا|شامل|درج|entry|karo|karein|karna)$/i, '')
+    .trim();
+  if (!cleaned || cleaned.length < 2 || NAME_NOISE_RE.test(cleaned)) return '';
+  return cleaned;
+}
+
 function extractPartyName(text: string): string {
   const m = text.match(
-    /(?:party|customer|sender|client|for|ko|کو|پارٹی|گاہک)(?:\s+(?:contact|register|database|record|add|new|banao|bana|likho|شامل|نئی|بناؤ))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s&-]{1,30}?)(?=\s+(?:from|to|se|tak|تا|سے|phone|mobile|no|num|03|\+92|rs|pkr|rupees|kiraya|fare|freight|rate|ki|ka|ke|par|weight|kg|ton|tons|mann|bori|gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|order|add|banao|likho|karo|کر|شامل|بناؤ|$))/i
+    /(?:party|customer|sender|client|for|ko|کو|پارٹی|گاہک)(?:\s+(?:contact|register|database|record|add|new|entry|banao|bana|likho|shamil|darj|شامل|درج|نئی|نیا|نئے|انٹری|اندراج|بناؤ|کی|کا|کے))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s&-]{1,30}?)(?=\s+(?:from|to|se|tak|تا|سے|phone|mobile|no|num|03|\+92|rs|pkr|rupees|kiraya|fare|freight|rate|ki|ka|ke|کی|کا|کے|par|weight|kg|ton|tons|mann|bori|gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|order|add|entry|banao|likho|karo|karein|karna|کر|کریں|کرو|کرنا|شامل|درج|انٹری|اندراج|بناؤ|$))/i
   );
-  if (m) return m[1].trim();
+  if (m) return cleanExtractedName(m[1]);
   const rev = text.match(
-    /^([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s&-]{1,26}?)\s+(?:party|پارٹی|order|آرڈر)\b/i
+    /^([A-Za-z\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF\s&-]{1,26}?)\s+(?:party|پارٹی|order|آرڈر|آڈر|ارڈر)\b/i
   );
-  if (rev && !/^(new|add|create|make|save|log|update|naya|nayi|نیا|نئی|شو|show|list)$/i.test(rev[1].trim())) {
-    return rev[1].trim();
-  }
+  if (rev) return cleanExtractedName(rev[1]);
   return '';
 }
 
 function extractDriverName(text: string): string {
   const m = text.match(
-    /(?:driver|ڈرائیور)(?:\s+(?:register|name|add|new|naya|banao|likho|darj|شامل|نیا|نام))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:phone|mobile|no|num|number|03|\+92|gari|gadi|truck|vehicle|مزدا|شہزور|گاڑی|کی|کا|کے|سے|in|from|to|available|loaded|dispatched|status|feet|ft|ton|tons|mann|kg|add|save|karo|likho|شامل|درج|[A-Z]{2,4}[-\s]?\d{2,4}|$))/i
+    /(?:driver|ڈرائیور)(?:\s+(?:register|name|add|new|entry|naya|nayi|naye|banao|likho|darj|shamil|شامل|درج|نیا|نئی|نئے|نام|انٹری|اندراج|کی|کا|کے))*\s*[:=-]?\s*([A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF\s]{1,28}?)(?=\s+(?:phone|mobile|no|num|number|03|\+92|gari|gadi|truck|vehicle|مزدا|شہزور|گاڑی|کی|کا|کے|سے|in|from|to|available|loaded|dispatched|status|feet|ft|ton|tons|mann|kg|add|save|entry|karo|karein|karna|likho|کریں|کرو|کرنا|انٹری|اندراج|شامل|درج|[A-Z]{2,4}[-\s]?\d{2,4}|$))/i
   );
-  if (m) return m[1].trim();
+  if (m) return cleanExtractedName(m[1]);
   return '';
 }
 
@@ -295,7 +304,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   if (
     !isWritingOrAnalysis &&
     /(party|khata|balance|ledger|receivable|payable|udhar|unpaid bill|کھاتہ|بقایا|وصول|بل)/i.test(lower) &&
-    !/(add|new|log|paid|gave|got|receive|remind|reminder|yaad|alarm|task|todo|bilty|order|booking|note|lagao|banao|contact|register|database|directory|overdue|follow\s*up|last\s*freight|شامل|درج|دیا|لیا|یاد|کام|بلٹی|آرڈر|نوٹ|رابطہ|رجسٹر)/i.test(lower)
+    !/(add|new|entry|log|paid|gave|got|receive|remind|reminder|yaad|alarm|task|todo|bilty|order|booking|note|lagao|banao|contact|register|database|directory|overdue|follow\s*up|last\s*freight|شامل|درج|انٹری|اندراج|نیا|نئی|نئے|دیا|لیا|یاد|کام|بلٹی|آرڈر|آڈر|ارڈر|نوٹ|رابطہ|رجسٹر)/i.test(lower)
   ) {
     const khata = context.khataSummary;
     if (khata) {
@@ -424,8 +433,8 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   // 5. Freight rate estimation from past history
   if (
     /(rate|fare|freight|kiraya|کرایہ|ریٹ|estimate|kitna)/i.test(lower) &&
-    !/(bilty|بلٹی|order|booking|آرڈر)\s*(banao|create|make|بنائیں|بناؤ)/i.test(lower) &&
-    !/(banao|create|make)\s+.*(bilty|order|booking|بلٹی|آرڈر)/i.test(lower) &&
+    !/(bilty|بلٹی|order|booking|آرڈر|آڈر|ارڈر)\s*(banao|create|make|entry|انٹری|اندراج|بنائیں|بناؤ)/i.test(lower) &&
+    !/(banao|create|make|new|add|نیا|نئی|نئے)\s+.*(bilty|order|booking|بلٹی|آرڈر|آڈر|ارڈر)/i.test(lower) &&
     !/(notice|letter|circular|خط|نوٹس)/i.test(lower) &&
     !/(party\s*(contact|register|database|list|record|directory)|پارٹی\s*(رابطہ|رجسٹر|لسٹ|ریکارڈ))/i.test(lower)
   ) {
@@ -612,14 +621,18 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   const partyContactsSnap = context.partyContacts;
   const mentionsMiniMazda = /(mini\s*mazda|منی\s*مزدا|mazda\s*adda)/i.test(lower);
   const mentionsHeadOffice = /(head\s*office|warraich\s*goods|وڑائچ\s*گڈز|ہیڈ\s*آفس)/i.test(lower);
-  const isRegWrite = /(add|new|log|register|create|make|book|banao|bana|update|edit|delete|remove|change|mark|set|assign|save|likho|likh|darj|dakhil|pa\s*do|add\s*kar|shamil|شامل|درج|نیا|نئی|اپڈیٹ|تبدیل|لکھو|لکھ|محفوظ|بناؤ|بنائیں|حذف)/i.test(lower);
+  const isRegWrite = /(add|new|entry|log|register|create|make|book|banao|bana|update|edit|delete|remove|change|mark|set|assign|save|likho|likh|darj|dakhil|pa\s*do|add\s*kar|shamil|karo|karein|karna|naya|nayi|naye|شامل|درج|انٹری|اندراج|نیا|نئی|نئے|اپڈیٹ|تبدیل|لکھو|لکھ|محفوظ|بناؤ|بنائیں|حذف|کریں|کرو|کرنا)/i.test(lower);
   const isDeleteIntent = /(delete|remove|clear|hatado|hatao|mitao|حذف|ختم)/i.test(lower);
 
   const headBranchLabel = 'Warraich Goods Transport Company (Head Office)';
-  const mentionsDriverWord = /(driver|driver\s*register|available\s*driver|ڈرائیور|ڈرائیور\s*رجسٹر|dastiyab\s*gari|head\s*office\s*driver)/i.test(lower) ||
-    (mentionsHeadOffice && /(driver|gari|truck|ڈرائیور|گاڑی)/i.test(lower));
-  const mentionsOrderWord = /(order|order\s*register|booking|pending\s*order|active\s*order|delivered\s*order|آرڈر|آرڈر\s*رجسٹر|بکنگ|head\s*office\s*order)/i.test(lower) ||
-    (mentionsHeadOffice && /(order|آرڈر)/i.test(lower));
+  const isFuelOrMileage = /(fuel|diesel|petrol|cng|mileage|فیول|ڈیزل|پیٹرول|مائلیج)/i.test(lower);
+  const mentionsDriverWord =
+    /(driver|driver\s*register|available\s*driver|ڈرائیور|ڈرائیور\s*رجسٹر|dastiyab\s*gari|head\s*office\s*driver)/i.test(lower) ||
+    (!isFuelOrMileage &&
+      !/(expense|kharcha|خرچہ|bilty|بلٹی|order|booking|آرڈر|آڈر|ارڈر|بکنگ|party|customer|پارٹی|گاہک)/i.test(lower) &&
+      /(gari|gadi|truck|vehicle|گاڑی|ٹرک|گڈی)/i.test(lower));
+  const mentionsOrderWord = /(order|order\s*register|booking|pending\s*order|active\s*order|delivered\s*order|آرڈر|آڈر|ارڈر|بکنگ|head\s*office\s*order)/i.test(lower) ||
+    (mentionsHeadOffice && /(order|آرڈر|آڈر|ارڈر)/i.test(lower));
   const mentionsPartyContacts =
     /(party\s*contact|party\s*register|party\s*database|party\s*list|party\s*record|party\s*directory|پارٹی\s*رابطہ|پارٹی\s*رجسٹر|پارٹی\s*لسٹ|پارٹی\s*فون|پارٹی\s*ریکارڈ)/i.test(lower) ||
     (/(overdue|due\s*reminder|follow\s*up|order\s*reminder|no\s*order|last\s*freight|آخری\s*کرایہ|فالو\s*اپ|اوورڈیو)/i.test(lower) &&
@@ -627,7 +640,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   const mentionsPlainPartyWrite =
     /(party|customer|پارٹی|گاہک)/i.test(lower) &&
     isRegWrite &&
-    !/(gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|udhar|khata|کھاتہ|ledger|order|booking|آرڈر|بکنگ|bilty|بلٹی|reminder|remind|yaad|یاد|note|نوٹ|review|ریویو)/i.test(lower);
+    !/(gave|got|paid|received|diya|liya|دیا|لیا|وصول|ادائیگی|udhar|khata|کھاتہ|ledger|order|booking|آرڈر|آڈر|ارڈر|بکنگ|bilty|بلٹی|reminder|remind|yaad|یاد|note|نوٹ|review|ریویو)/i.test(lower);
 
   // 10a. Mini Mazda: block writes, allow READ-ONLY queries!
   if (mentionsMiniMazda && !isWritingOrAnalysis) {
@@ -877,9 +890,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
       id: makeProposalId(),
       type: 'branch_driver_upsert',
       title: matchedDriver
-        ? pick('Update Driver Register Entry', 'ڈرائیور رجسٹر اپڈیٹ کریں', 'Driver Register Update')
-        : pick('Add to Driver Register (Head Office)', 'ڈرائیور رجسٹر میں شامل کریں (ہیڈ آفس)', 'Add to Driver Register (Head Office)'),
-      summary: pick('Saves to Warraich Goods Head Office Driver Register.', 'وڑائچ گڈز ہیڈ آفس ڈرائیور رجسٹر میں محفوظ ہوگا۔', 'Warraich Goods Head Office Driver Register mein save hoga.'),
+        ? pick('Update Driver & Gari Register Entry', 'ڈرائیور اور گاڑی رجسٹر اپڈیٹ کریں', 'Driver & Gari Register Update')
+        : pick('Add to Driver & Gari Register (Head Office)', 'ڈرائیور اور گاڑی رجسٹر میں شامل کریں (ہیڈ آفس)', 'Add to Driver & Gari Register (Head Office)'),
+      summary: pick('Saves to Warraich Goods Head Office Driver & Gari Register.', 'وڑائچ گڈز ہیڈ آفس ڈرائیور اور گاڑی رجسٹر میں محفوظ ہوگا۔', 'Warraich Goods Head Office Driver & Gari Register mein save hoga.'),
       fields: {
         branchId: 'head',
         ...(matchedDriver ? { id: matchedDriver.id } : {}),
@@ -897,9 +910,9 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
     return {
       reply: pick(
-        `I drafted a Driver Register ${matchedDriver ? 'update' : 'entry'} for ${headBranchLabel}. Review and tap Confirm & Save.`,
-        'ڈرائیور رجسٹر (وڑائچ گڈز ہیڈ آفس) کے لیے کارڈ تیار ہے۔ تصدیق کر کے محفوظ کریں۔',
-        'Driver Register (Warraich Goods Head Office) ka card tayyar hai. Check kar ke save karein.'
+        `I drafted a Driver & Gari Register ${matchedDriver ? 'update' : 'entry'} for ${headBranchLabel}. Review and tap Confirm & Save.`,
+        'ڈرائیور اور گاڑی رجسٹر (وڑائچ گڈز ہیڈ آفس) کے لیے کارڈ تیار ہے۔ تفصیل بھر کر محفوظ کریں۔',
+        'Driver & Gari Register (Warraich Goods Head Office) ka card tayyar hai. Check kar ke save karein.'
       ),
       detectedLang: lang,
       proposals: [proposal],
@@ -1022,13 +1035,16 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
     };
   }
 
-  // Own-vehicle / fuel-log / mileage actions removed from Munshi (middleman broker model)
-  if (/(fuel\s*log|diesel\s*rate|petrol\s*rate|add\s+(?:new\s+)?vehicle|add\s+(?:new\s+)?truck|فیول\s*لاگ|نئی\s*گاڑی)/i.test(lower) && isRegWrite) {
+  // Fuel-log / mileage actions removed from Munshi (middleman broker model)
+  if (
+    /(fuel\s*log|diesel\s*rate|petrol\s*rate|mileage|فیول\s*(?:لاگ|انٹری|اندراج)|مائلیج)/i.test(lower) &&
+    isRegWrite
+  ) {
     return {
       reply: pick(
-        'Munshi is configured for your middleman/broker adda workflow (no own vehicles, mileage, or fuel-log cards). To record an external driver and truck, say **"Add driver [name] [phone] [truck no]"**.',
-        'منشی آپ کے بروکر/آڈہ کام کے لیے ترتیب دیا گیا ہے (ذاتی گاڑی، مائلیج یا فیول لاگ کارڈ ہٹا دیے گئے ہیں)۔ کسی ڈرائیور اور گاڑی کا اندراج کرنے کے لیے کہیں: **"نیا ڈرائیور [نام] [فون] [گاڑی نمبر]"**۔',
-        'Munshi broker/adda mode mein hai (own vehicle, mileage aur fuel-log cards hata diye gaye hain). External driver/gari add karne ke liye likhein: **"Add driver [naam] [phone] [gari no]"**.'
+        'Munshi is configured for your middleman/broker adda workflow (no fuel-log or mileage cards). To record an external driver and truck in your Head Office register, say **"Add driver [name] [phone] [truck no]"**.',
+        'منشی آپ کے بروکر/اڈہ کام کے لیے ترتیب دیا گیا ہے (فیول لاگ یا مائلیج کارڈ ہٹا دیے گئے ہیں)۔ ڈرائیور اور گاڑی رجسٹر میں اندراج کے لیے کہیں: **"نیا ڈرائیور [نام] [فون] [گاڑی نمبر]"**۔',
+        'Munshi broker/adda mode mein hai (fuel-log aur mileage cards hata diye gaye hain). Head Office Driver & Gari Register mein add karne ke liye likhein: **"Add driver [naam] [phone] [gari no]"**.'
       ),
       detectedLang: lang,
       proposals: [],
@@ -1088,7 +1104,7 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
   }
 
   // 13. Order creation fallback -> Head Office Order Register
-  if (/(order|booking|dispatch|load|آرڈر|بکنگ|لوڈ)/i.test(lower) && /(create|new|add|book|banao|bana|likho|دے|بنائیں|بناؤ|نیا)/i.test(lower)) {
+  if (/(order|booking|dispatch|load|آرڈر|آڈر|ارڈر|بکنگ|لوڈ)/i.test(lower) && isRegWrite) {
     const { origin, destination } = extractRouteCities(text);
     const proposal: MunshiActionProposal = {
       id: makeProposalId(),
@@ -1230,17 +1246,21 @@ export function runOfflineMunshiEngine(rawText: string, context: BuildContextInp
 
 
   // 16. Cross-App Offline Search across Fleet, Khata, Memory, Tasks, Notes & Website Cache
+  const SEARCH_STOP_WORDS = new Set([
+    'find', 'search', 'show', 'check', 'list', 'give', 'tell', 'what', 'where',
+    'kaha', 'hai', 'hain', 'dekho', 'batao', 'the', 'for', 'and', 'with', 'all', 'our', 'about',
+    'new', 'add', 'entry', 'create', 'make', 'please', 'ki', 'ka', 'ke', 'ko', 'se', 'mein', 'me',
+    'par', 'pe', 'ne', 'kiya', 'kar', 'karo', 'karein', 'karna', 'naya', 'nayi', 'naye',
+    'کی', 'کا', 'کے', 'میں', 'سے', 'کو', 'پر', 'نے', 'ہے', 'ہیں', 'تھا', 'تھی', 'تھے',
+    'ہو', 'ہوا', 'کریں', 'کرو', 'کرنا', 'کر', 'کرتے', 'دیں', 'دو', 'لیں', 'لو',
+    'نیا', 'نئی', 'نئے', 'انٹری', 'اندراج', 'شامل', 'درج', 'بتاؤ', 'دکھاؤ', 'چیک',
+    'میرا', 'میری', 'میرے', 'آپ', 'کیجیے', 'کروائیں', 'کیسے', 'کیا', 'کون', 'کہاں',
+    'یہ', 'وہ', 'اس', 'ان', 'اور', 'یا', 'بھی', 'ہی', 'تو', 'کوئی', 'سب'
+  ]);
   const tokens = lower
     .replace(/[^\w\u0600-\u06FF\s-]/g, ' ')
     .split(/\s+/)
-    .filter(
-      (w) =>
-        w.length >= 2 &&
-        ![
-          'find', 'search', 'show', 'check', 'list', 'give', 'tell', 'what', 'where',
-          'kaha', 'hai', 'hain', 'dekho', 'batao', 'the', 'for', 'and', 'with', 'all', 'our', 'about'
-        ].includes(w)
-    );
+    .filter((w) => w.length >= 2 && !SEARCH_STOP_WORDS.has(w));
 
   const isExplicitSearch = /(find|search|show|check|lookup|dhundo|dekho|تلاش|دکھاؤ|چیک)/i.test(lower);
 

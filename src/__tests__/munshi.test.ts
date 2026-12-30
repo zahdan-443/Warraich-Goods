@@ -227,8 +227,10 @@ describe('Munshi Creator-Only AI Assistant', () => {
     expect(fuelRes.confident).toBe(true);
 
     const vehRes = runOfflineMunshiEngine('Add new vehicle FSD-4455', ctx);
-    expect(vehRes.proposals).toHaveLength(0);
-    expect(vehRes.confident).toBe(true);
+    expect(vehRes.proposals).toHaveLength(1);
+    expect(vehRes.proposals[0].type).toBe('branch_driver_upsert');
+    expect(vehRes.proposals[0].fields.branchId).toBe('head');
+    expect(vehRes.proposals[0].fields.gariNumber).toBe('FSD-4455');
 
     const drvRes = runOfflineMunshiEngine('Add driver Imtiaz 03005556677', ctx);
     expect(drvRes.proposals).toHaveLength(1);
@@ -348,6 +350,64 @@ describe('Munshi Creator-Only AI Assistant', () => {
       { bilties: [], branchRegisters: { drivers: [], orders: [] } }
     );
     expect(noMatch).toEqual([]);
+  });
+
+  it('handles exact Urdu entry commands without matching stop-words inside city names like اکیانہ', () => {
+    const ctx = makeContext({
+      bilties: [
+        {
+          id: 99,
+          biltyNo: 'WG-7835',
+          vehicleNo: 'LHR-9999',
+          date: '2026-10-29',
+          driverName: 'Rao Haroon',
+          mobileNo: '03001112233',
+          sendingCity: 'ظفر چوک+ اکیانہ',
+          receivingCity: 'موہلنوال',
+          senderName: 'راؤ ہارون',
+          senderMobile: '03001112233',
+          receiverName: 'Test',
+          receiverMobile: '03001112233',
+          senderCnic: '',
+          qty: '10',
+          itemDescription: 'Cotton',
+          weight: '5 ton',
+          total: 26000,
+          advance: 0,
+          payable: 26000,
+          branchId: 'head'
+        }
+      ]
+    });
+
+    const pRes = runOfflineMunshiEngine('نئی پارٹی کی انٹری کریں', ctx);
+    expect(pRes.proposals).toHaveLength(1);
+    expect(pRes.proposals[0].type).toBe('party_contact_upsert');
+    expect(pRes.proposals[0].fields.branchId).toBe('head');
+    expect(pRes.proposals[0].fields.name).toBe('');
+
+    const oRes = runOfflineMunshiEngine('نئے آڈر کی انٹری کریں', ctx);
+    expect(oRes.proposals).toHaveLength(1);
+    expect(oRes.proposals[0].type).toBe('branch_order_upsert');
+    expect(oRes.proposals[0].fields.branchId).toBe('head');
+    expect(oRes.proposals[0].fields.customerName).toBe('');
+
+    const vRes = runOfflineMunshiEngine('نئی گاڑی کی انٹری کریں', ctx);
+    expect(vRes.proposals).toHaveLength(1);
+    expect(vRes.proposals[0].type).toBe('branch_driver_upsert');
+    expect(vRes.proposals[0].fields.branchId).toBe('head');
+    expect(vRes.proposals[0].fields.driverName).toBe('');
+    expect(vRes.proposals[0].fields.gariNumber).toBe('');
+    expect(vRes.reply).not.toContain('WG-7835');
+
+    const dRes = runOfflineMunshiEngine('نئے ڈرائیور کی انٹری کریں', ctx);
+    expect(dRes.proposals).toHaveLength(1);
+    expect(dRes.proposals[0].type).toBe('branch_driver_upsert');
+    expect(dRes.proposals[0].fields.driverName).toBe('');
+
+    // Ensure stop-word "کی" in a generic Urdu phrase never falsely matches "اکیانہ"
+    const stopRes = runOfflineMunshiEngine('آج کی صورتحال کیا ہے', ctx);
+    expect(stopRes.reply).not.toContain('WG-7835');
   });
 
   it('supports offline AI Memory save/recall, Khata summaries, and cached website Q&A', () => {
