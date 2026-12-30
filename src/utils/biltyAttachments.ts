@@ -68,6 +68,7 @@ export const ATTACHMENT_CLOUD_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GiB
 export const ATTACHMENT_QUOTA_WARN_70 = 0.7;
 export const ATTACHMENT_QUOTA_WARN_85 = 0.85;
 
+export const ATTACHMENT_AUTO_EXPIRE_ENABLED = false;
 export const ATTACHMENT_RETENTION_DAYS = 180;
 export const ATTACHMENT_EXPIRY_WARNING_DAYS = 7;
 export const LEGAL_HOLD_FAR_FUTURE_YEARS = 50;
@@ -215,7 +216,7 @@ export function computeAttachmentExpireAtMs(
   createdAtMs: number,
   legalHold: boolean
 ): number {
-  if (legalHold) {
+  if (!ATTACHMENT_AUTO_EXPIRE_ENABLED || legalHold) {
     return createdAtMs + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000;
   }
   return createdAtMs + ATTACHMENT_RETENTION_DAYS * 86_400_000;
@@ -1123,6 +1124,11 @@ export async function runDailyBiltyAttachmentCleanup(
   // Also ensure any pending attachment sync ops run before/during daily maintenance
   await flushBiltyAttachmentSyncQueue(uid).catch(() => {});
 
+  if (!ATTACHMENT_AUTO_EXPIRE_ENABLED) {
+    await idbOnlySet(lastRunKey, String(nowMs));
+    return { executed: false, deletedCount: 0, skippedHoldCount: 0 };
+  }
+
   const allLocal = await idbGetAllBiltyAttachments<BiltyAttachmentRecord>();
   let deletedCount = 0;
   let skippedHoldCount = 0;
@@ -1188,6 +1194,9 @@ export async function getExpiringBiltyAttachmentsSummary(
   withinDays = ATTACHMENT_EXPIRY_WARNING_DAYS,
   nowMs = Date.now()
 ): Promise<{ count: number; attachments: BiltyAttachmentRecord[] }> {
+  if (!ATTACHMENT_AUTO_EXPIRE_ENABLED) {
+    return { count: 0, attachments: [] };
+  }
   const all = await idbGetAllBiltyAttachments<BiltyAttachmentRecord>();
   const windowEndMs = nowMs + withinDays * 86_400_000;
   const expiring = all

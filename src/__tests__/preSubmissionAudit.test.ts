@@ -237,8 +237,7 @@ describe('Pre-Submission APK Audit & Security Hardening Suite', () => {
       expect(cardSrc).toContain('VERIFIED OFFICIAL DOCUMENT');
       expect(cardSrc).not.toContain('senderCnic');
       expect(cardSrc).not.toContain('payable');
-      expect(privacyHtml).toContain('6 months (180 days)');
-      expect(privacyHtml).toContain('Legal Hold');
+      expect(privacyHtml).toContain('retained until deleted manually');
     });
 
     it('removes Mini Mazda GitHub sync while keeping Mini Mazda active, syncs v1.3.6 version, and hardens store APK build scripts', () => {

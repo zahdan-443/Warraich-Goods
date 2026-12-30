@@ -2708,19 +2708,9 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[11px] text-slate-600 flex-1">
                         {isEnForm
-                          ? `Attachments are compressed (≤150KB target), stored privately in IndexedDB & owner cloud only, and auto-deleted after ${ATTACHMENT_RETENTION_DAYS} days unless Legal Hold is ON.`
-                          : `یہ دستاویزات خودکار کمپریس ہو کر صرف آپ کے نجی اکاؤنٹ میں الگ محفوظ ہوتی ہیں اور ${ATTACHMENT_RETENTION_DAYS} دن بعد خودکار حذف ہو جاتی ہیں (جب تک Legal Hold فعال نہ ہو)۔`}
+                          ? 'Attachments are compressed (≤150KB target), stored privately in IndexedDB & owner cloud only, and kept until you delete them manually.'
+                          : 'یہ دستاویزات خودکار کمپریس ہو کر صرف آپ کے نجی اکاؤنٹ میں الگ محفوظ ہوتی ہیں اور آپ کے دستی حذف کرنے تک محفوظ رہتی ہیں۔'}
                       </p>
-                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-800 cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={draftLegalHold}
-                          onChange={(e) => setDraftLegalHold(e.target.checked)}
-                          className="rounded accent-emerald-600"
-                        />
-                        <Lock className="w-3 h-3 text-emerald-700" />
-                        <span>{isEnForm ? 'Legal Hold' : 'قانونی تحفظ (Legal Hold)'}</span>
-                      </label>
                     </div>
 
                     {draftAttachmentError && (

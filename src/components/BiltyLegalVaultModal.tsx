@@ -377,8 +377,8 @@ export const BiltyLegalVaultModal: React.FC<BiltyLegalVaultModalProps> = ({
       await refreshVaultMetrics();
       setStatusMessage(
         nextHold
-          ? 'قانونی تحفظ (Legal Hold) فعال کر دیا گیا — خودکار حذف معطل ہے۔'
-          : `Legal Hold ہٹا دیا گیا — منسلکات ${ATTACHMENT_RETENTION_DAYS} دن بعد خودکار حذف ہوں گی۔`
+          ? 'قانونی تحفظ (Legal Hold) فعال کر دیا گیا۔'
+          : 'Legal Hold ہٹا دیا گیا — منسلکات آپ کے دستی حذف کرنے تک محفوظ رہیں گی۔'
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Legal Hold اپ ڈیٹ نہیں ہو سکا۔');
@@ -451,26 +451,12 @@ export const BiltyLegalVaultModal: React.FC<BiltyLegalVaultModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 font-medium">
-                Isolated IndexedDB &amp; Private Cloud Attachments (Auto-deleted after {ATTACHMENT_RETENTION_DAYS} days unless Legal Hold is ON)
+                Isolated IndexedDB &amp; Private Cloud Attachments (Kept until deleted manually or on account deletion)
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleLegalHold}
-              disabled={togglingHold}
-              className={`px-3 py-1.5 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                legalHold
-                  ? 'bg-emerald-500 text-white hover:bg-emerald-600'
-                  : 'bg-white/15 text-amber-200 hover:bg-white/25 border border-amber-400/40'
-              }`}
-              title="Toggle Legal Hold to exempt attachments from 6-month auto-deletion"
-            >
-              {legalHold ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-              <span>{legalHold ? 'Legal Hold: ON' : 'Legal Hold: OFF'}</span>
-            </button>
 
             <button
               type="button"
@@ -509,17 +495,6 @@ export const BiltyLegalVaultModal: React.FC<BiltyLegalVaultModalProps> = ({
             <span className="font-bold text-[11px] bg-white border border-blue-200 text-slate-800 px-2.5 py-0.5 rounded-full">
               شناختی کارڈ: {currentIdImageCount}/{DEFAULT_MAX_ID_IMAGES_PER_DOC}
             </span>
-            {legalHold ? (
-              <span className="font-bold text-[11px] bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                <Lock className="w-3 h-3" /> Legal Hold فعال (محفوظ)
-              </span>
-            ) : (
-              daysUntilExpiry !== null && (
-                <span className="font-bold text-[11px] bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {daysUntilExpiry} دن باقی (180-day TTL)
-                </span>
-              )
-            )}
             <span className="font-bold text-[11px] bg-blue-200/70 text-blue-900 px-2.5 py-0.5 rounded-full shrink-0">
               دستاویزات: {attachments.length}
             </span>

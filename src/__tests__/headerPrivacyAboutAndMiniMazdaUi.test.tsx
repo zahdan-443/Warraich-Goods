@@ -209,7 +209,7 @@ describe('Header Role Sync Status, Sidebar Cleanup, Full-Page Navigation & Mini 
     );
     expect(enHtml).toContain('Privacy Policy &amp; Data Security');
     expect(enHtml).toContain('Contact Us');
-    expect(enHtml).toContain('6 months (180 days)');
+    expect(enHtml).toContain('retained until deleted manually');
     expect(enHtml.toLowerCase()).toContain('bilty');
     expect(enHtml).not.toContain('9. Contact &amp; Support Details');
     expect(enHtml).not.toContain('0339-5370443');

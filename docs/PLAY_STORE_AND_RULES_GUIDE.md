@@ -14,7 +14,7 @@ Keep these aligned with `public/privacy.html` and in-app Privacy Policy:
 - **Data types collected (App Functionality / Account Management):**
   - **Personal info -> Name & Email address**: Collected, **Optional** (only upon Google Sign-In and branch staff authorization; salutation & display name stored for authorized branch access).
   - **Financial / Business logs -> Purchase / Ledger / Freight receipts**: Collected when signed in for Firebase cloud sync (Trips, Fleet, Personal Khata, and Branch Bilties/Adda Bills). Not shared with third parties.
-  - **Photos & Audio (App Functionality, Optional, Creator-Only)**: ID-card / document photos and short voice notes (`<= 600 KB`, `<= 90s`) optionally attached by the App Owner only. Stored isolated under `users/{creatorUid}/biltyAttachments` (excluded from public links, staff access, and cloud backups) and automatically deleted after **180 days (6 months)** unless marked Legal Hold.
+  - **Photos & Audio (App Functionality, Optional, Creator-Only)**: ID-card / document photos and short voice notes (`<= 600 KB`, `<= 90s`) optionally attached by the App Owner only. Stored isolated under `users/{creatorUid}/biltyAttachments` (excluded from public links, staff access, and cloud backups) and kept until manually deleted by the owner or upon account deletion.
   - **Approximate Location (3-decimal precision / ~110 m)**: Used on-demand for routing/weather/hazard reports; **ephemeral / not sold**, never tracked in background.
   - **App info & performance -> Crash logs**: **Optional / Disabled by default** (sent only if the user explicitly opts in via Settings).
 - **Data Sharing**: **No data is sold or shared with advertisers or third-party data brokers.**
@@ -37,17 +37,9 @@ Because multi-branch dispatch screens sit behind Google Sign-In + allowlisted br
 
 ---
 
-## 3. Spark Plan Firestore TTL Setup (`expireAt`)
+## 3. Firestore TTL Policy (Disabled by Owner Preference)
 
-Firestore **Time-to-Live (TTL)** works on the **Spark (free) tier** (TTL deletions count toward the free 20,000 deletes/day limit).
-
-1. Every attachment document in `users/{creatorUid}/biltyAttachments/{id}` stores `expireAt` as a native **Firestore `Timestamp`** (`createdAt + 180 days`, pushed `+50 years` when `legalHold: true`).
-2. In **Firebase Console -> Firestore Database -> Time-to-live (TTL)**:
-   - Click **Create policy**.
-   - **Collection group**: `biltyAttachments`
-   - **Timestamp field**: `expireAt`
-   - Click **Create**.
-3. Once active (may take up to 24 hours for GCP index build), Firestore deletes expired attachment documents automatically as a server-side safety net alongside the app's once-daily cleanup.
+Automatic 180-day expiry and auto-deletion for `biltyAttachments` are **disabled** (`ATTACHMENT_AUTO_EXPIRE_ENABLED = false`). You do **not** need to create a Firestore TTL policy in Google Cloud Console. Attachments stay stored until deleted manually by the owner (or upon account deletion). For backward compatibility with existing `firestore.rules`, new attachments continue storing `expireAtMs` / `expireAt` set +50 years in the future.
 
 ---
 

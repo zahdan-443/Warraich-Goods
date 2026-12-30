@@ -361,8 +361,8 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${id2.id}`)).toBeDefined();
     expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${docAtt.id}`)).toBeDefined();
 
-    // Verify expireAtMs = createdAtMs + 180 days
-    expect(id1.expireAtMs).toBe(1_700_000_000_000 + 180 * 86_400_000);
+    // Auto-expiry is disabled: expireAtMs is pushed +50 years (never auto-expires)
+    expect(id1.expireAtMs).toBe(1_700_000_000_000 + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000);
   });
 
   it('isolates single-attachment sync failures and retries safely without blocking other records', async () => {
@@ -396,14 +396,14 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${failingAtt.id}`)).toBeDefined();
   });
 
-  it('enforces 180-day auto-retention cleanup (with Legal Hold +50y exemption, 7-day warning + ZIP export, and cascade delete)', async () => {
+  it('disables automatic 180-day expiry cleanup (retains attachments until manual delete)', async () => {
     const baseMs = 1_700_000_000_000;
-    const biltyExpired = makeBilty({ id: 3001, biltyNo: 'WG-3001' });
+    const biltyOld = makeBilty({ id: 3001, biltyNo: 'WG-3001' });
     const biltyHold = makeBilty({ id: 3002, biltyNo: 'WG-3002', legalHold: true });
-    const biltyExpiringSoon = makeBilty({ id: 3003, biltyNo: 'WG-3003' });
-    setScopedItem('bilties', JSON.stringify([biltyExpired, biltyHold, biltyExpiringSoon]));
+    const biltyOther = makeBilty({ id: 3003, biltyNo: 'WG-3003' });
+    setScopedItem('bilties', JSON.stringify([biltyOld, biltyHold, biltyOther]));
 
-    const aExpired = await saveBiltyAttachment(biltyExpired, {
+    const aOld = await saveBiltyAttachment(biltyOld, {
       slot: 'driverCnic',
       kind: 'image',
       dataUrl: makeSmallJpegDataUrl(1024),
@@ -415,10 +415,9 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
       dataUrl: makeSmallJpegDataUrl(1024),
       createdAtMs: baseMs
     });
-    // Created 176 days before checkMs -> 4 days left (within 7-day warning banner!)
     const checkNowMs = baseMs + 185 * 86_400_000;
     const soonCreatedMs = checkNowMs - 176 * 86_400_000;
-    const aSoon = await saveBiltyAttachment(biltyExpiringSoon, {
+    const aOther = await saveBiltyAttachment(biltyOther, {
       slot: 'driverLicense',
       kind: 'image',
       dataUrl: makeSmallJpegDataUrl(1024),
@@ -426,41 +425,33 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     });
     await new Promise((r) => setTimeout(r, 20));
 
-    // Legal hold pushed expireAt +50 years
+    // All attachments stay far-future when auto-expiry is disabled
+    expect(aOld.expireAtMs).toBe(baseMs + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000);
     expect(aHold.expireAtMs).toBe(baseMs + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000);
 
-    // Toggle legal hold off -> resets expireAt back to +180 days, then back on
+    // Toggling legal hold off still keeps expireAt far in the future
     const unheld = await setBiltyLegalHold(biltyHold, false);
-    expect(unheld[0].expireAtMs).toBe(baseMs + 180 * 86_400_000);
-    const reheld = await setBiltyLegalHold(biltyHold, true);
-    expect(reheld[0].expireAtMs).toBe(baseMs + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000);
+    expect(unheld[0].expireAtMs).toBe(baseMs + LEGAL_HOLD_FAR_FUTURE_YEARS * 365 * 86_400_000);
     await new Promise((r) => setTimeout(r, 15));
 
-    // Run daily cleanup at baseMs + 185 days
+    // Daily cleanup never auto-deletes any attachment
     const cleanupRes = await runDailyBiltyAttachmentCleanup('uid_owner_test', { nowMs: checkNowMs });
-    expect(cleanupRes.executed).toBe(true);
-    expect(cleanupRes.deletedCount).toBe(1);
-    expect(cleanupRes.skippedHoldCount).toBe(1);
+    expect(cleanupRes.executed).toBe(false);
+    expect(cleanupRes.deletedCount).toBe(0);
 
-    // Expired doc deleted from BOTH IndexedDB & Firestore
-    expect((await getAttachmentsForBilty(biltyExpired)).length).toBe(0);
-    expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${aExpired.id}`)).toBeUndefined();
-
-    // Hold & soon-to-expire docs retained
+    // All attachments remain in IndexedDB & Firestore
+    expect((await getAttachmentsForBilty(biltyOld)).length).toBe(1);
+    expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${aOld.id}`)).toBeDefined();
     expect((await getAttachmentsForBilty(biltyHold)).length).toBe(1);
-    expect((await getAttachmentsForBilty(biltyExpiringSoon)).length).toBe(1);
+    expect((await getAttachmentsForBilty(biltyOther)).length).toBe(1);
 
-    // Daily throttle prevents re-running same day unless force: true
-    const secondRunSameDay = await runDailyBiltyAttachmentCleanup('uid_owner_test', { nowMs: checkNowMs + 60_000 });
-    expect(secondRunSameDay.executed).toBe(false);
-
-    // 7-day expiring summary finds aSoon
+    // No 7-day expiring summary warnings when auto-expiry is disabled
     const summary = await getExpiringBiltyAttachmentsSummary(7, checkNowMs);
-    expect(summary.count).toBe(1);
-    expect(summary.attachments[0].id).toBe(aSoon.id);
+    expect(summary.count).toBe(0);
+    expect(summary.attachments).toHaveLength(0);
 
-    // Export ZIP bundle succeeds
-    const zipRes = await exportAttachmentsZipBundle(summary.attachments);
+    // Export ZIP bundle succeeds with retained attachments
+    const zipRes = await exportAttachmentsZipBundle([aOther]);
     expect(zipRes.error).toBeUndefined();
     expect(zipRes.success).toBe(true);
     expect(zipRes.count).toBe(1);
@@ -468,9 +459,9 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     expect(mockState.sharedBlobs[0].size).toBeGreaterThan(50);
 
     // Cascade delete when deleting a bilty removes all its attachments in IDB & Firestore
-    await deleteAllAttachmentsForBilty(biltyExpiringSoon, 'uid_owner_test');
-    expect((await getAttachmentsForBilty(biltyExpiringSoon)).length).toBe(0);
-    expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${aSoon.id}`)).toBeUndefined();
+    await deleteAllAttachmentsForBilty(biltyOther, 'uid_owner_test');
+    expect((await getAttachmentsForBilty(biltyOther)).length).toBe(0);
+    expect(mockState.docs.get(`users/uid_owner_test/biltyAttachments/${aOther.id}`)).toBeUndefined();
   });
 
   it('migrates legacy BiltyRecord.legalVault idempotently without dropping >2 legacy photos and strips legacy fields from local, cloud docs & backup chunks', async () => {
@@ -567,11 +558,11 @@ describe('Bilty Attachment Isolation, Khata Tombstone Import & Hygiene Regressio
     const privacyModal = fs.readFileSync(path.join(rootDir, 'src/components/PrivacyPolicyModal.tsx'), 'utf8');
     const privacyView = fs.readFileSync(path.join(rootDir, 'src/components/views/PrivacyPolicyView.tsx'), 'utf8');
     expect(privacyHtml.toLowerCase()).toContain('bilty');
-    expect(privacyHtml).toMatch(/180\s*days|6\s*months/i);
+    expect(privacyHtml).toMatch(/deleted manually|account deletion/i);
     expect(privacyModal.toLowerCase()).toContain('bilty');
-    expect(privacyModal).toMatch(/180\s*days|6\s*months/i);
+    expect(privacyModal).toMatch(/deleted manually|account deletion/i);
     expect(privacyView.toLowerCase()).toContain('bilty');
-    expect(privacyView).toMatch(/180\s*days|6\s*months/i);
+    expect(privacyView).toMatch(/deleted manually|account deletion/i);
     expect(privacyView).toContain('onOpenContact');
     expect(privacyView).not.toContain('9. Contact & Support Details');
     expect(privacyView).not.toContain('9. رابطہ اور سپورٹ کی تفصیلات');
