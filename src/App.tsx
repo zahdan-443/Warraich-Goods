@@ -517,13 +517,15 @@ export default function App() {
   const [pendingGuestImport, setPendingGuestImport] = useState<GuestScopeSummary | null>(null);
 
   const triggerGuestSaveCheck = (action: () => void, description?: string) => {
+    // Save immediately in the current (guest) scope first. Executing a
+    // guest-era whole-collection action after sign-in could tombstone
+    // existing account records; guest import merge brings this record in.
+    action();
     if (!auth.currentUser && !userEmail) {
-      setPendingGuestSaveAction(() => action);
+      setPendingGuestSaveAction(null);
       if (description) setGuestSavePromptDesc(description);
       setShowGuestSaveModal(true);
-      return;
     }
-    action();
   };
 
   const activeTabRef = useRef<ActiveTab>(activeTab);

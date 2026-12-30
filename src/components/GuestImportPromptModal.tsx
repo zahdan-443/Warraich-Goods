@@ -23,6 +23,7 @@ export const GuestImportPromptModal: React.FC<GuestImportPromptModalProps> = ({
   onDiscard
 }) => {
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !summary || !summary.hasGuestData) return;
@@ -147,11 +148,11 @@ export const GuestImportPromptModal: React.FC<GuestImportPromptModalProps> = ({
           <button
             type="button"
             disabled={busy}
-            onClick={onDiscard}
+            onClick={() => { if (confirmDiscard) onDiscard(); else setConfirmDiscard(true); }}
             className="w-full min-h-[40px] py-2 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{isUrdu ? 'گیسٹ کاپیاں حذف کریں' : 'Discard Guest Copies'}</span>
+            <span>{confirmDiscard ? (isUrdu ? 'یقین ہے؟ گیسٹ ریکارڈ، کھاتہ سیٹنگ/پن اور نوٹیفکیشن ہمیشہ حذف ہوں گے' : 'Sure? Guest records, Khata settings/PIN and notifications will be permanently deleted') : (isUrdu ? 'گیسٹ کاپیاں حذف کریں' : 'Discard Guest Copies')}</span>
           </button>
         </div>
       </div>

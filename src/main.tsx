@@ -11,7 +11,9 @@ import { resolveStoredDarkMode, syncSystemBarsAppearance } from './utils/systemB
 initCrashReporting();
 
 if (typeof window !== 'undefined') {
-  syncSystemBarsAppearance(resolveStoredDarkMode());
+  const dark = resolveStoredDarkMode();
+  document.documentElement.classList.toggle('dark', dark);
+  syncSystemBarsAppearance(dark);
 }
 
 // Global safety handler for unhandled promise rejections and browser lifecycle events

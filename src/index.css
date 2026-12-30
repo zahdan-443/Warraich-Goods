@@ -964,3 +964,9 @@ img {
 
 
 
+
+/* UX contrast tokens (AA small text) */
+.text-\[\#7c7d67\]{color:#5d5e48 !important}
+.dark .dark\:text-slate-500{color:#94a3b8 !important}
+input::placeholder,textarea::placeholder{color:#6f705c !important;opacity:1}
+.dark input::placeholder,.dark textarea::placeholder{color:#94a3b8 !important}

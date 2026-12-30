@@ -47,7 +47,7 @@ export const FoundationPanels: React.FC<FoundationPanelsProps> = ({
     <div className="space-y-5">
       <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-100">
         {isUr
-          ? 'سڑک رنر کا کوڈ تیار ہے (NHMP، دن میں 3 بار PKT)۔ خودکار صرف مرج، Firebase رولز اور GitHub سیکرٹ کے بعد چلے گا — تب تک کوئی کام خود نہیں چل رہا۔ غیر یقینی صورت میں مسودہ منظوری ڈیسک میں آئے گا، اندازہ شائع نہیں ہوگا۔'
+          ? 'سڑک چیک خود دن میں 3 بار (PKT) چلتا ہے۔ غیر یقینی صورت میں مسودہ آپ کی منظوری کے لیے آئے گا — اندازہ کبھی شائع نہیں ہوگا۔ منظوری والے کام آپ کی اجازت کے بغیر نہیں بھیجے/شائع ہوتے۔'
           : 'Road check runs itself 3 times daily (PKT), keyless. Uncertain data becomes a draft for your approval — never a guessed closure. Yellow jobs never send/post without your approval; enabling a job only lets Munshi prepare work.'}
       </div>
 
@@ -65,11 +65,14 @@ export const FoundationPanels: React.FC<FoundationPanelsProps> = ({
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${permissionStyle[job.permission]}`}>{job.permission === 'green' ? (isUr ? 'خود چلے گا' : 'Runs alone') : job.permission === 'yellow' ? (isUr ? 'منظوری چاہیے' : 'Needs approval') : (isUr ? 'کبھی خود نہیں' : 'Never automatic')}</span>
             </div>
             <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 tabular-nums">
-              {isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT · {isUr ? 'اگلا' : 'Next'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)} · {isUr ? 'آخری' : 'Last run'}: {fmtPkt(job.lastRunAt)}
+              {job.id === 'job_road_conditions'
+                ? <>{isUr ? 'وقت' : 'Schedule'}: {job.schedulePkt.join(', ')} PKT · {isUr ? 'اگلا' : 'Next'}: {fmtPkt(nextMunshiJobRunPkt(job.schedulePkt) || undefined)}</>
+                : (isUr ? 'جب منشی کھلے / دستی — خودکار شیڈول نہیں' : 'When Munshi opens / manual — no automatic schedule')}
+              {' · '}{isUr ? 'آخری' : 'Last run'}: {fmtPkt(job.lastRunAt)}
             </div>
             <div className="text-[11px] text-[#7c7d67] dark:text-slate-400">
-              {isUr ? 'حالت' : 'Status'}: <span className="font-bold">{job.status}</span>
-              {' · '}{job.runnerReady ? (isUr ? 'رنر تیار' : 'Runner ready') : (isUr ? 'رنر ابھی نہیں' : 'No runner yet')}
+              {isUr ? 'حالت' : 'Status'}: <span className="font-bold">{job.enabled ? (isUr ? 'آن' : 'On') : (isUr ? 'بند' : 'Off')}</span>
+              {job.id === 'job_road_conditions' ? <> · {isUr ? 'خود چلتا ہے' : 'Runs itself'}</> : null}
               {' · '}{job.enabled ? (isUr ? 'فعال' : 'Enabled') : (isUr ? 'رکا ہوا' : 'Paused')}
               {job.lastResult ? <div className="mt-0.5">{isUr ? 'آخری نتیجہ' : 'Last result'}: {job.lastResult}</div> : null}
               {job.id === 'job_road_conditions' ? (

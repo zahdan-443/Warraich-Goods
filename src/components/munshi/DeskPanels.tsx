@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getPakistanDateKey } from '../../utils/dateUtils';
 import {
   Bell,
   Check,
@@ -124,7 +125,7 @@ export const DeskPanels: React.FC<DeskPanelsProps> = ({
   const [ordDest, setOrdDest] = useState('');
   const [ordGoods, setOrdGoods] = useState('');
   const [ordFare, setOrdFare] = useState('');
-  const [ordDate, setOrdDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [ordDate, setOrdDate] = useState(() => getPakistanDateKey());
 
   // Quick Task form state
   const [tskTitle, setTskTitle] = useState('');

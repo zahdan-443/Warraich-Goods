@@ -1691,7 +1691,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     <option value="en">English</option>
                   </select>
                   <span className={isOnline ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
-                    {voiceRouteLabel}{!isOnline ? (isUr ? ' · انٹرنیٹ بند' : ' · no internet') : ''}
+                    {routingMode === 'offline_only' || !isOnline ? (isUr ? 'آف لائن · مفت' : 'Offline · Free') : (webSearch || mapsMode || canvasMode || pendingAttachment) ? (isUr ? 'Gemini · کریڈٹ لگے گا' : 'Gemini · uses credit') : (isUr ? 'پہلے آف لائن · مفت، ضرورت پر Gemini' : 'Offline first · Free, Gemini only if needed')}
                   </span>
                   {listening && <span className="text-rose-600">{isUr ? 'سن رہا ہوں… ترمیم کر کے بھیجیں' : 'Listening… edit transcript, then send'}</span>}
                   {voiceDraftCount > 0 && <span className="text-[#6f705c] dark:text-slate-400">{voiceDraftCount} offline draft{voiceDraftCount > 1 ? 's' : ''} queued</span>}

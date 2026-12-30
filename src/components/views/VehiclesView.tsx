@@ -195,14 +195,11 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
               <button
                 type="button"
                 onClick={() => onAddVehicle({
-                  reg: 'LES-20-4124',
-                  model: 'Hino 500 FG 1628 (6-Wheeler)',
+                  reg: 'SAMPLE-0000',
+                  model: 'Sample Truck — delete or edit before use',
                   mileage: 4.2,
-                  owner: 'My Fleet',
+                  owner: 'Sample (demo)',
                   capacity: 16,
-                  regExpiry: '2026-10-25',
-                  routePermitExpiry: '2026-11-10',
-                  fitnessExpiry: '2026-10-15'
                 })}
                 className="px-4 py-2.5 bg-white border border-[#ecece0] hover:border-[#8b9d77] text-[#4a4a35] rounded-2xl text-xs font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
               >
