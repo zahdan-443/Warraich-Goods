@@ -233,15 +233,15 @@ describe('Strict Branch Isolation & Munshi Register Integration', () => {
 
     const readMmOnly = runOfflineMunshiEngine('show mini mazda drivers', baseCtx);
     expect(readMmOnly.proposals).toHaveLength(0);
-    expect(readMmOnly.reply).toContain('Warraich Goods Transport Company');
-    expect(readMmOnly.reply).not.toContain('Salman Mazda');
+    expect(readMmOnly.reply).toContain('Read-Only');
+    expect(readMmOnly.reply).toContain('Salman Mazda');
 
     const addDriverMm = runOfflineMunshiEngine(
       'add driver for Imran 03001234567 LHR-888 mini mazda',
       baseCtx
     );
     expect(addDriverMm.proposals).toHaveLength(0);
-    expect(addDriverMm.reply).toContain('Warraich Goods Transport Company');
+    expect(addDriverMm.reply.toLowerCase()).toContain('read-only');
 
     const updateOrderHo = runOfflineMunshiEngine(
       'update order status delivered Faisal Mills head office',

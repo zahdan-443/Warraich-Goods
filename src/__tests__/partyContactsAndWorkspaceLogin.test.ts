@@ -286,7 +286,10 @@ describe('Branch-Isolated Party Contacts Register', () => {
 
     const partyContacts = buildPartyContactsMunshiSnapshot();
     expect(partyContacts.head).toHaveLength(1);
-    expect(Object.keys(partyContacts)).toEqual(['head']);
+    expect(partyContacts.head[0].readOnly).toBe(false);
+    expect(partyContacts.miniMazda).toHaveLength(1);
+    expect(partyContacts.miniMazda?.[0].readOnly).toBe(true);
+    expect(Object.keys(partyContacts).sort()).toEqual(['head', 'miniMazda']);
 
     const buildInput = {
       uiLang: 'en' as const,
@@ -314,7 +317,7 @@ describe('Branch-Isolated Party Contacts Register', () => {
       buildInput
     );
     expect(mmRefusal.proposals).toHaveLength(0);
-    expect(mmRefusal.reply).toContain('Warraich Goods Transport Company');
+    expect(mmRefusal.reply.toLowerCase()).toContain('read-only');
 
     const addRes = runOfflineMunshiEngine(
       'Add party contact Ali Traders 03001234567 from Samundri to Lahore freight 25000',
