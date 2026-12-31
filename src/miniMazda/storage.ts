@@ -28,7 +28,10 @@ import {
 import { auth, db } from '../utils/firebase';
 import { safeStorage } from '../utils/storageCore';
 import { clearDriveAccessToken } from './driveAuth';
-import { IMPORTED_DRIVER_SHEET_ENTRIES } from './importedDriverSheets';
+import {
+  isUneditedImportedSeedDriver,
+  purgeUneditedImportedSeedDrivers,
+} from './importedDriverSheets';
 import { DEFAULT_BILTY_STATIONERY, DEFAULT_SETTINGS } from './i18n';
 import {
   AddaSettings,
@@ -300,30 +303,21 @@ export function mergeImportedDriverSheets(
   merged: DriverEntry[];
   addedCount: number;
 } {
+  // No bundled seed any more (Critical PII removal): never add records.
+  // Purge unedited legacy seeded copies; owner-edited/cloud records stay.
   const deletedSet = new Set(deletedIds);
-  const existingIds = new Set(existing.map((d) => d.id));
-  const additions = IMPORTED_DRIVER_SHEET_ENTRIES.filter(
-    (entry) => !existingIds.has(entry.id) && !deletedSet.has(entry.id)
+  const merged = purgeUneditedImportedSeedDrivers(existing).filter(
+    (d) => !deletedSet.has(d.id)
   );
-  if (additions.length === 0) {
-    return { merged: existing, addedCount: 0 };
-  }
-  return {
-    merged: [...existing, ...additions],
-    addedCount: additions.length,
-  };
+  return { merged, addedCount: 0 };
 }
 
 export function createEmptyDatabase(
   branchId: string = WARRAICH_MINI_MAZDA_BRANCH_ID,
   branch?: BranchConfig | null
 ): LedgerDatabase {
-  const tombstones = readMiniMazdaTombstones(branchId);
-  const deletedSet = new Set(tombstones.drivers);
-  const shouldSeedImported = !branch || branch.id === WARRAICH_MINI_MAZDA_BRANCH_ID || branch.addaFlavor === 'mini_mazda';
-  const initialDrivers = shouldSeedImported
-    ? IMPORTED_DRIVER_SHEET_ENTRIES.filter((d) => !deletedSet.has(d.id))
-    : [];
+  // Empty by design: drivers come only from the owner's cloud/local data.
+  const initialDrivers: DriverEntry[] = [];
 
   return {
     version: CURRENT_SCHEMA_VERSION,
@@ -357,17 +351,7 @@ export function hydrateNormalizedDatabase(
     ? raw.drivers.filter((d) => d && !d._deleted && !deletedDriverSet.has(d.id))
     : [];
 
-  const shouldSeedImported =
-    !branch ||
-    branch.id === WARRAICH_MINI_MAZDA_BRANCH_ID ||
-    branch.addaFlavor === 'mini_mazda';
-
-  const mergedDrivers =
-    shouldSeedImported &&
-    rawDrivers.length === 0 &&
-    (!raw.version || raw.version < CURRENT_SCHEMA_VERSION)
-      ? mergeImportedDriverSheets(rawDrivers, tombstones.drivers).merged
-      : rawDrivers;
+  const mergedDrivers = purgeUneditedImportedSeedDrivers(rawDrivers);
 
   const normalizedBilties: BiltyRecord[] = Array.isArray(raw.bilties)
     ? raw.bilties
@@ -816,10 +800,6 @@ function mergeRecordsLww<T extends { id: string; updatedAt?: number; _deleted?: 
   return Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
-const IMPORTED_SEED_UPDATED_AT = new Map<string, number>(
-  IMPORTED_DRIVER_SHEET_ENTRIES.map((d) => [d.id, d.updatedAt])
-);
-
 export async function syncMiniMazdaRecordToFirestore<
   T extends { id: string; updatedAt: number; _deleted?: boolean }
 >(branchId: string, collectionName: MiniMazdaCollectionName, item: T): Promise<boolean> {
@@ -1024,7 +1004,7 @@ export async function fetchMiniMazdaBranchFromFirestore(
           if (!item?.id || item._deleted || deletedSet.has(item.id)) continue;
           const isUneditedSeed =
             collectionName === 'miniMazdaDrivers' &&
-            IMPORTED_SEED_UPDATED_AT.get(item.id) === (item.updatedAt || 0);
+            isUneditedImportedSeedDriver({ id: item.id, updatedAt: item.updatedAt || 0 });
           if (isUneditedSeed) continue;
 
           const remoteItem = remoteById.get(item.id);
