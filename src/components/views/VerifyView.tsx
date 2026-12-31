@@ -50,45 +50,35 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
     const cleanLower = rawTerm.toLowerCase();
     const normalizedTerm = cleanLower.replace(/[^a-z0-9]/g, '');
 
-    // 1. New QR links carry an unguessable token; resolve it first.
+    // Phase 0b: public verification is token-only. QR links carry an
+    // unguessable token; a bilty number alone never resolves a remote
+    // record (the legacy enumerable collection is no longer read).
     if (isValidBiltyVerificationToken(token)) {
       try {
         const tokenSnap = await getDoc(doc(db, 'publicBiltyVerificationTokens', token.trim()));
         if (tokenSnap.exists() && tokenSnap.data()) {
           const data = tokenSnap.data();
-          setVerifiedBilty(extractPublicBiltyVerification({
-            biltyNo: data.biltyNo || rawTerm.toUpperCase(),
-            ...data
-          }));
-          setIsBiltyLoading(false);
-          return;
+          const docBiltyNo = String(data.biltyNo || '').trim().toUpperCase();
+          // A token must belong to the bilty number it was presented with.
+          if (!rawTerm || !docBiltyNo || docBiltyNo === rawTerm.toUpperCase()) {
+            setVerifiedBilty({
+              ...extractPublicBiltyVerification({
+                biltyNo: data.biltyNo || rawTerm.toUpperCase(),
+                ...data
+              }),
+              verificationToken: token.trim()
+            });
+            setIsBiltyLoading(false);
+            return;
+          }
         }
       } catch {
-        // Fall through to legacy lookup (rules may not be deployed yet).
-      }
-    } else if (rawTerm) {
-      // Legacy number-only lookup is kept for already-printed bilties, with
-      // client friction against enumeration: max 8 manual lookups / 10 min
-      // on this device. Direct QR/token links are not throttled.
-      try {
-        const KEY = 'wg_bilty_lookup_attempts_v1';
-        const now = Date.now();
-        const prior = JSON.parse(localStorage.getItem(KEY) || '[]') as number[];
-        const recent = prior.filter(t => typeof t === 'number' && now - t < 10 * 60 * 1000);
-        if (recent.length >= 8) {
-          setScanStatus(isUrdu
-            ? 'بہت زیادہ کوششیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں یا QR کوڈ اسکین کریں۔'
-            : 'Too many lookup attempts. Please wait a few minutes or scan the QR code on the bilty.');
-          setIsBiltyLoading(false);
-          return;
-        }
-        localStorage.setItem(KEY, JSON.stringify([...recent, now]));
-      } catch {
-        // Storage unavailable: do not block verification.
+        // Token lookup failed; fall through to the local-device check only.
       }
     }
 
-    // 2. Check local getStoredBilties (creator's device, offline capable)
+    // Local-device check (creator/staff device, offline capable). When a
+    // token was presented it must match the local record's token.
     const upper = rawTerm.toUpperCase().trim();
     const candidateKeys = buildBiltyVerificationCandidates(upper);
     const candidateLower = new Set(candidateKeys.map((k) => k.toLowerCase()));
@@ -96,6 +86,9 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
 
     const allBilties = getStoredBilties();
     const localMatch = allBilties.find((b) => {
+      if (isValidBiltyVerificationToken(token) && b.verificationToken !== token.trim()) {
+        return false;
+      }
       const bNo = String(b.biltyNo || '').toLowerCase().trim();
       const bId = String(b.id ?? '').toLowerCase();
       return (
@@ -108,38 +101,12 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
     });
 
     if (localMatch) {
-      setVerifiedBilty(extractPublicBiltyVerification(localMatch));
+      setVerifiedBilty({
+        ...extractPublicBiltyVerification(localMatch),
+        verificationToken: localMatch.verificationToken
+      });
       setIsBiltyLoading(false);
       return;
-    }
-
-    // 3. Fallback to public Firestore collection: publicBiltyVerifications/{BILTY_NO_UPPERCASE}
-    try {
-      if (db) {
-        let remoteDocData: any = null;
-        for (const docKey of candidateKeys) {
-          try {
-            const snap = await getDoc(doc(db, 'publicBiltyVerifications', docKey));
-            if (snap.exists() && snap.data()) {
-              remoteDocData = snap.data();
-              break;
-            }
-          } catch {
-            // Keep trying next candidate key
-          }
-        }
-
-        if (remoteDocData) {
-          setVerifiedBilty(extractPublicBiltyVerification({
-            biltyNo: remoteDocData.biltyNo || upper,
-            ...remoteDocData
-          }));
-          setIsBiltyLoading(false);
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn('Public cloud bilty verification lookup error:', err);
     }
 
     setVerifiedBilty(null);

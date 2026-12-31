@@ -44,7 +44,9 @@ export const BiltyVerificationCard: React.FC<BiltyVerificationCardProps> = ({
   const weightOrQty = String(bilty.weightOrQty || combinedWeightOrQty || '').trim() || '-';
   const vehicleNo = String(bilty.vehicleNo || '').trim() || '-';
 
-  const verificationUrl = getBiltyVerificationUrl(biltyNo);
+  // Phase 0b: share/copy links carry the verification token, never a
+  // number-only link.
+  const verificationUrl = getBiltyVerificationUrl({ biltyNo, verificationToken: bilty.verificationToken });
 
   const handleCopyLink = async () => {
     try {

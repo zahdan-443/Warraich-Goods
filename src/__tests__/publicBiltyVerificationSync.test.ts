@@ -60,7 +60,7 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
     });
   });
 
-  it('writes sanitized copy (+ branchId & biltyId for rules) to publicBiltyVerifications/{UPPERCASE_BILTY_NO} when saving', async () => {
+  it('Phase 0b: writes sanitized copy ONLY to publicBiltyVerificationTokens/{TOKEN}, never the enumerable legacy doc', async () => {
     const { extractPublicBiltyVerification, syncPublicBiltyVerification } = await import('../utils/storage');
 
     const bilty: BiltyRecord = {
@@ -88,7 +88,18 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
     const result = await syncPublicBiltyVerification(bilty);
     expect(result).toBe(true);
 
-    expect(mockDoc).toHaveBeenCalledWith(expect.anything(), 'publicBiltyVerifications', 'WGT-99214');
+    // Legacy record gains a token; only the token doc is written.
+    expect(bilty.verificationToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+    expect(mockDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      'publicBiltyVerificationTokens',
+      bilty.verificationToken
+    );
+    expect(mockDoc).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'publicBiltyVerifications',
+      expect.anything()
+    );
     expect(mockSetDoc).toHaveBeenCalledTimes(1);
 
     const writtenPayload = mockSetDoc.mock.calls[0]?.[1];
@@ -129,7 +140,7 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
   });
 
   it('updates sanitized copy when bilty changes and deletes it when bilty is deleted via saveStoredBilties', async () => {
-    const { saveStoredBilties } = await import('../utils/storage');
+    const { saveStoredBilties, getStoredBilties } = await import('../utils/storage');
 
     const initial: BiltyRecord = {
       id: 202,
@@ -156,8 +167,10 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
     saveStoredBilties([initial]);
     await new Promise((r) => setTimeout(r, 10));
 
+    const token = getStoredBilties()[0]?.verificationToken;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(mockSetDoc).toHaveBeenCalledWith(
-      { path: 'publicBiltyVerifications/WGT-99214' },
+      { path: `publicBiltyVerificationTokens/${token}` },
       expect.objectContaining({
         biltyNo: 'WGT-99214',
         destination: 'Multan',
@@ -169,13 +182,14 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
 
     const edited: BiltyRecord = {
       ...initial,
+      verificationToken: token,
       receivingCity: 'Islamabad'
     };
     saveStoredBilties([edited]);
     await new Promise((r) => setTimeout(r, 10));
 
     expect(mockSetDoc).toHaveBeenCalledWith(
-      { path: 'publicBiltyVerifications/WGT-99214' },
+      { path: `publicBiltyVerificationTokens/${token}` },
       expect.objectContaining({
         biltyNo: 'WGT-99214',
         destination: 'Islamabad',
@@ -188,9 +202,37 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
     saveStoredBilties([]);
     await new Promise((r) => setTimeout(r, 10));
 
+    // Phase 0b: deleting the bilty deletes BOTH legacy and token docs.
     expect(mockDeleteDoc).toHaveBeenCalledWith({
       path: 'publicBiltyVerifications/WGT-99214'
     });
+    expect(mockDeleteDoc).toHaveBeenCalledWith({
+      path: `publicBiltyVerificationTokens/${token}`
+    });
+  });
+
+  it('Phase 0b: token-write failure is surfaced and queued, not swallowed', async () => {
+    const { syncPublicBiltyVerification, getStoredOfflineQueue } = await import('../utils/storage');
+    mockSetDoc.mockRejectedValueOnce(new Error('network unavailable'));
+    const bilty = {
+      id: 303,
+      biltyNo: 'WGT-30303',
+      verificationToken: 'test-token-1234567890abcd',
+      date: '2026-11-13',
+      sendingCity: 'Lahore',
+      receivingCity: 'Karachi',
+      itemDescription: 'Rice',
+      qty: '10',
+      weight: '100 kg',
+      vehicleNo: 'LES-1'
+    } as BiltyRecord;
+    const ok = await syncPublicBiltyVerification(bilty);
+    expect(ok).toBe(false);
+    expect(
+      getStoredOfflineQueue().some(
+        (q) => q.type === 'public_bilty' && q.data?.biltyNo === 'WGT-30303'
+      )
+    ).toBe(true);
   });
 
   it('deletes public verification doc and clears pending offline queue items in deletePublicBiltyVerification', async () => {
@@ -208,10 +250,13 @@ describe('Public Bilty Verification Lifecycle (Create, Update, Delete)', () => {
     });
     expect(getStoredOfflineQueue().some((q) => q.data?.biltyNo === 'WGT-99214')).toBe(true);
 
-    const ok = await deletePublicBiltyVerification('wgt-99214');
+    const ok = await deletePublicBiltyVerification('wgt-99214', 'test-token-1234567890abcd');
     expect(ok).toBe(true);
     expect(mockDeleteDoc).toHaveBeenCalledWith({
       path: 'publicBiltyVerifications/WGT-99214'
+    });
+    expect(mockDeleteDoc).toHaveBeenCalledWith({
+      path: 'publicBiltyVerificationTokens/test-token-1234567890abcd'
     });
     expect(getStoredOfflineQueue().some((q) => q.data?.biltyNo === 'WGT-99214')).toBe(false);
   });

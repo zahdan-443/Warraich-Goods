@@ -37,7 +37,11 @@ import {
   Unsubscribe
 } from 'firebase/firestore';
 import { getScopedStorageKey } from './calculator';
-import { isValidBiltyVerificationToken } from './biltyHelpers';
+import {
+  ensureBiltyVerificationToken,
+  generateBiltyVerificationToken,
+  isValidBiltyVerificationToken
+} from './biltyHelpers';
 import {
   DEFAULT_AUTHORIZED_EMAILS,
   DEFAULT_HEAD_OFFICE_BRANCH_ID,
@@ -935,7 +939,10 @@ interface PerDocWriteOptions {
 function stableEntityDigest(item: Record<string, unknown>): string {
   const clone: Record<string, unknown> = {};
   for (const k of Object.keys(item).sort()) {
-    if (k === '_deleted' || k === 'deletedAt' || k === 'serverUpdatedAt') continue;
+    // verificationToken is excluded: a token-only difference must not
+    // force a bilty-doc update (create-only staff cannot update others'
+    // bilties); the token doc itself is synced via the public digest.
+    if (k === '_deleted' || k === 'deletedAt' || k === 'serverUpdatedAt' || k === 'verificationToken') continue;
     clone[k] = item[k];
   }
   return JSON.stringify(clone);
@@ -1299,8 +1306,12 @@ export function extractPublicBiltyVerification(
 }
 
 /**
- * Builds the Firestore payload for `publicBiltyVerifications/{BILTY_NO}` attaching `branchId`
- * (and optional `biltyId`) required by Firestore rules for branch-authorized writes, without PII.
+ * Builds the Firestore payload for the token-keyed public verification doc
+ * `publicBiltyVerificationTokens/{TOKEN}` attaching `branchId` (and optional
+ * `biltyId`) required by Firestore rules for branch-authorized writes,
+ * without PII. Phase 0b: a legacy record without a token gets one generated
+ * and assigned back onto the record so its QR link and the token document
+ * always agree; the token itself is stripped before the document write.
  */
 export function buildPublicBiltyCloudPayload(
   bilty: Partial<BiltyRecord> & Record<string, unknown>
@@ -1319,6 +1330,7 @@ export function buildPublicBiltyCloudPayload(
   } else if (bilty.biltyId !== undefined && bilty.biltyId !== null && String(bilty.biltyId) !== '') {
     payload.biltyId = bilty.biltyId as number | string;
   }
+  ensureBiltyVerificationToken(bilty as Partial<BiltyRecord>);
   if (isValidBiltyVerificationToken(bilty.verificationToken as string | undefined)) {
     payload.verificationToken = String(bilty.verificationToken).trim();
   }
@@ -1326,37 +1338,78 @@ export function buildPublicBiltyCloudPayload(
 }
 
 /**
- * Writes public verification docs (Phase 3a):
- * - legacy `publicBiltyVerifications/{BILTY_NO}` (kept so already-printed
- *   QR codes and the current website verifier keep working), and
- * - `publicBiltyVerificationTokens/{TOKEN}` for new unguessable QR links.
- * The token itself is never stored inside either document.
+ * Writes the public verification doc (Phase 0b, token-only):
+ * - ONLY `publicBiltyVerificationTokens/{TOKEN}` is written. The legacy
+ *   enumerable `publicBiltyVerifications/{BILTY_NO}` doc is no longer
+ *   written or read; existing legacy docs are removed by the delete paths
+ *   and are no longer publicly readable under the updated rules.
+ * - The token itself is never stored inside the document.
+ * - A missing/invalid token or a failed token write THROWS: callers queue
+ *   the action for retry and must not mark the bilty's public digest as
+ *   synced, so a QR code is only ever "active" after this write succeeds
+ *   (or a queued retry of it does).
  */
 export async function writePublicBiltyVerificationDocs(
   safeData: PublicBiltyVerification
 ): Promise<void> {
-  const { verificationToken, ...legacyPayload } = safeData;
+  const { verificationToken, ...tokenPayload } = safeData;
+  if (!isValidBiltyVerificationToken(verificationToken)) {
+    const path = 'publicBiltyVerificationTokens/{missing-token}';
+    throw new SyncPathError(
+      `Missing verification token for bilty ${safeData.biltyNo}; public verification not published`,
+      path,
+      'missing-verification-token'
+    );
+  }
+  const token = verificationToken!.trim();
   try {
     await withTimeout(
-      setDoc(doc(db, 'publicBiltyVerifications', safeData.biltyNo), legacyPayload),
+      setDoc(doc(db, 'publicBiltyVerificationTokens', token), tokenPayload),
       8000
     );
   } catch (pubErr) {
     if (isPermissionDeniedError(pubErr)) {
-      const path = `publicBiltyVerifications/${safeData.biltyNo}`;
+      const path = `publicBiltyVerificationTokens/${token}`;
       throw new SyncPathError(`Permission denied at ${path}`, path, 'permission-denied');
     }
     throw pubErr;
   }
-  if (isValidBiltyVerificationToken(verificationToken)) {
-    await withTimeout(
-      setDoc(doc(db, 'publicBiltyVerificationTokens', verificationToken!.trim()), legacyPayload),
-      8000
-    ).catch(() => {
-      // Token doc is additive; legacy verification must not fail because of it
-      // (e.g. rules not yet deployed). It retries on the next sync.
+}
+
+/**
+ * Atomically deletes every public verification record for a bilty: the
+ * legacy number-keyed doc (both raw and alphanumeric-clean ids) AND the
+ * token doc, in one batch where possible. Failures throw so callers queue
+ * a retry instead of leaving a deleted bilty verifiable via its token.
+ */
+export async function deletePublicBiltyVerificationDocs(
+  normalizedNo: string,
+  verificationToken?: string
+): Promise<void> {
+  const ops: BatchWriteOp[] = [
+    {
+      type: 'delete',
+      ref: doc(db, 'publicBiltyVerifications', normalizedNo),
+      path: `publicBiltyVerifications/${normalizedNo}`
+    }
+  ];
+  const cleanId = normalizedNo.replace(/[^A-Z0-9]/g, '');
+  if (cleanId && cleanId !== normalizedNo) {
+    ops.push({
+      type: 'delete',
+      ref: doc(db, 'publicBiltyVerifications', cleanId),
+      path: `publicBiltyVerifications/${cleanId}`
     });
   }
+  if (isValidBiltyVerificationToken(verificationToken)) {
+    const token = verificationToken!.trim();
+    ops.push({
+      type: 'delete',
+      ref: doc(db, 'publicBiltyVerificationTokens', token),
+      path: `publicBiltyVerificationTokens/${token}`
+    });
+  }
+  await commitBatchOps(ops, 8000);
 }
 
 export async function syncPublicBiltyVerification(bilty: Partial<BiltyRecord>): Promise<boolean> {
@@ -1384,6 +1437,9 @@ export async function syncPublicBiltyVerification(bilty: Partial<BiltyRecord>): 
     await writePublicBiltyVerificationDocs(safeData);
     return true;
   } catch (err) {
+    // Phase 0b: token-write failure is surfaced (false + queued retry /
+    // digest left unsynced), never swallowed behind a legacy doc.
+    console.warn('[PublicBilty] Token verification write failed; will retry:', err);
     if (!isPermissionDeniedError(err)) {
       enqueueOfflineAction('public_bilty', safeData);
     }
@@ -1401,7 +1457,15 @@ export async function deletePublicBiltyVerification(biltyNo: string, verificatio
       if (item.type === 'public_bilty' || item.type === 'pod_confirmation') {
         const d = item.data && typeof item.data === 'object' ? (item.data as Record<string, unknown>) : null;
         const itemNo = d?.biltyNo ? String(d.biltyNo).trim().toUpperCase() : '';
-        return itemNo !== normalizedNo;
+        if (itemNo !== normalizedNo) return true;
+        // Phase 0b: when a specific (rotated-out) token is being deleted,
+        // only drop queued writes for THAT token — a queued write for the
+        // bilty's new token must survive.
+        if (isValidBiltyVerificationToken(verificationToken)) {
+          const itemToken = typeof d?.verificationToken === 'string' ? d.verificationToken.trim() : '';
+          return itemToken !== '' && itemToken !== verificationToken!.trim();
+        }
+        return false;
       }
       return true;
     });
@@ -1422,20 +1486,13 @@ export async function deletePublicBiltyVerification(biltyNo: string, verificatio
   }
 
   try {
-    const docRef = doc(db, 'publicBiltyVerifications', normalizedNo);
-    await withTimeout(deleteDoc(docRef), 8000);
-    const cleanId = normalizedNo.replace(/[^A-Z0-9]/g, '');
-    if (cleanId && cleanId !== normalizedNo) {
-      await withTimeout(deleteDoc(doc(db, 'publicBiltyVerifications', cleanId)), 4000).catch(() => {});
-    }
-    if (isValidBiltyVerificationToken(verificationToken)) {
-      await withTimeout(
-        deleteDoc(doc(db, 'publicBiltyVerificationTokens', verificationToken!.trim())),
-        4000
-      ).catch(() => {});
-    }
+    // Phase 0b: legacy + token docs deleted together; a token-delete
+    // failure is no longer swallowed (it re-queues below), so a deleted
+    // bilty does not stay verifiable through its old QR token.
+    await deletePublicBiltyVerificationDocs(normalizedNo, verificationToken);
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('[PublicBilty] Public verification delete failed; queued for retry:', err);
     enqueueOfflineAction('delete_public_bilty', { biltyNo: normalizedNo, verificationToken });
     return false;
   }
@@ -1523,15 +1580,15 @@ export async function processOfflineQueue(): Promise<{
       } else if (action.type === 'delete_public_bilty' && action.data?.biltyNo) {
         const normalizedNo = String(action.data.biltyNo).trim().toUpperCase();
         if (normalizedNo) {
-          const pubRef = doc(db, 'publicBiltyVerifications', normalizedNo);
-          await withTimeout(deleteDoc(pubRef), 8000);
+          // Phase 0b: legacy + token together; failure throws into the
+          // queue retry/blocked handling instead of being swallowed.
           const queuedToken = (action.data as Record<string, unknown>).verificationToken;
-          if (isValidBiltyVerificationToken(queuedToken as string | undefined)) {
-            await withTimeout(
-              deleteDoc(doc(db, 'publicBiltyVerificationTokens', String(queuedToken).trim())),
-              4000
-            ).catch(() => {});
-          }
+          await deletePublicBiltyVerificationDocs(
+            normalizedNo,
+            isValidBiltyVerificationToken(queuedToken as string | undefined)
+              ? String(queuedToken).trim()
+              : undefined
+          );
         }
         processedCount++;
         saveStoredOfflineQueue([...remainingQueue, ...queue.slice(idx + 1)]);
@@ -1718,6 +1775,25 @@ function getPublicBiltyDigestCache(uid: string): Record<string, string> {
 
 function savePublicBiltyDigestCache(uid: string, map: Record<string, string>): void {
   safeStorage.setItem(`wg_v3_pub_bilty_digest_${uid}`, JSON.stringify(map));
+}
+
+/**
+ * Phase 0b: the public-bilty digest serializes the full cloud payload
+ * INCLUDING the verification token, so a token-only change (rotation,
+ * legacy record gaining a token) re-syncs, and a tombstoned bilty's token
+ * can be recovered from its digest entry to delete the token doc too.
+ * Pre-0b digest entries have no token; those deletes remove the legacy
+ * doc only and the token doc is cleaned up on the next digest refresh.
+ */
+function verificationTokenFromDigestEntry(entry: string | undefined): string | undefined {
+  if (!entry) return undefined;
+  try {
+    const parsed = JSON.parse(entry) as Record<string, unknown>;
+    const token = typeof parsed?.verificationToken === 'string' ? parsed.verificationToken.trim() : '';
+    return isValidBiltyVerificationToken(token) ? token : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function getDeletedPublicBiltyCache(uid: string): Record<string, true> {
@@ -2041,13 +2117,16 @@ export async function autoReconcileAllLocalToCloud(
           for (const tombKey of Object.keys(mergedTombstones)) {
             const cleanNo = String(tombKey || '').trim().toUpperCase();
             if (cleanNo && !pubDeleted[cleanNo]) {
-              const delOk = await deletePublicBiltyVerification(cleanNo).catch(() => false);
+              // Phase 0b: recover the token from the digest so the token
+              // doc is deleted with the legacy doc.
+              const tombToken = verificationTokenFromDigestEntry(pubDigest[cleanNo]);
+              const delOk = await deletePublicBiltyVerification(cleanNo, tombToken).catch(() => false);
               if (delOk) {
                 pubDeleted[cleanNo] = true;
                 deletedDirty = true;
               }
             }
-            if (cleanNo && pubDigest[cleanNo]) {
+            if (cleanNo && pubDigest[cleanNo] && pubDeleted[cleanNo]) {
               delete pubDigest[cleanNo];
               digestDirty = true;
             }
@@ -2056,8 +2135,20 @@ export async function autoReconcileAllLocalToCloud(
           let highestBiltySeq = 1000;
           for (const b of mergedList) {
             if (b?.biltyNo) {
-              const safePublic = extractPublicBiltyVerification(b as Partial<BiltyRecord> & Record<string, unknown>);
+              // Phase 0b: digest the full payload incl. token (see
+              // verificationTokenFromDigestEntry). A token rotation also
+              // deletes the previous token doc.
+              const safePublic = buildPublicBiltyCloudPayload(b as Partial<BiltyRecord> & Record<string, unknown>);
               const serializedPub = JSON.stringify(safePublic);
+              const prevToken = verificationTokenFromDigestEntry(pubDigest[safePublic.biltyNo]);
+              if (
+                safePublic.biltyNo &&
+                prevToken &&
+                safePublic.verificationToken &&
+                prevToken !== safePublic.verificationToken
+              ) {
+                await deletePublicBiltyVerification(safePublic.biltyNo, prevToken).catch(() => false);
+              }
               if (safePublic.biltyNo) {
                 if (pubDeleted[safePublic.biltyNo]) {
                   delete pubDeleted[safePublic.biltyNo];
@@ -2080,6 +2171,9 @@ export async function autoReconcileAllLocalToCloud(
 
           if (digestDirty) savePublicBiltyDigestCache(uid, pubDigest);
           if (deletedDirty) saveDeletedPublicBiltyCache(uid, pubDeleted);
+          // Persist any verification tokens generated for legacy bilties
+          // during public sync so the stored record/QR token stays stable.
+          safeStorage.setItem(scopedKey, JSON.stringify(mergedList));
 
           // Clear uploaded public_bilty / delete_public_bilty entries from localStorage queue
           const afterPubQ = getStoredOfflineQueue();
@@ -2912,6 +3006,33 @@ export function getStoredBilties(): BiltyRecord[] {
 
 export function saveStoredBilties(bilties: BiltyRecord[]): void {
   const prevBilties = getStoredBilties();
+  // Phase 0b: new/changed bilties carry a verification token before they
+  // are stamped/synced/printed, so their QR link is always a token link.
+  // Unchanged legacy records are left alone here: stamping tokens onto
+  // other staff members' bilties would make create-only staff push
+  // updates they are not allowed to make. Their tokens are generated by
+  // the reconcile/public-sync path instead.
+  {
+    const prevById = new Map(prevBilties.map(b => [String(b.id), b]));
+    const bodyOf = (rec: Record<string, unknown>): string => {
+      const clone: Record<string, unknown> = {};
+      for (const k of Object.keys(rec).sort()) {
+        if (k === 'updatedAt' || k === 'serverUpdatedAt' || k === 'verificationToken') continue;
+        clone[k] = rec[k];
+      }
+      return JSON.stringify(clone);
+    };
+    for (const b of bilties) {
+      if (!b?.biltyNo) continue;
+      const prev = prevById.get(String(b.id));
+      if (!prev || bodyOf(prev as unknown as Record<string, unknown>) !== bodyOf(b as unknown as Record<string, unknown>)) {
+        if (!b.verificationToken && prev?.verificationToken) {
+          b.verificationToken = prev.verificationToken;
+        }
+        ensureBiltyVerificationToken(b);
+      }
+    }
+  }
   const nowIso = new Date().toISOString();
   const { stamped, changedKeys } = stampMutatedEntities(
     'bilties',
@@ -2937,12 +3058,17 @@ export function saveStoredBilties(bilties: BiltyRecord[]): void {
   }
   scheduleAmbientSync();
 
-  const prevPublicMap = new Map<string, string>();
+  // Phase 0b: compare public fields AND tokens, keeping each previous
+  // token so rotation/removal deletes the old token doc.
+  const prevPublicMap = new Map<string, { json: string; token?: string }>();
   for (const prev of prevBilties) {
     if (prev?.biltyNo) {
+      const prevToken = isValidBiltyVerificationToken(prev.verificationToken)
+        ? prev.verificationToken!.trim()
+        : undefined;
       const safePrev = extractPublicBiltyVerification(prev as Partial<BiltyRecord> & Record<string, unknown>);
       if (safePrev.biltyNo) {
-        prevPublicMap.set(safePrev.biltyNo, JSON.stringify(safePrev));
+        prevPublicMap.set(safePrev.biltyNo, { json: JSON.stringify(safePrev), token: prevToken });
       }
     }
   }
@@ -2955,16 +3081,27 @@ export function saveStoredBilties(bilties: BiltyRecord[]): void {
     if (!safeCurr.biltyNo) continue;
     currentBiltyNos.add(safeCurr.biltyNo);
 
-    const prevJson = prevPublicMap.get(safeCurr.biltyNo);
-    const currJson = JSON.stringify(safeCurr);
-    if (prevJson !== currJson) {
-      syncPublicBiltyVerification(typedB).catch(() => {});
+    const prevEntry = prevPublicMap.get(safeCurr.biltyNo);
+    const currToken = isValidBiltyVerificationToken(typedB.verificationToken)
+      ? typedB.verificationToken!.trim()
+      : undefined;
+    if (prevEntry?.token && currToken && prevEntry.token !== currToken) {
+      // Token rotated: retire the old token (and any legacy doc) first.
+      deletePublicBiltyVerification(safeCurr.biltyNo, prevEntry.token).catch(() => {});
+    }
+    // Sync when public fields changed or the token changed/was newly
+    // issued. Unchanged legacy records (no token either side) are left
+    // for the reconcile path, which generates and persists their token.
+    if (prevEntry?.json !== JSON.stringify(safeCurr) || prevEntry?.token !== currToken) {
+      if (currToken || prevEntry?.json !== JSON.stringify(safeCurr)) {
+        syncPublicBiltyVerification(typedB).catch(() => {});
+      }
     }
   }
 
-  for (const prevNo of prevPublicMap.keys()) {
+  for (const [prevNo, prevEntry] of prevPublicMap.entries()) {
     if (!currentBiltyNos.has(prevNo)) {
-      deletePublicBiltyVerification(prevNo).catch(() => {});
+      deletePublicBiltyVerification(prevNo, prevEntry.token).catch(() => {});
     }
   }
 
@@ -3000,10 +3137,14 @@ export function applyRestoredCollection(
     if (item.id !== undefined && item.id !== null && tombstones[String(item.id)]) {
       delete tombstones[String(item.id)];
     }
-    return {
+    const restored: Record<string, unknown> = {
       ...item,
       updatedAt: nowIso
     };
+    if (collName === 'bilties' && restored.biltyNo) {
+      ensureBiltyVerificationToken(restored as Partial<BiltyRecord>);
+    }
+    return restored;
   });
 
   saveTombstones(collName, tombstones, scope);
@@ -3035,6 +3176,11 @@ export function applyRestoredCollection(
     finalItems = Array.from(mergedMap.values());
   }
 
+  if (collName === 'bilties') {
+    for (const b of finalItems) {
+      if (b?.biltyNo) ensureBiltyVerificationToken(b as Partial<BiltyRecord>);
+    }
+  }
   setScopedItem(collName, JSON.stringify(finalItems));
   void syncToFirestore(collName, finalItems, deletedKeys);
 
@@ -3045,7 +3191,15 @@ export function applyRestoredCollection(
       }
     }
     for (const delKey of deletedKeys) {
-      void deletePublicBiltyVerification(delKey).catch(() => {});
+      // Phase 0b: delete the token doc too, using the pre-restore record.
+      const prevItem = prevItems.find(
+        p => String(p?.biltyNo || '').trim().toUpperCase() === String(delKey).trim().toUpperCase()
+      );
+      const prevToken =
+        prevItem && isValidBiltyVerificationToken(prevItem.verificationToken as string | undefined)
+          ? String(prevItem.verificationToken).trim()
+          : undefined;
+      void deletePublicBiltyVerification(delKey, prevToken).catch(() => {});
       if (mode === 'overwrite') {
         void deleteAllAttachmentsForBilty(delKey);
       }
@@ -3079,6 +3233,7 @@ export async function confirmBiltyDelivery(
     receivedBy: trimmedName,
     updatedAt: confirmedAt
   };
+  ensureBiltyVerificationToken(updatedBilty);
 
   try {
     const stored = getStoredBilties();
@@ -3087,6 +3242,7 @@ export async function confirmBiltyDelivery(
       if (String(b.biltyNo).trim().toUpperCase() === cleanBiltyNo || String(b.id) === String(bilty.id)) {
         return {
           ...b,
+          verificationToken: b.verificationToken || updatedBilty.verificationToken,
           podConfirmation,
           isDelivered: true,
           receivedBy: trimmedName,
@@ -3545,12 +3701,19 @@ export async function checkBiltyNoConflict(
   const isOnline = typeof navigator === 'undefined' || navigator.onLine;
   if (isOnline && db && auth.currentUser) {
     try {
-      const snap = await withTimeout(getDoc(doc(db, 'publicBiltyVerifications', normalized)), 2500);
-      if (snap && snap.exists()) {
+      // Phase 0b: check the branch-scoped bilty doc (staff-readable only),
+      // never the legacy enumerable public verification doc.
+      const branchId = getActiveBranchId() || DEFAULT_HEAD_OFFICE_BRANCH_ID;
+      const canonicalBranchId = branchId === 'samundri' ? DEFAULT_HEAD_OFFICE_BRANCH_ID : branchId;
+      const snap = await withTimeout(
+        getDoc(doc(db, 'branches', canonicalBranchId, 'bilties', toSafeFirestoreDocId(normalized))),
+        2500
+      );
+      if (snap && snap.exists() && snap.data()?._deleted !== true) {
         return { conflict: true, source: 'cloud' };
       }
     } catch {
-      // Fail open offline/timeout
+      // Fail open offline/timeout/no branch read permission
     }
   }
   return { conflict: false };
@@ -3646,6 +3809,9 @@ export async function resolveBiltyNumberConflict(
     const next: BiltyRecord = {
       ...b,
       biltyNo: freshNo,
+      // Phase 0b: renumbering rotates the verification token;
+      // saveStoredBilties deletes the old number's legacy+token docs.
+      verificationToken: generateBiltyVerificationToken(),
       updatedAt: nowIso
     };
     delete next.numberConflict;

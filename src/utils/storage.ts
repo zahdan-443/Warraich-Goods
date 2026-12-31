@@ -29,6 +29,7 @@ import {
 } from './calculator';
 import { DEFAULT_AUTHORIZED_EMAILS, OWNER_EMAIL, isOwnerEmail, normalizeEmail } from './authUtils';
 import { getPakistanDateKey } from './dateUtils';
+import { ensureBiltyVerificationToken } from './biltyHelpers';
 import { shareOrDownloadText } from './nativeExport';
 import { savePreRestoreSnapshotIdbOnly } from './persistentStorage';
 import {
@@ -249,11 +250,26 @@ export async function publishExistingBiltiesToPublicVerifications(): Promise<{
   let publishedCount = 0;
   const errors: string[] = [];
 
-  for (const b of bilties) {
+  // Phase 0b: persist verification tokens first so published token docs
+  // match the stored records/QR codes.
+  if (bilties.some(b => b.biltyNo && !b.verificationToken)) {
+    for (const b of bilties) {
+      if (b.biltyNo) ensureBiltyVerificationToken(b);
+    }
+    saveStoredBilties(bilties);
+  }
+  const stored = getStoredBilties();
+
+  for (const b of stored) {
     if (b.biltyNo) {
       try {
         const success = await syncPublicBiltyVerification(b);
-        if (success) publishedCount++;
+        if (success) {
+          publishedCount++;
+        } else {
+          // Token-write failure is surfaced, not counted as published.
+          errors.push(`Bilty ${b.biltyNo}: public verification token write did not succeed (queued for retry)`);
+        }
       } catch (err: unknown) {
         errors.push(`Bilty ${b.biltyNo}: ${err instanceof Error ? err.message : String(err)}`);
       }
