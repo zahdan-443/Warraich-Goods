@@ -80,9 +80,11 @@ check('Rule version is v2 with global default-deny catch-all', () => {
   assert.ok(catchAll.includes('allow read, write: if false;'));
 });
 
-check('#23 publicBiltyVerifications allows single get publicly, restricts list to owner, and validates branchId on writes', () => {
+check('Phase 0b publicBiltyVerifications legacy get is NOT public (token-only verification), list owner-only, branchId validated on writes', () => {
   const block = extractBlock('match /publicBiltyVerifications/{docId}');
-  assert.ok(block.includes('allow get: if true;'));
+  assert.ok(!block.includes('allow get: if true;'));
+  assert.ok(block.includes('allow get: if isOwner()'));
+  assert.ok(block.includes('hasBranchBiltyRead(resource.data.branchId)'));
   assert.ok(block.includes('allow list: if isOwner();'));
   assert.ok(!block.includes('allow read: if true;'));
   assert.ok(block.includes('docId == docId.upper()'));
@@ -142,7 +144,10 @@ check('signedInDirectory and userBranchAccess are deleted; members subcollection
   assert.ok(cgMembers.includes('resource.data.email.lower() == callerEmailLower()'));
 
   const cgEntries = extractBlock('match /{path=**}/entries/{entryId}');
-  assert.ok(cgEntries.includes('isSignedIn() && resource.data.ownerUid == request.auth.uid'));
+  assert.ok(cgEntries.includes('resource.data.ownerUid == request.auth.uid'));
+  assert.ok(cgEntries.includes("path[0] == 'users'"));
+  assert.ok(cgEntries.includes('path[1] == request.auth.uid'));
+  assert.ok(cgEntries.includes("path[2] == 'ledgerAccounts'"));
 
   const branchBlock = extractBlock('match /branches/{branchId}');
   assert.ok(branchBlock.includes("allow read: if isOwner() || (isActiveBranchMember(branchId) && (!('active' in resource.data) || resource.data.active != false));"));
@@ -188,7 +193,10 @@ check('Phase 3a: Creator has no cross-user personal-data read (users/usersData/e
   assert.ok(!rulesSrc.includes('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);'));
   assert.ok(!rulesSrc.includes('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);'));
   const entries = extractBlock('match /{path=**}/entries/{entryId}');
-  assert.ok(entries.includes('allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;'));
+  assert.ok(entries.includes('allow read: if isSignedIn() &&'));
+  assert.ok(entries.includes('resource.data.ownerUid == request.auth.uid &&'));
+  assert.ok(entries.includes('path[1] == request.auth.uid'));
+  assert.ok(!entries.includes('isOwner()'));
   const usersData = extractBlock('match /usersData/{userId}');
   assert.ok(usersData.includes('isOwner() && userId.lower() == callerEmailLower()'));
 });
