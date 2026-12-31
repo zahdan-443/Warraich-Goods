@@ -72,6 +72,7 @@ import { BackupRestoreConfirmModal } from './BackupRestoreConfirmModal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { OwnerBranchesPanel } from './OwnerBranchesPanel';
 import { SyncTruthLine } from './SyncStatusBadge';
+import { useMobileKeyboardFlow } from '../utils/mobileKeyboardNav';
 
 interface ManageBiltyAccessModalProps {
   isOpen: boolean;
@@ -99,6 +100,8 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
   onBranchesUpdated
 }) => {
   const isOwner = Boolean(isVerifiedOwner && isOwnerEmail(currentUserEmail));
+  const panelRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(panelRef, isOpen);
 
   const [activeTab, setActiveTab] = useState<PanelTab>('reports');
 
@@ -434,7 +437,10 @@ export const ManageBiltyAccessModal: React.FC<ManageBiltyAccessModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-[32px] sm:rounded-[36px] max-w-3xl w-full p-4 sm:p-7 shadow-2xl border border-[#ecece0] dark:border-slate-700 max-h-[92vh] flex flex-col space-y-4 text-right dir-rtl">
+      <div
+        ref={panelRef}
+        className="bg-white dark:bg-slate-900 rounded-[32px] sm:rounded-[36px] max-w-3xl w-full p-4 sm:p-7 shadow-2xl border border-[#ecece0] dark:border-slate-700 max-h-[92vh] flex flex-col space-y-4 text-right dir-rtl"
+      >
         
         {/* Top Header */}
         <header className="flex justify-between items-center border-b border-[#ecece0] dark:border-slate-700 pb-3 shrink-0">

@@ -1,17 +1,20 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
   getRedirectResult,
   signInWithCredential,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signOut,
   onAuthStateChanged,
   deleteUser,
-  User,
-  setPersistence,
-  browserLocalPersistence
+  User
 } from 'firebase/auth';
 import { initializeFirestore, memoryLocalCache, getFirestore, setLogLevel } from 'firebase/firestore';
 import { Capacitor } from '@capacitor/core';
@@ -54,16 +57,19 @@ const firebaseConfig = isGithubPages
 
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-export const auth = getAuth(app);
-
-// Explicitly set browserLocalPersistence to ensure auth state survives storage-partitioning and page refreshes
-if (typeof window !== 'undefined') {
-  try {
-    setPersistence(auth, browserLocalPersistence).catch(() => {});
-  } catch {
-    // ignore
+export const auth = (() => {
+  if (typeof window !== 'undefined') {
+    try {
+      return initializeAuth(app, {
+        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver
+      });
+    } catch {
+      return getAuth(app);
+    }
   }
-}
+  return getAuth(app);
+})();
 
 // Initialize Firestore with memory cache to prevent IndexedDB "database is closing/hidden" issues in iframe/preview
 export const db = (() => {
@@ -103,15 +109,59 @@ export const signInWithGoogleIdToken = async (idToken: string): Promise<User> =>
   return userCredential.user;
 };
 
+export const isAuthCancelledError = (error: unknown): boolean => {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const message = (
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message?: unknown }).message)
+      : String(error || '')
+  ).toLowerCase();
+
+  return (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === '16' ||
+    code === '12501' ||
+    message.includes('cancel') ||
+    message.includes('dismiss') ||
+    message.includes('user closed') ||
+    message.includes('no credential available') === false && /\b(16|12501)\b/.test(message)
+  );
+};
+
+export const isMissingInitialStateError = (error: unknown): boolean => {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const message = (
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message?: unknown }).message)
+      : String(error || '')
+  ).toLowerCase();
+
+  return (
+    code === 'auth/missing-initial-state' ||
+    message.includes('missing initial state') ||
+    message.includes('missing-initial-state') ||
+    (message.includes('sessionstorage') && message.includes('inaccessible'))
+  );
+};
+
+export const getMissingInitialStateMessage = (lang: 'ur' | 'en'): string =>
+  lang === 'ur'
+    ? 'براؤزر سیشن اسٹوریج دستیاب نہیں یا محدود ہے۔ اگر آپ واٹس ایپ/ایپ کے اندر موجود براؤزر میں ہیں تو اسے Chrome یا Safari میں کھولیں، کوکیز/اسٹوریج کی اجازت دیں، یا آفیشل Android ایپ استعمال کریں۔'
+    : 'Browser sessionStorage is blocked or partitioned. Please open Driver Dost in Chrome or Safari (not an in-app browser), allow cookies/site storage, or use the official Android app.';
+
 export const loginWithGoogleRedirect = async (): Promise<void> => {
-  console.warn('loginWithGoogleRedirect is deprecated. Use loginWithGoogle() popup authentication.');
-  if (typeof window !== 'undefined') {
-    try {
-      await signInWithRedirect(auth, googleProvider);
-    } catch (e) {
-      console.warn('signInWithRedirect notice:', e);
-    }
-  }
+  console.warn('loginWithGoogleRedirect is deprecated. Use loginWithGoogle() popup/native authentication.');
 };
 
 export const checkRedirectAuthResult = async (): Promise<User | null> => {
@@ -137,17 +187,23 @@ export const isMobileBrowser = (): boolean => {
   return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(navigator.userAgent);
 };
 
+const signInWithNativeGoogle = async () => {
+  try {
+    return await FirebaseAuthentication.signInWithGoogle();
+  } catch (nativeErr: unknown) {
+    if (isAuthCancelledError(nativeErr)) {
+      throw nativeErr;
+    }
+    console.warn("First native signInWithGoogle attempt notice, retrying with useCredentialManager: false:", nativeErr);
+    return await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+  }
+};
+
 export const loginWithGoogle = async (): Promise<User | null> => {
-  // 1. Capacitor native platform (Android APK)
+  // 1. Capacitor native platform (Android APK) — never fall through to web signInWithPopup
   if (Capacitor.isNativePlatform()) {
     try {
-      let result;
-      try {
-        result = await FirebaseAuthentication.signInWithGoogle();
-      } catch (nativeErr: unknown) {
-        console.warn("First native signInWithGoogle attempt notice, retrying with useCredentialManager: false:", nativeErr);
-        result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
-      }
+      const result = await signInWithNativeGoogle();
 
       if (result?.credential?.idToken) {
         const credential = GoogleAuthProvider.credential(
@@ -157,10 +213,13 @@ export const loginWithGoogle = async (): Promise<User | null> => {
         const userCredential = await signInWithCredential(auth, credential);
         return userCredential.user;
       }
-      if (result?.user) {
-        return (auth.currentUser || (result.user as unknown as User));
+      if (auth.currentUser) {
+        return auth.currentUser;
       }
-      if (auth.currentUser) return auth.currentUser;
+      if (result?.user) {
+        return result.user as unknown as User;
+      }
+      return null;
     } catch (error: unknown) {
       console.error("Native Google Sign-In error:", error);
       throw error;
@@ -168,13 +227,56 @@ export const loginWithGoogle = async (): Promise<User | null> => {
   }
 
   // 2. Web Browser Flow: Standard Firebase Google Auth with Popup
-  // Using signInWithPopup avoids 'missing initial state' caused by browser storage partitioning
+  // Using signInWithPopup avoids 'missing initial state' caused by signInWithRedirect in storage-partitioned browsers
   try {
     const result = await signInWithPopup(auth, googleProvider);
     return result.user;
   } catch (error: unknown) {
     console.warn("Google Sign-In popup notice:", error);
     throw error;
+  }
+};
+
+/**
+ * Re-authenticates the active user with Google across both native Capacitor Android and Web.
+ * Avoids calling reauthenticateWithPopup/signInWithPopup inside the Android WebView.
+ */
+export const reauthenticateWithGoogle = async (targetUser: User): Promise<User> => {
+  if (Capacitor.isNativePlatform()) {
+    const result = await signInWithNativeGoogle();
+    if (result?.credential?.idToken) {
+      const credential = GoogleAuthProvider.credential(
+        result.credential.idToken,
+        result.credential.accessToken
+      );
+      try {
+        const res = await reauthenticateWithCredential(targetUser, credential);
+        return res.user;
+      } catch {
+        const res = await signInWithCredential(auth, credential);
+        return res.user;
+      }
+    }
+    if (auth.currentUser) {
+      return auth.currentUser;
+    }
+    throw new Error('Could not obtain Google credentials for re-authentication.');
+  }
+
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({
+    prompt: 'select_account',
+    ...(targetUser.email ? { login_hint: targetUser.email } : {})
+  });
+  try {
+    const res = await reauthenticateWithPopup(targetUser, provider);
+    return res.user;
+  } catch (err: unknown) {
+    if (isAuthCancelledError(err) || isMissingInitialStateError(err)) {
+      throw err;
+    }
+    const res = await signInWithPopup(auth, provider);
+    return res.user;
   }
 };
 

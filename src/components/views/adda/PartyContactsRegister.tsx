@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../../../utils/mobileKeyboardNav';
 import {
   AlertTriangle,
   Bell,
@@ -109,6 +110,8 @@ export const PartyContactsRegister: React.FC<PartyContactsRegisterProps> = ({
   onBack
 }) => {
   const isUr = lang === 'ur';
+  const registerRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(registerRef);
   const [contacts, setContacts] = useState<PartyContact[]>(() => getPartyContacts(branchId));
   const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState('');
@@ -226,6 +229,7 @@ export const PartyContactsRegister: React.FC<PartyContactsRegisterProps> = ({
 
   return (
     <div
+      ref={registerRef}
       className="space-y-4 pb-8"
       dir={isUr ? 'rtl' : 'ltr'}
       data-testid="party-contacts-register"
@@ -690,6 +694,7 @@ export const PartyContactsRegister: React.FC<PartyContactsRegisterProps> = ({
               </label>
               <textarea
                 rows={2}
+                data-kb-handles-double-space="true"
                 value={form.notes}
                 onChange={(e) => {
                   const target = e.target;

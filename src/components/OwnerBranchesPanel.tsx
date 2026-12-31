@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../utils/mobileKeyboardNav';
 import {
   Building2,
   CheckCircle2,
@@ -111,6 +112,8 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
 }) => {
   const isUr = lang === 'ur';
   const mt = MINI_MAZDA_TRANSLATIONS[lang];
+  const panelRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(panelRef);
 
   // Enforce Samundri Head Office & Add New Branch strictly for creator warraichgoods43@gmail.com
   const signedInEmail = normalizeEmail(auth?.currentUser?.email);
@@ -692,7 +695,7 @@ export const OwnerBranchesPanel: React.FC<OwnerBranchesPanelProps> = ({
     : null;
 
   return (
-    <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-4">
+    <div ref={panelRef} className="w-full max-w-full min-w-0 overflow-x-hidden space-y-4">
       {/* Banner */}
       <div className="p-3 sm:p-3.5 bg-emerald-50/75 border border-emerald-200 rounded-2xl text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
         <div className="min-w-0 flex-1">

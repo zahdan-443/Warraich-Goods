@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import type { BiltyRecord, Driver, FuelLogItem, Language, RoutePreset, Trip, Vehicle } from '../../types';
 import { isOwnerEmail } from '../../utils/authUtils';
+import { getMissingInitialStateMessage, isMissingInitialStateError } from '../../utils/firebase';
 import { getSyncStatus, subscribeToSyncEvents } from '../../utils/storage';
 import { syncTruthLabel, syncTruthKind } from '../../utils/syncTruth';
 import type { SyncStatusState } from '../../types';
@@ -1048,7 +1049,11 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       refreshLocalState();
       showToast('Google Workspace connected.');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Google sign-in cancelled.');
+      showToast(
+        isMissingInitialStateError(err)
+          ? getMissingInitialStateMessage(lang)
+          : (err instanceof Error ? err.message : 'Google sign-in cancelled.')
+      );
     }
   };
 

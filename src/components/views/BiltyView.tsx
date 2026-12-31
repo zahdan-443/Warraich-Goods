@@ -2363,6 +2363,7 @@ export const BiltyView: React.FC<BiltyViewProps> = ({
                 <textarea
                   ref={remarksRef}
                   rows={2}
+                  data-kb-handles-double-space="true"
                   value={remarks}
                   onCompositionStart={() => { remarksComposingRef.current = true; }}
                   onCompositionEnd={() => { remarksComposingRef.current = false; }}

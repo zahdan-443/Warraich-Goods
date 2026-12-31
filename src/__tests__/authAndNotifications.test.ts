@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   checkRedirectAuthResult,
+  isAuthCancelledError,
+  isMissingInitialStateError,
   loginWithGoogleRedirect
 } from '../utils/firebase';
 import {
@@ -49,6 +53,52 @@ describe('Auth & Notifications Utility Suite', () => {
       const guestEmail = 'driver@example.com';
       const isGuestOwner = guestEmail.toLowerCase().trim() === OWNER_EMAIL.toLowerCase().trim();
       expect(isGuestOwner).toBe(false);
+    });
+
+    it('should detect missing-initial-state and cancellation errors accurately', () => {
+      expect(isMissingInitialStateError({ code: 'auth/missing-initial-state' })).toBe(true);
+      expect(
+        isMissingInitialStateError(
+          new Error(
+            'Unable to process request due to missing initial state. This may happen if browser sessionStorage is inaccessible or accidentally cleared.'
+          )
+        )
+      ).toBe(true);
+      expect(isMissingInitialStateError({ code: 'auth/popup-blocked' })).toBe(false);
+
+      expect(isAuthCancelledError({ code: 'auth/popup-closed-by-user' })).toBe(true);
+      expect(isAuthCancelledError({ code: '12501' })).toBe(true);
+      expect(isAuthCancelledError(new Error('Sign in canceled by user'))).toBe(true);
+      expect(isAuthCancelledError(new Error('10: DEVELOPER_ERROR'))).toBe(false);
+      expect(isAuthCancelledError(new Error('No credential available'))).toBe(false);
+    });
+
+    it('should prevent native Android WebView from ever falling back to signInWithPopup or signInWithRedirect', () => {
+      const firebaseSrc = fs.readFileSync(path.resolve(__dirname, '../utils/firebase.ts'), 'utf8');
+      expect(firebaseSrc).not.toContain('signInWithRedirect(');
+      expect(firebaseSrc).toContain('initializeAuth(app,');
+      expect(firebaseSrc).toContain('indexedDBLocalPersistence');
+      expect(firebaseSrc).toContain('browserLocalPersistence');
+      expect(firebaseSrc).toContain('if (isAuthCancelledError(nativeErr))');
+
+      const nativeBlock = firebaseSrc.slice(
+        firebaseSrc.indexOf('if (Capacitor.isNativePlatform()) {'),
+        firebaseSrc.indexOf('// 2. Web Browser Flow')
+      );
+      expect(nativeBlock).toContain('return null;');
+      expect(nativeBlock).not.toContain('signInWithPopup(');
+
+      const wsSrc = fs.readFileSync(path.resolve(__dirname, '../munshi/googleWorkspace.ts'), 'utf8');
+      expect(wsSrc).toContain('if (Capacitor.isNativePlatform())');
+      expect(wsSrc).toContain('signInWithGoogle(');
+
+      const ledgerSrc = fs.readFileSync(path.resolve(__dirname, '../components/views/LedgerView.tsx'), 'utf8');
+      expect(ledgerSrc).toContain('reauthenticateWithGoogle(auth.currentUser)');
+      expect(ledgerSrc).not.toContain('reauthenticateWithPopup(');
+      expect(ledgerSrc).not.toContain('signInWithPopup(');
+
+      const swSrc = fs.readFileSync(path.resolve(__dirname, '../../public/sw.js'), 'utf8');
+      expect(swSrc).toContain("url.pathname.startsWith('/__/')");
     });
   });
 

@@ -165,6 +165,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/@') ||
     url.pathname.startsWith('/src/') ||
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/__/') ||
     url.pathname.includes('/node_modules/')
   ) {
     return;

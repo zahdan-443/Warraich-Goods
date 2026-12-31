@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../../../utils/mobileKeyboardNav';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import type { BranchConfig, BranchPermissions } from '../../../types';
 import { buildSavedContactsDirectory } from '../../../miniMazda/contacts';
@@ -61,6 +62,8 @@ export const AddaBranchRegisters: React.FC<AddaBranchRegistersProps> = ({
   isBranchOwnerUser,
   onConvertOrderToBilty,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(containerRef);
   const isBranchAdmin =
     isCreator || isBranchOwnerUser || Boolean(branchPermissions?.manageBranchStaff);
   const canView =
@@ -398,7 +401,7 @@ export const AddaBranchRegisters: React.FC<AddaBranchRegistersProps> = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={containerRef} className="space-y-4">
       {mode === 'drivers' ? (
         <DriverRegister
           drivers={ledger.drivers}

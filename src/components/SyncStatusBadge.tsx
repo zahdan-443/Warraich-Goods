@@ -186,7 +186,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
               : (lang === 'ur' ? `${roleLabel} - کلاؤڈ سنک اسٹیٹس کھولیں` : `${roleLabel} - Open cloud sync status`)
           }
           title={truthLabel}
-          className={`min-h-[44px] py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
+          className={`min-h-[44px] py-1.5 px-2 sm:px-2.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all select-none ${
             isGuest || hasProblem
               ? 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800/70 text-red-700 dark:text-red-300 hover:bg-red-100/80 dark:hover:bg-red-950/80'
               : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/80'
@@ -197,7 +197,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
           ) : (
             <span data-sync-kind={truthKind} className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
           )}
-          <span className="max-w-[78px] sm:max-w-[125px] truncate">
+          <span className="max-w-[70px] sm:max-w-[125px] truncate">
             {isGuest ? (lang === 'ur' ? 'آف لائن' : 'Offline') : roleLabel}
           </span>
         </button>

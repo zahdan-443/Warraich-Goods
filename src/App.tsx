@@ -100,7 +100,7 @@ import {
   pullRemoteBiltyAttachmentsForOwner,
   runDailyBiltyAttachmentCleanup
 } from './utils/biltyAttachments';
-import { auth, onAuthStateChanged, logoutUser, checkRedirectAuthResult, loginWithGoogle, getNativeCurrentUser } from './utils/firebase';
+import { auth, onAuthStateChanged, logoutUser, checkRedirectAuthResult, loginWithGoogle, getNativeCurrentUser, isAuthCancelledError, isMissingInitialStateError, getMissingInitialStateMessage } from './utils/firebase';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Header } from './components/Header';
@@ -1138,13 +1138,15 @@ export default function App() {
           lang === 'ur' ? 'براؤزر نے لاگ ان ونڈو روک دی۔ براہ کرم ایڈریس بار میں پاپ اپ کی اجازت دیں اور دوبارہ کلک کریں۔' : 'Browser blocked sign-in popup. Please allow popups in your browser and click again.',
           'system'
         );
+      } else if (isMissingInitialStateError(err)) {
+        pushAppNotification(
+          lang === 'ur' ? 'براؤزر اسٹوریج مسئلہ' : 'Browser Storage Issue',
+          getMissingInitialStateMessage(lang),
+          'system'
+        );
       } else {
         const errDetail = String(err?.message || err?.code || '');
-        const isCancelled = err?.code === 'auth/popup-closed-by-user' ||
-          err?.code === 'auth/cancelled-popup-request' ||
-          errDetail.toLowerCase().includes('cancel') ||
-          errDetail.includes('16') ||
-          err?.code === '16';
+        const isCancelled = isAuthCancelledError(err);
 
         if (!isCancelled) {
           pushAppNotification(

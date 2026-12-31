@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../utils/mobileKeyboardNav';
 import {
   Building2,
   CheckCircle2,
@@ -79,6 +80,8 @@ export const BranchStaffModal: React.FC<BranchStaffModalProps> = ({
   canManageStaff
 }) => {
   const isUr = lang === 'ur';
+  const modalRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(modalRef, isOpen);
   const [staff, setStaff] = useState<BranchStaffMember[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -290,7 +293,10 @@ export const BranchStaffModal: React.FC<BranchStaffModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-[28px] max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-[#ecece0] dark:border-slate-700 max-h-[90vh] flex flex-col space-y-4">
+      <div
+        ref={modalRef}
+        className="bg-white dark:bg-slate-900 rounded-[28px] max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-[#ecece0] dark:border-slate-700 max-h-[90vh] flex flex-col space-y-4"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[#ecece0] dark:border-slate-700 pb-3 shrink-0">
           <div className="flex items-center gap-3">

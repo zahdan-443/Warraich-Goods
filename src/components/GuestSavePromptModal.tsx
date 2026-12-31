@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Cloud, AlertCircle, X, Check, Lock, Smartphone } from 'lucide-react';
 import { Language } from '../types';
-import { loginWithGoogle } from '../utils/firebase';
+import { loginWithGoogle, isMissingInitialStateError, getMissingInitialStateMessage } from '../utils/firebase';
 
 interface GuestSavePromptModalProps {
   isOpen: boolean;
@@ -74,6 +74,8 @@ export const GuestSavePromptModal: React.FC<GuestSavePromptModalProps> = ({
             ? 'گوگل سائن ان ونڈو بند ہو گئی۔ دوبارہ کوشش کریں۔'
             : 'Sign-in window closed. Please click below to try again.'
         );
+      } else if (isMissingInitialStateError(err)) {
+        setError(getMissingInitialStateMessage(lang));
       } else {
         setError(
           (isUrdu ? 'لاگ ان مکمل نہیں ہو سکا: ' : 'Sign-in failed: ') +

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../../utils/mobileKeyboardNav';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -144,6 +145,8 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 }) => {
   const branchId = activeBranch.id;
   const t = TRANSLATIONS[lang];
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(workspaceRef);
 
   // Strict per-staff permissions derived from assigned branch role/permissions
   const isBranchAdmin =
@@ -1451,6 +1454,7 @@ export const MiniMazdaWorkspace: React.FC<MiniMazdaWorkspaceProps> = ({
 
   return (
     <div
+      ref={workspaceRef}
       data-wmm-workspace="true"
       className="flex min-h-[100dvh] w-full flex-col bg-slate-50 text-slate-900"
     >

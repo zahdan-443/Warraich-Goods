@@ -1,7 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { GoogleAuthProvider, User, onAuthStateChanged, signInWithPopup } from 'firebase/auth';
 import { Language } from './types';
-import { auth } from '../utils/firebase';
+import {
+  auth,
+  getMissingInitialStateMessage,
+  isMissingInitialStateError
+} from '../utils/firebase';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
@@ -139,6 +143,9 @@ export function formatDriveAuthError(err: unknown, lang: Language): string {
     return lang === 'ur'
       ? `یہ ڈومین (${host}) فائربیس میں مجاز نہیں ہے۔`
       : `Domain "${host}" is not authorized in Firebase Auth.`;
+  }
+  if (isMissingInitialStateError(err)) {
+    return getMissingInitialStateMessage(lang);
   }
   return (
     message ||

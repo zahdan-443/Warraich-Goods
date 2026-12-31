@@ -79,8 +79,7 @@ import {
   Building2,
   Lock
 } from 'lucide-react';
-import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'firebase/auth';
-import { auth } from '../../utils/firebase';
+import { auth, getMissingInitialStateMessage, isMissingInitialStateError, reauthenticateWithGoogle } from '../../utils/firebase';
 import { GuestSavePromptModal } from '../GuestSavePromptModal';
 import { KhataPinLockScreen } from './khata/KhataPinLockScreen';
 import { KhataBillsPanel } from './khata/KhataBillsPanel';
@@ -384,13 +383,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       };
     }
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      try {
-        await reauthenticateWithPopup(auth.currentUser, provider);
-      } catch {
-        await signInWithPopup(auth, provider);
-      }
+      await reauthenticateWithGoogle(auth.currentUser);
       saveKhataSettings({
         pinHash: '',
         pinSalt: '',
@@ -404,6 +397,9 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       setIsUnlocked(true);
       return { success: true };
     } catch (err: unknown) {
+      if (isMissingInitialStateError(err)) {
+        return { success: false, error: getMissingInitialStateMessage(lang) };
+      }
       const msg = err instanceof Error ? err.message : String(err || '');
       return { success: false, error: msg };
     }

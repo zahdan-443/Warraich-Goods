@@ -629,7 +629,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-[32px] sm:rounded-[36px] border border-[#ecece0] p-4 sm:p-6 shadow-sm space-y-4 transition-all">
+    <div className="bg-white rounded-[32px] sm:rounded-[36px] border border-[#ecece0] p-4 sm:p-6 shadow-sm space-y-4 transition-all max-w-full min-w-0 overflow-hidden">
       {/* Top Header: Unified Date, City Selector & Live Weather Badge */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#ecece0]">
         {/* Left: Date & Clock */}
@@ -728,13 +728,13 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
       )}
 
       {/* Middle Row: Live Weather Status Compact Card */}
-      <div className="bg-gradient-to-r from-[#fbfbfa] via-[#f8f9f5] to-emerald-50/30 dark:from-[#1a1c22] dark:via-[#16181e] dark:to-[#16181e] p-3 sm:p-3.5 rounded-2xl border border-[#ecece0] dark:border-[#2d313b] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-2xs">
-        <div className="flex items-center gap-3">
+      <div className="bg-gradient-to-r from-[#fbfbfa] via-[#f8f9f5] to-emerald-50/30 dark:from-[#1a1c22] dark:via-[#16181e] dark:to-[#16181e] p-3 sm:p-3.5 rounded-2xl border border-[#ecece0] dark:border-[#2d313b] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-2xs max-w-full min-w-0 overflow-hidden">
+        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
           <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#22252c] border border-[#ecece0] dark:border-[#2d313b] shadow-2xs flex items-center justify-center shrink-0">
             {renderWeatherIcon()}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
               <span className="font-bold text-sm text-[#4a4a35] dark:text-[#f8fafc] font-serif">
                 {isUrdu 
                   ? (weatherData?.cityNameUr || selectedCity.nameUr) 
@@ -745,68 +745,69 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
                   {isUrdu ? 'جی پی ایس' : 'GPS'}
                 </span>
               )}
-              <span className="text-base font-extrabold font-mono text-emerald-800 dark:text-emerald-400">
+              <span className="text-base font-extrabold font-mono text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
                 <bdi dir="ltr">{weatherData ? `${weatherData.temp}°C` : '--'}</bdi>
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
                 ({isUrdu ? 'محسوس:' : 'Feels:'} <bdi dir="ltr">{weatherData ? `${weatherData.feelsLike}°C` : '--'}</bdi>)
               </span>
             </div>
-            <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-emerald-900 dark:text-emerald-300">
+            <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 flex flex-col gap-0.5 min-w-0">
+              <span className="font-semibold text-emerald-900 dark:text-emerald-300 break-words">
                 {weatherData ? (isUrdu ? weatherData.conditionUr : weatherData.conditionEn) : (weatherLoading ? (isUrdu ? 'موسم لوڈ ہو رہا ہے…' : 'Loading weather…') : (isUrdu ? 'موسم دستیاب نہیں — NHMP 130 چیک کریں' : 'Weather unavailable — confirm NHMP 130'))}
               </span>
-              <span>·</span>
-              <span className="text-[#8e8e75] dark:text-slate-400">
+              <span className="text-[#8e8e75] dark:text-slate-400 break-words leading-snug">
                 {weatherData ? (isUrdu ? weatherData.roadStatusUr : weatherData.roadStatusEn) : (isUrdu ? 'کوئی اندازہ نہیں دکھایا جا رہا' : 'No guessed values shown')}
               </span>
               {weatherData?.updatedAt && (
-                <>
-                  <span>·</span>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
-                    {isUrdu ? `آخری اپڈیٹ: ${weatherData.updatedAt}` : `Last updated: ${weatherData.updatedAt}`}
-                  </span>
-                </>
+                <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
+                  {isUrdu ? `آخری اپڈیٹ: ${weatherData.updatedAt}` : `Last updated: ${weatherData.updatedAt}`}
+                </span>
               )}
               {!weatherData && !weatherLoading && (
-                <>
-                  <span>·</span>
-                  <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold">
-                    {isUrdu ? 'آخری اپڈیٹ: کوئی نہیں' : 'Last updated: never'}
-                    {weatherError ? ` · ${isUrdu ? 'خرابی' : 'Error'}: ${weatherError}` : ''}
-                  </span>
-                </>
+                <span className="text-[10px] text-amber-800 dark:text-amber-300 font-semibold break-words">
+                  {isUrdu ? 'آخری اپڈیٹ: کوئی نہیں' : 'Last updated: never'}
+                  {weatherError ? ` · ${isUrdu ? 'خرابی' : 'Error'}: ${weatherError}` : ''}
+                </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Weather Metrics: Visibility & Wind */}
-        <div className="flex items-center gap-3 self-end md:self-auto text-[11px] text-[#5a5a40] dark:text-slate-200 font-mono bg-white/80 dark:bg-[#16181e] px-2.5 py-1.5 rounded-xl border border-[#ecece0] dark:border-[#2d313b]">
-          <div className="flex items-center gap-1">
-            <Eye className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <span>{weatherData
-              ? (isUrdu ? 'حدِ نگاہ (کم قدر):' : 'Visibility (lower of forecast/ground):')
-              : motorwayAdvisory?.metar?.visibilityKm != null
-                ? (isUrdu ? 'گراؤنڈ حدِ نگاہ صرف:' : 'Ground visibility only:')
-                : (isUrdu ? 'حدِ نگاہ دستیاب نہیں:' : 'Visibility unavailable:')} <b>{weatherData ? `${weatherData.visibilityKm} km` : motorwayAdvisory?.metar?.visibilityKm != null ? `${motorwayAdvisory.metar.visibilityKm} km` : '--'}</b></span>
+        {/* Weather Metrics: Visibility, Wind & Humidity (contained safely inside card on all phone widths) */}
+        <div className="w-full md:w-auto max-w-full min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px] text-[#5a5a40] dark:text-slate-200 font-mono bg-white/80 dark:bg-[#16181e] px-2.5 py-2 rounded-xl border border-[#ecece0] dark:border-[#2d313b]">
+          <div className="flex items-start gap-1.5 min-w-0 flex-1">
+            <Eye className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
+            <span className="min-w-0 break-words leading-snug">
+              {weatherData
+                ? (isUrdu ? 'حدِ نگاہ (کم قدر):' : 'Visibility (lower of forecast/ground):')
+                : motorwayAdvisory?.metar?.visibilityKm != null
+                  ? (isUrdu ? 'گراؤنڈ حدِ نگاہ صرف:' : 'Ground visibility only:')
+                  : (isUrdu ? 'حدِ نگاہ دستیاب نہیں:' : 'Visibility unavailable:')}{' '}
+              <b className="whitespace-nowrap">
+                <bdi dir="ltr">
+                  {weatherData ? `${weatherData.visibilityKm} km` : motorwayAdvisory?.metar?.visibilityKm != null ? `${motorwayAdvisory.metar.visibilityKm} km` : '--'}
+                </bdi>
+              </b>
+            </span>
           </div>
-          <span>|</span>
-          <div className="flex items-center gap-1">
-            <Wind className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <span>{weatherData ? `${weatherData.windSpeed}km/h` : '--'}</span>
-          </div>
-          <span>|</span>
-          <div className="flex items-center gap-1">
-            <Droplets className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <span>{weatherData ? `${weatherData.humidity}%` : '--'}</span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              <Wind className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+              <bdi dir="ltr">{weatherData ? `${weatherData.windSpeed}km/h` : '--'}</bdi>
+            </div>
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">|</span>
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              <Droplets className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+              <bdi dir="ltr">{weatherData ? `${weatherData.humidity}%` : '--'}</bdi>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Automated Ground Sensor (ICAO METAR) + Geo News + NHMP 130 Motorway Strip */}
       <div
-        className={`p-2.5 sm:p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
+        className={`max-w-full min-w-0 p-2.5 sm:p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
           motorwayAdvisory?.advisoryLevel === 'alert'
             ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-200'
             : motorwayAdvisory?.advisoryLevel === 'caution'
@@ -866,7 +867,7 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+        <div className="flex flex-wrap items-center gap-1.5 max-w-full shrink-0 self-end sm:self-center">
           <a
             href="tel:130"
             className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors"
@@ -923,45 +924,45 @@ export const HomeWeatherFuelCard: React.FC<HomeWeatherFuelCardProps> = ({
           </div>
         </div>
 
-        {/* Petrol & Diesel in ONE Line (Single Row) - Clean, High Contrast, No Redundant Text */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* Petrol & Diesel in ONE Line (Single Row) - Clean, High Contrast, No Clipping on Narrow Phones */}
+        <div className="grid grid-cols-2 gap-2 min-w-0">
           {/* High Speed Diesel (HSD) */}
-          <div className="bg-gradient-to-br from-emerald-50/80 via-[#fdfbf7] to-emerald-50/40 dark:from-[#0d281a] dark:via-[#16181e] dark:to-[#0d281a] p-2.5 rounded-xl border border-emerald-500/70 dark:border-emerald-600/60 shadow-2xs hover:border-emerald-600 transition-all flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1 font-serif truncate">
-                <span>🛢️</span>
-                <span>{isUrdu ? 'ڈیزل' : 'Diesel (HSD)'}</span>
+          <div className="min-w-0 bg-gradient-to-br from-emerald-50/80 via-[#fdfbf7] to-emerald-50/40 dark:from-[#0d281a] dark:via-[#16181e] dark:to-[#0d281a] px-2 py-2.5 sm:p-2.5 rounded-xl border border-emerald-500/70 dark:border-emerald-600/60 shadow-2xs hover:border-emerald-600 transition-all flex flex-col justify-between">
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="text-[10.5px] sm:text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1 font-serif leading-tight min-w-0 break-words">
+                <span className="shrink-0">🛢️</span>
+                <span className="min-w-0">{isUrdu ? 'ڈیزل' : 'Diesel (HSD)'}</span>
               </span>
             </div>
             
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 font-mono">
+            <div className="flex items-baseline flex-wrap gap-x-1 gap-y-0 mt-1">
+              <span className="text-[10px] sm:text-[11px] font-bold text-emerald-800 dark:text-emerald-400 font-mono">
                 {isUrdu ? 'روپے' : 'Rs.'}
               </span>
-              <span className="text-lg sm:text-2xl font-black font-mono text-emerald-900 dark:text-emerald-300 tracking-tight">
+              <span className="text-base sm:text-2xl font-black font-mono text-emerald-900 dark:text-emerald-300 tracking-tight">
                 <bdi dir="ltr">{dieselPrice}</bdi>
               </span>
-              <span className="text-[10px] font-medium text-emerald-800/80 dark:text-emerald-400/90">/ {isUrdu ? 'لیٹر' : 'Ltr'}</span>
+              <span className="text-[9.5px] sm:text-[10px] font-medium text-emerald-800/80 dark:text-emerald-400/90">/ {isUrdu ? 'لیٹر' : 'Ltr'}</span>
             </div>
           </div>
 
           {/* Super Petrol (PMG) */}
-          <div className="bg-[#fdfbf7] dark:bg-[#16181e] p-2.5 rounded-xl border border-[#ecece0] dark:border-[#2d313b] hover:border-[#8b9d77] transition-all shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1 font-serif truncate">
-                <span>⛽</span>
-                <span>{isUrdu ? 'پٹرول' : 'Petrol (PMG)'}</span>
+          <div className="min-w-0 bg-[#fdfbf7] dark:bg-[#16181e] px-2 py-2.5 sm:p-2.5 rounded-xl border border-[#ecece0] dark:border-[#2d313b] hover:border-[#8b9d77] transition-all shadow-2xs flex flex-col justify-between">
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="text-[10.5px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1 font-serif leading-tight min-w-0 break-words">
+                <span className="shrink-0">⛽</span>
+                <span className="min-w-0">{isUrdu ? 'پٹرول' : 'Petrol (PMG)'}</span>
               </span>
             </div>
 
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 font-mono">
+            <div className="flex items-baseline flex-wrap gap-x-1 gap-y-0 mt-1">
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-400 font-mono">
                 {isUrdu ? 'روپے' : 'Rs.'}
               </span>
-              <span className="text-lg sm:text-2xl font-black font-mono text-slate-900 dark:text-slate-100 tracking-tight">
+              <span className="text-base sm:text-2xl font-black font-mono text-slate-900 dark:text-slate-100 tracking-tight">
                 <bdi dir="ltr">{petrolPrice}</bdi>
               </span>
-              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">/ {isUrdu ? 'لیٹر' : 'Ltr'}</span>
+              <span className="text-[9.5px] sm:text-[10px] font-medium text-slate-500 dark:text-slate-400">/ {isUrdu ? 'لیٹر' : 'Ltr'}</span>
             </div>
           </div>
         </div>

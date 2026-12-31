@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, X, AlertCircle, Copy, Check, Cloud } from 'lucide-react';
 import { Language } from '../types';
-import { loginWithGoogle } from '../utils/firebase';
+import { loginWithGoogle, isMissingInitialStateError, getMissingInitialStateMessage } from '../utils/firebase';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -79,6 +79,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             ? 'گوگل سائن ان ونڈو بند کر دی گئی۔ لاگ ان کرنے کے لیے دوبارہ بٹن دبائیں۔'
             : 'Google Sign-In window was closed before completion. Please try again.'
         );
+      } else if (isMissingInitialStateError(err)) {
+        setError(getMissingInitialStateMessage(lang));
       } else {
         setError(
           (lang === 'ur' ? 'لاگ ان مکمل نہیں ہو سکا۔ ' : 'Google Sign-In failed: ') +

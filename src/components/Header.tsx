@@ -317,9 +317,9 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* CLEAN SINGLE LINE TOP HEADER: Logo, Brand Name & Notification Bell Icon ONLY */}
       <header className="sticky top-0 z-50 bg-[#fdfbf7] dark:bg-[#16181e] border-b border-[#e2e2d5] dark:border-[#2d313b] shadow-2xs transition-all pt-[env(safe-area-inset-top,0px)]">
-        <div className="py-2 sm:py-2.5 px-3 sm:px-6 md:px-10 flex items-center justify-between">
+        <div className="py-2 sm:py-2.5 px-2.5 sm:px-6 md:px-10 flex items-center justify-between gap-2">
           {/* Left: Side Menu Trigger & Brand Title */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={handleOpenMenu}
               className="p-2 bg-white dark:bg-[#1a1c22] border border-[#ecece0] dark:border-[#2d313b] hover:border-[#8b9d77] dark:hover:border-emerald-500/60 rounded-xl shadow-2xs text-[#5a5a40] dark:text-slate-200 shrink-0 cursor-pointer active:scale-95 transition-all"
@@ -330,16 +330,16 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {/* Logo Image */}
-            <CompanyLogo className="w-9 h-9 sm:w-10 sm:h-10" />
+            <CompanyLogo className="w-8 h-8 sm:w-10 sm:h-10 shrink-0" />
 
-            <div className="flex flex-col justify-center min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2 leading-relaxed">
+            <div className="flex flex-col justify-center min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 leading-relaxed min-w-0">
                 {lang === 'ur' ? (
-                  <span className="text-sm sm:text-base md:text-lg font-sans font-bold leading-[1.95] py-0.5 text-[#4a4a35] dark:text-white whitespace-nowrap">
+                  <span className="text-[13px] sm:text-base md:text-lg font-sans font-bold leading-[1.95] py-0.5 text-[#4a4a35] dark:text-white truncate">
                     ڈرائیور دوست
                   </span>
                 ) : (
-                  <span className="text-sm sm:text-base md:text-lg font-serif font-bold tracking-tight text-[#4a4a35] dark:text-white whitespace-nowrap">
+                  <span className="text-[13px] sm:text-base md:text-lg font-serif font-bold tracking-tight text-[#4a4a35] dark:text-white truncate">
                     Driver Dost
                   </span>
                 )}

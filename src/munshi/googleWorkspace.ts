@@ -1,4 +1,5 @@
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { GoogleAuthProvider, signInWithCredential, signInWithPopup } from 'firebase/auth';
 import { auth } from '../utils/firebase';
 import { isOwnerEmail, verifyEmailVerifiedOwner } from '../utils/authUtils';
 
@@ -47,6 +48,50 @@ export interface ConnectWorkspaceOptions {
 export async function connectMunshiWorkspace(
   options?: ConnectWorkspaceOptions
 ): Promise<{ email: string }> {
+  // On native Android APK (Capacitor), ALWAYS use native Google Sign-In with scopes.
+  // Calling signInWithPopup inside Capacitor WebView hits /__/auth/handler and fails
+  // with "Unable to process request due to missing initial state" (storage-partitioned sessionStorage).
+  if (Capacitor.isNativePlatform()) {
+    const mod = await import('@capacitor-firebase/authentication');
+    const result = await (
+      mod.FirebaseAuthentication as unknown as {
+        signInWithGoogle: (opts?: {
+          scopes?: string[];
+          useCredentialManager?: boolean;
+        }) => Promise<{ credential?: { idToken?: string; accessToken?: string } }>;
+      }
+    ).signInWithGoogle({
+      scopes: [...MUNSHI_WORKSPACE_SCOPES],
+      useCredentialManager: false
+    });
+
+    if (result?.credential?.idToken && !auth.currentUser) {
+      const cred = GoogleAuthProvider.credential(
+        result.credential.idToken,
+        result.credential.accessToken
+      );
+      await signInWithCredential(auth, cred);
+    }
+
+    const activeUser = auth.currentUser;
+    const userEmail = activeUser?.email || '';
+    if (!verifyEmailVerifiedOwner(activeUser)) {
+      clearMunshiWorkspaceToken();
+      throw new Error('Only warraichgoods43@gmail.com may connect Munshi Google Workspace.');
+    }
+
+    const accessToken = result?.credential?.accessToken;
+    if (!accessToken) {
+      throw new Error('Google did not return an access token. Please try connecting again.');
+    }
+
+    cachedAccessToken = accessToken;
+    cachedTokenExpiresAt = Date.now() + 50 * 60 * 1000;
+    cachedTokenEmail = userEmail;
+    dispatchWorkspaceChanged();
+    return { email: userEmail };
+  }
+
   const provider = new GoogleAuthProvider();
   for (const scope of MUNSHI_WORKSPACE_SCOPES) {
     provider.addScope(scope);

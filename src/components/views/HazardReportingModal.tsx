@@ -18,7 +18,7 @@ import {
   submitHazardReport, 
   findNearestCity 
 } from '../../utils/hazardReports';
-import { auth, loginWithGoogle } from '../../utils/firebase';
+import { auth, loginWithGoogle, isMissingInitialStateError, getMissingInitialStateMessage } from '../../utils/firebase';
 
 interface HazardReportingModalProps {
   isOpen: boolean;
@@ -150,10 +150,12 @@ export const HazardReportingModal: React.FC<HazardReportingModalProps> = ({
     try {
       await loginWithGoogle();
       setIsSigningIn(false);
-    } catch {
+    } catch (err: unknown) {
       setIsSigningIn(false);
       setErrorMessage(
-        isUrdu ? 'لاگ ان مکمل نہ ہو سکا۔ دوبارہ کوشش کریں۔' : 'Sign-in failed. Please try again.'
+        isMissingInitialStateError(err)
+          ? getMissingInitialStateMessage(lang)
+          : (isUrdu ? 'لاگ ان مکمل نہ ہو سکا۔ دوبارہ کوشش کریں۔' : 'Sign-in failed. Please try again.')
       );
     }
   };

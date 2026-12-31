@@ -13,6 +13,7 @@ import {
   isEndAdvanceKey,
 } from '../keyboardShortcuts';
 import { Language } from '../types';
+import { consumeDoubleSpaceAsAdvance } from '../../utils/mobileKeyboardNav';
 
 export interface WizardOption {
   value: string;
@@ -211,6 +212,7 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   inputRef.current = el;
                 }}
                 rows={activeStep.type === 'textarea' ? 5 : 3}
+                data-kb-handles-double-space="true"
                 value={values[activeStep.key] ?? ''}
                 onCompositionStart={() => {
                   isComposingRef.current = true;
@@ -255,10 +257,43 @@ export const StepEntryWizard: React.FC<StepEntryWizardProps> = ({
                   inputRef.current = el;
                 }}
                 type={activeStep.type}
+                enterKeyHint={stepIndex + 1 < steps.length ? 'next' : 'done'}
                 step={activeStep.type === 'number' ? 'any' : undefined}
                 value={values[activeStep.key] ?? ''}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  isComposingRef.current = false;
+                }}
                 onChange={(e) => {
                   const rawNext = e.target.value;
+                  const canDoubleSpaceAdvance =
+                    activeStep.type !== 'number' && activeStep.type !== 'date';
+                  if (canDoubleSpaceAdvance) {
+                    const prevVal = values[activeStep.key] ?? '';
+                    const nativeEvt = e.nativeEvent as InputEvent | undefined;
+                    const dsRes = consumeDoubleSpaceAsAdvance(
+                      rawNext,
+                      prevVal,
+                      e.target.selectionStart,
+                      {
+                        isComposing:
+                          isComposingRef.current || Boolean(nativeEvt?.isComposing),
+                      }
+                    );
+                    if (dsRes.triggered) {
+                      const nextVal = activeStep.formatInput
+                        ? activeStep.formatInput(dsRes.value, prevVal)
+                        : dsRes.value;
+                      setValues((prev) => ({
+                        ...prev,
+                        [activeStep.key]: nextVal,
+                      }));
+                      goNext();
+                      return;
+                    }
+                  }
                   setValues((prev) => {
                     const prevVal = prev[activeStep.key] ?? '';
                     const nextVal = activeStep.formatInput

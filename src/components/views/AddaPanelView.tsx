@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMobileKeyboardFlow } from '../../utils/mobileKeyboardNav';
 import {
   ArrowLeft,
   BarChart3,
@@ -193,6 +194,8 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
   const isCreator = Boolean(isVerifiedOwner && isOwnerEmail(userEmail));
   const callerCleanEmail = normalizeEmail(userEmail);
   const branchId = activeBranch?.id || DEFAULT_HEAD_OFFICE_BRANCH_ID;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useMobileKeyboardFlow(panelRef);
 
   const isBranchOwnerUser = useMemo(() => {
     if (isCreator) return true;
@@ -1233,6 +1236,7 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
 
   return (
     <div
+      ref={panelRef}
       data-adda-panel="true"
       className="max-w-6xl w-full min-w-0 overflow-x-hidden mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
       dir={isUr ? 'rtl' : 'ltr'}
