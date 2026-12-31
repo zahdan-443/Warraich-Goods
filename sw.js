@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.6-myawrb4r';
+const CACHE_NAME = 'driver-dost-1.3.6-myaxz0e9';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,40 +53,40 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AboutUsView-BN5rmaTm.js',
-  './assets/AddaPanelView-BUq5Vxgb.js',
-  './assets/BiltyView-Da8F1uRq.js',
-  './assets/DashcamView-DQeqMQH6.js',
-  './assets/DriversView-SQsglsE6.js',
-  './assets/FuelLogView-DgY_YrAB.js',
-  './assets/LedgerView-Bs6t69lH.js',
+    './assets/AboutUsView-TMUS6KK3.js',
+  './assets/AddaPanelView-BllUiVU3.js',
+  './assets/BiltyView-CidiQLGC.js',
+  './assets/DashcamView-CySvFLe2.js',
+  './assets/DriversView-Axfx9pM9.js',
+  './assets/FuelLogView-7ueVfrh-.js',
+  './assets/LedgerView-BVDcYKtl.js',
+  './assets/MapView-C3QbNVhK.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MapView-DoC1096Q.js',
-  './assets/MiniMazdaWorkspace-t_FcAJTT.js',
-  './assets/MunshiFloatingDrawer-CoQ5CWkE.js',
-  './assets/MunshiView-D6-cdvM8.js',
-  './assets/NavigationView-Dr799Wy0.js',
-  './assets/PrivacyPolicyView-C6Yie1UF.js',
-  './assets/RoutesView-DTX6D63G.js',
-  './assets/TollPlazaView-BqH6G8x5.js',
-  './assets/TripCostView-B6UaNq7v.js',
-  './assets/VehicleAccountView-STnB-ffs.js',
-  './assets/VehiclesView-BiErhKjG.js',
-  './assets/VerifyView-_LooMcSR.js',
+  './assets/MiniMazdaWorkspace-qOszaaRN.js',
+  './assets/MunshiFloatingDrawer-BW42bJdC.js',
+  './assets/MunshiView-B0HN1wou.js',
+  './assets/NavigationView-DlyuAaEe.js',
+  './assets/PrivacyPolicyView-DHqY140U.js',
+  './assets/RoutesView-IzwDTDiL.js',
+  './assets/TollPlazaView-Wq_4033z.js',
+  './assets/TripCostView-CLQaTAur.js',
+  './assets/VehicleAccountView-CIHcac1R.js',
+  './assets/VehiclesView-BkCnz9q0.js',
+  './assets/VerifyView-HEMz8QDu.js',
   './assets/biltyArtwork-DUQN1cSU.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-8yxv6n-n.js',
+  './assets/index-5Jss9pG0.js',
   './assets/index-C9IiFa_q.css',
   './assets/keyboardShortcuts-BlyaVO9y.js',
-  './assets/mapRoutes-DB-EJKh2.js',
+  './assets/mapRoutes-BvJEEyQY.js',
   './assets/mazda_stamp_sketch-CeWHwI4a.jpg',
-  './assets/pdfGenerator-BEiD1sk2.js',
-  './assets/pdfHelper-CED-oJXc.js',
+  './assets/pdfGenerator-V06zRqS5.js',
+  './assets/pdfHelper-B6E2Fs2g.js',
   './assets/vendor-firebase-DCixyB04.js',
   './assets/vendor-pdf-J50LOUPZ.js',
   './assets/vendor-react-CP6Wy6OZ.js',
   './assets/web-BaxSRdFD.js',
-  './assets/web-D7vM0EDh.js',
+  './assets/web-BovrMtju.js',
   './assets/web-DUM19rz1.js',
   './assets/web-FctJwtof.js'
 ];
