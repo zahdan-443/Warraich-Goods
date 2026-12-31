@@ -1,2 +1,0 @@
-function a(e,f,n,s){if(s!=null&&s.isComposing)return{value:e,caretPos:n,transformed:!1};if(e.length!==f.length+1)return{value:e,caretPos:n,transformed:!1};const r=typeof n=="number"&&n>=2?n:e.length;return r>=2&&e.slice(r-2,r)==="  "?{value:`${e.slice(0,r-2)}
-${e.slice(r)}`,caretPos:r-1,transformed:!0}:{value:e,caretPos:n,transformed:!1}}function l(e){var f;return(f=e.nativeEvent)!=null&&f.isComposing||e.keyCode===229?!1:e.key==="End"&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey}export{a,l as i};
