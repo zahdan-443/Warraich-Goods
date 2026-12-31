@@ -145,18 +145,18 @@ export const OFFICIAL_APP_BASE_URL = 'https://warraichgoods.eu.cc/';
 
 /**
  * Generates official verification URL:
- * https://warraichgoods.eu.cc/?page=verify&bilty={BILTY_NUMBER}[&t={TOKEN}]
+ * https://warraichgoods.eu.cc/?page=verify&bilty={BILTY_NUMBER}&t={TOKEN}
  *
- * New bilties include the unguessable `t` token; legacy records without a
- * token keep the number-only URL so printed QR codes keep working.
+ * Phase 0b: public verification is token-only. A bilty number alone is
+ * enumerable and must never resolve a public record, so object records
+ * always carry the unguessable `t` token (generated on the record if a
+ * legacy record lacks one; callers persist/sync the record so the token
+ * document is written before the QR is relied on).
  * Excludes party details, financial amounts, and Base64 records.
  */
 /**
- * Unguessable verification token for new bilty QR codes/links (Phase 3a).
- * 128 bits from WebCrypto, base64url-encoded. Sequential bilty numbers alone
- * are enumerable, so new QR codes carry this token; legacy number-only
- * lookup stays available for already-printed bilties (with client friction)
- * until the website verifier supports tokens and legacy docs can be retired.
+ * Unguessable verification token for bilty QR codes/links (Phase 3a/0b).
+ * 128 bits from WebCrypto, base64url-encoded.
  */
 export function generateBiltyVerificationToken(): string {
   const bytes = new Uint8Array(16);
@@ -186,6 +186,9 @@ export function getBiltyVerificationUrl(biltyInput: string | Partial<BiltyRecord
   const isObj = typeof biltyInput === 'object' && biltyInput !== null;
   const rawBiltyNo = (isObj ? (biltyInput.biltyNo || '') : String(biltyInput || '')).trim();
   const normalizedNo = rawBiltyNo.toUpperCase();
+  // Phase 0b: never emit a number-only verification link for a record we
+  // hold — ensure its token first so QR/share links are token links.
+  if (isObj && normalizedNo) ensureBiltyVerificationToken(biltyInput);
   const token = isObj && isValidBiltyVerificationToken(biltyInput.verificationToken)
     ? biltyInput.verificationToken!.trim()
     : '';

@@ -93,12 +93,12 @@ describe('Phase 3a security: bilty verification tokens', () => {
     expect(isValidBiltyVerificationToken('')).toBe(false);
   });
 
-  it('new QR URL carries token; legacy record keeps number-only URL', () => {
+  it('Phase 0b: QR URL always carries token for a record; never number-only', () => {
     const record = ensureBiltyVerificationToken({ biltyNo: 'WG-1001' } as { biltyNo: string; verificationToken?: string });
     expect(getBiltyVerificationUrl(record)).toContain('&t=');
-    expect(getBiltyVerificationUrl({ biltyNo: 'WG-1001' })).toBe(
-      'https://warraichgoods.eu.cc/?page=verify&bilty=WG-1001'
-    );
+    const legacy: { biltyNo: string; verificationToken?: string } = { biltyNo: 'WG-1001' };
+    expect(getBiltyVerificationUrl(legacy)).toContain('&t=');
+    expect(legacy.verificationToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     // Existing token is preserved, not rotated on every print/sync
     const again = ensureBiltyVerificationToken(record);
     expect(again.verificationToken).toBe(record.verificationToken);
@@ -123,15 +123,25 @@ describe('Phase 3a security: Firestore rules', () => {
     expect(rules).not.toContain(
       'allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);'
     );
-    expect(rules).toContain('allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;');
+    expect(rules).toContain('resource.data.ownerUid == request.auth.uid');
+    // Phase 0b: collection-group read is bound to the document path too
+    expect(rules).toContain("path[0] == 'users'");
+    expect(rules).toContain('path[1] == request.auth.uid');
+    expect(rules).toContain("path[2] == 'ledgerAccounts'");
+    expect(rules).toContain('isValidLedgerEntryOwnerUid(userId)');
   });
 
   it('token verification collection is get-only public with branch write checks', () => {
     expect(rules).toContain('match /publicBiltyVerificationTokens/{tokenId}');
     expect(rules).toContain('allow list: if isOwner();');
     expect(rules).toContain('hasOnlyPublicBiltyFields()');
-    // Legacy collection kept for printed QR codes
+    // Phase 0b: legacy number-keyed collection is no longer public
     expect(rules).toContain('match /publicBiltyVerifications/{docId}');
+    expect(rules).not.toMatch(/match \/publicBiltyVerifications\/{docId} \{\s*allow get: if true;/);
+    expect(rules).toContain('hasBranchBiltyRead(resource.data.branchId)');
+    // Create-only staff soft-delete/overwrite guard
+    expect(rules).toContain('function canUpdateBranchBilty(branchId)');
+    expect(rules).toContain('allow update: if canUpdateBranchBilty(branchId)');
   });
 });
 

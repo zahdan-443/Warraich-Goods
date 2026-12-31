@@ -657,6 +657,33 @@ function getKhataCloudRoot(uid: string): readonly ['users', string] {
   return ['users', uid] as const;
 }
 
+/**
+ * Phase 0b cross-user Khata injection guard. A ledger entry fetched from
+ * the cloud is trusted only when BOTH its ownerUid field and its document
+ * path belong to the signed-in user:
+ *   users/{uid}/ledgerAccounts/{accountId}/entries/{entryId}
+ * An entry planted under another user's subtree with a forged ownerUid
+ * (or a mismatched account/entry id) is rejected before merge, even if
+ * Firestore rules have not been republished yet.
+ */
+export function isLedgerEntryOwnedByPath(
+  entry: Partial<LedgerEntry> | null | undefined,
+  docPath: string | null | undefined,
+  uid: string
+): boolean {
+  if (!entry || !entry.id || !uid) return false;
+  if (entry.ownerUid !== uid) return false;
+  if (!docPath) return false;
+  const segments = String(docPath).split('/').filter(Boolean);
+  if (segments.length !== 6) return false;
+  const [rootColl, pathUid, ledgerColl, pathAccountId, entriesColl, pathEntryId] = segments;
+  if (rootColl !== 'users' || pathUid !== uid) return false;
+  if (ledgerColl !== 'ledgerAccounts' || entriesColl !== 'entries') return false;
+  if (pathEntryId !== String(entry.id)) return false;
+  if (entry.accountId && pathAccountId !== String(entry.accountId)) return false;
+  return true;
+}
+
 function getKhataDigestScope(uid: string): string {
   return uid;
 }
@@ -1112,8 +1139,13 @@ export async function fetchKhataFromFirestore(): Promise<void> {
         const cgSnap = await getDocs(cgQuery);
         for (const ed of cgSnap.docs) {
           const edata = ed.data() as LedgerEntry;
-          if (edata && edata.id) {
+          // Phase 0b: never merge an entry whose ownerUid field or
+          // document path does not belong to the signed-in user.
+          const docPath = (ed as { ref?: { path?: string } }).ref?.path;
+          if (isLedgerEntryOwnedByPath(edata, docPath, user.uid)) {
             cloudEntries.push(edata);
+          } else if (edata && edata.id) {
+            console.warn('[KhataStorage] Rejected ledger entry with mismatched owner/path:', edata.id);
           }
         }
         fetchedViaCollectionGroup = true;
@@ -1141,6 +1173,13 @@ export async function fetchKhataFromFirestore(): Promise<void> {
           for (const ed of entrySnap.docs) {
             const edata = ed.data() as LedgerEntry;
             if (edata && edata.id) {
+              // Phase 0b: an entry under this user's own path but stamped
+              // with somebody else's ownerUid is forged/corrupt; reject it
+              // instead of merging or re-stamping it.
+              if (edata.ownerUid && edata.ownerUid !== user.uid) {
+                console.warn('[KhataStorage] Rejected ledger entry with foreign ownerUid:', edata.id);
+                continue;
+              }
               if (!edata.ownerUid) {
                 const stamped: LedgerEntry = { ...edata, ownerUid: user.uid };
                 cloudEntries.push(stamped);
@@ -1187,11 +1226,17 @@ export async function fetchKhataFromFirestore(): Promise<void> {
     {
       const rawLocalEntries = getAllLedgerEntries();
       const prunedLocalEntries = rawLocalEntries.filter(
-        e => !isKhataDocTombstoned('entries', e.id, e.updatedAt) && !isKhataDocTombstoned('ledgerAccounts', e.accountId, e.updatedAt)
+        e =>
+          // Phase 0b: drop any previously injected entry stamped with a
+          // foreign ownerUid; unstamped local/guest entries are kept.
+          (!e.ownerUid || e.ownerUid === user.uid) &&
+          !isKhataDocTombstoned('entries', e.id, e.updatedAt) &&
+          !isKhataDocTombstoned('ledgerAccounts', e.accountId, e.updatedAt)
       );
       const mergedEntryMap = new Map<string, LedgerEntry>();
       for (const e of prunedLocalEntries) mergedEntryMap.set(e.id, e);
       for (const ce of cloudEntries) {
+        if (ce.ownerUid && ce.ownerUid !== user.uid) continue;
         if (isKhataDocTombstoned('entries', ce.id, ce.updatedAt) || isKhataDocTombstoned('ledgerAccounts', ce.accountId, ce.updatedAt)) {
           continue;
         }

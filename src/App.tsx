@@ -64,7 +64,7 @@ import {
   verifyEmailVerifiedOwner
 } from './utils/authUtils';
 import { clearDriveAccessToken } from './miniMazda/driveAuth';
-import { ensureBiltyVerificationToken } from './utils/biltyHelpers';
+import { ensureBiltyVerificationToken, generateBiltyVerificationToken } from './utils/biltyHelpers';
 import type { HeadOfficeOrderBiltyPrefill } from './miniMazda/orderMatch';
 import {
   dispatchMiniMazdaLedgerChanged,
@@ -2218,11 +2218,20 @@ export default function App() {
     if (existing) {
       assertBiltyEditAllowedForAdda(existing, updatedRecord);
     }
+    const biltyNumberChanged = Boolean(
+      existing?.biltyNo &&
+        existing.biltyNo.trim().toUpperCase() !== updatedRecord.biltyNo.trim().toUpperCase()
+    );
     const stampedRecord: BiltyRecord = {
       ...updatedRecord,
-      verificationToken: updatedRecord.verificationToken || existing?.verificationToken,
+      // Phase 0b: renumbering rotates the verification token (old QR dies);
+      // otherwise keep the existing token, generating one for legacy records.
+      verificationToken: biltyNumberChanged
+        ? generateBiltyVerificationToken()
+        : updatedRecord.verificationToken || existing?.verificationToken,
       updatedAt: new Date().toISOString()
     };
+    ensureBiltyVerificationToken(stampedRecord);
 
     const updated = current.map((b) => (b.id === stampedRecord.id ? stampedRecord : b));
     setBilties(updated);

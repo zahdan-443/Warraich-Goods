@@ -304,7 +304,7 @@ describe('Sync Integrity, Tombstones, Storage Isolation & Account Purge (#1–#1
     ).toBe(false);
   });
 
-  it('#3 + #7: deletes publicBiltyVerifications for deleted bilty and writes zero shadow owner/legacy keys', async () => {
+  it('#3 + #7 + Phase 0b: token-only public doc, deleted with bilty, zero shadow owner/legacy keys', async () => {
     const scope = 'uid_test_123';
     const sampleBilty: BiltyRecord = {
       id: 5001,
@@ -336,16 +336,21 @@ describe('Sync Integrity, Tombstones, Storage Isolation & Account Purge (#1–#1
     expect(rawStore['wg_v2_warraichgoods43_gmail_com_bilties']).toBeUndefined();
     expect(rawStore['ah-bilties']).toBeUndefined();
     expect(getStoredBilties()).toHaveLength(1);
-    expect(mockState.docs.has('publicBiltyVerifications/WG-5001')).toBe(true);
+    const pubToken = getStoredBilties()[0]?.verificationToken;
+    expect(pubToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+    expect(mockState.docs.has(`publicBiltyVerificationTokens/${pubToken}`)).toBe(true);
+    expect(mockState.docs.has('publicBiltyVerifications/WG-5001')).toBe(false);
 
     // Delete bilty -> removes public verification and blocks recreation via tombstone
     saveStoredBilties([]);
     await new Promise((r) => setTimeout(r, 10));
 
     expect(mockState.deleteLog).toContain('publicBiltyVerifications/WG-5001');
+    expect(mockState.deleteLog).toContain(`publicBiltyVerificationTokens/${pubToken}`);
     const recreatedPublic = await syncPublicBiltyVerification(sampleBilty);
     expect(recreatedPublic).toBe(false);
     expect(mockState.docs.has('publicBiltyVerifications/WG-5001')).toBe(false);
+    expect(mockState.docs.has(`publicBiltyVerificationTokens/${pubToken}`)).toBe(false);
     expect(getTombstones('bilties', scope)['WG-5001']).toBeTruthy();
   });
 
@@ -416,8 +421,8 @@ describe('Sync Integrity, Tombstones, Storage Isolation & Account Purge (#1–#1
     }
     expect(getStoredOfflineQueue().length).toBe(35);
 
-    // Simulate permission-denied on publicBiltyVerifications (#10)
-    mockState.permissionDeniedPaths.add('publicBiltyVerifications');
+    // Simulate permission-denied on publicBiltyVerificationTokens (#10, Phase 0b token-only)
+    mockState.permissionDeniedPaths.add('publicBiltyVerificationTokens');
     const blockedRes = await processOfflineQueue();
     expect(blockedRes.processed).toBe(0);
     expect(blockedRes.blocked).toBe(35);
@@ -436,7 +441,7 @@ describe('Sync Integrity, Tombstones, Storage Isolation & Account Purge (#1–#1
         status: 'retrying'
       }
     ]);
-    mockState.failNetworkPaths.add('publicBiltyVerifications');
+    mockState.failNetworkPaths.add('publicBiltyVerificationTokens');
 
     const retryRes = await processOfflineQueue();
     expect(retryRes.processed).toBe(0);

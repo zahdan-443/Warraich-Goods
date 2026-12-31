@@ -84,13 +84,19 @@ describe('Firestore Rules Security Audit & Multi-Branch RBAC Matrix', () => {
     // Phase 3a: no Creator cross-user personal read
     expect(rulesContent).not.toContain('allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);');
     expect(rulesContent).not.toContain('allow read: if isOwner() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);');
-    expect(rulesContent).toContain('allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;');
+    expect(rulesContent).toContain('resource.data.ownerUid == request.auth.uid');
+    expect(rulesContent).toContain("path[0] == 'users'");
+    expect(rulesContent).toContain('path[1] == request.auth.uid');
+    expect(rulesContent).toContain('isValidLedgerEntryOwnerUid(userId)');
   });
 
   it('should explicitly deny top-level bilties collection and scope publicBiltyVerifications by branchId (#23)', () => {
     expect(rulesContent).toMatch(/match \/bilties\/\{biltyId\} \{\s*allow read, write: if false;\s*\}/);
     expect(rulesContent).toContain('match /publicBiltyVerifications/{docId}');
-    expect(rulesContent).toContain('allow get: if true;');
+    // Phase 0b: legacy number-keyed docs are not publicly readable anymore
+    expect(rulesContent).not.toMatch(/match \/publicBiltyVerifications\/{docId} \{\s*allow get: if true;/);
+    expect(rulesContent).toContain('match /publicBiltyVerificationTokens/{tokenId}');
+    expect(rulesContent).toContain('function canUpdateBranchBilty(branchId)');
     expect(rulesContent).toContain('allow list: if isOwner();');
     expect(rulesContent).not.toMatch(/match \/publicBiltyVerifications\/\{docId\} \{[^}]*allow read: if true;/);
     expect(rulesContent).toContain('docId == docId.upper()');

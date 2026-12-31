@@ -75,6 +75,36 @@ service cloud.firestore {
       );
     }
 
+    // Phase 0b: create-only staff (createBilty without editDeleteBilty, e.g.
+    // the munshi preset) may create bilties and keep syncing their OWN
+    // non-deleted bilty, but must not soft-delete (_deleted=true) or
+    // overwrite somebody else's bilty. Edit/delete staff and the Creator
+    // keep full update rights (including tombstone writes).
+    function canUpdateBranchBilty(branchId) {
+      return hasBranchBiltyDelete(branchId) || (
+        hasBranchBiltyWrite(branchId) &&
+        (!('_deleted' in request.resource.data) || request.resource.data._deleted != true) &&
+        (!('_deleted' in resource.data) || resource.data._deleted != true) &&
+        'createdByUid' in resource.data &&
+        resource.data.createdByUid == request.auth.uid &&
+        (!('createdByUid' in request.resource.data) ||
+          request.resource.data.createdByUid == resource.data.createdByUid)
+      );
+    }
+
+    // Phase 0b: a Khata entry's ownerUid field must be bound to the uid in
+    // its document path. Without this, any signed-in user could write an
+    // entry under their own subtree stamped with a victim's ownerUid and
+    // have it merged into the victim's ledger by the collection-group
+    // query. The Creator's legacy email-keyed subtree is the one exception:
+    // there the path segment is the Creator email, not the uid.
+    function isValidLedgerEntryOwnerUid(pathUserId) {
+      return !('ownerUid' in request.resource.data) ||
+        request.resource.data.ownerUid == pathUserId ||
+        (isOwner() && pathUserId.lower() == callerEmailLower() &&
+          request.resource.data.ownerUid == request.auth.uid);
+    }
+
     function hasBranchBiltyRead(branchId) {
       return isOwner() || (
         isActiveBranchMember(branchId) &&
@@ -280,8 +310,20 @@ service cloud.firestore {
     // User-isolated collectionGroup lookup so each user loads only their own
     // Khata entries in 1 query. Phase 3a privacy: the App Creator has NO
     // cross-user read of personal records (matches privacy policy/matrix).
+    // Phase 0b: the read is bound to the document PATH
+    // (users/{auth.uid}/ledgerAccounts/{accountId}/entries/{entryId}), not
+    // just the ownerUid field, so an entry planted under another user's
+    // subtree with a forged ownerUid is never readable by the victim.
+    // Write-side ownerUid binding is enforced in the users/usersData
+    // ledgerAccounts matches below. If Firestore cannot prove the path
+    // condition for a collection-group list query it denies the query and
+    // the client falls back to per-account path-scoped fetches.
     match /{path=**}/entries/{entryId} {
-      allow read: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow read: if isSignedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        path[0] == 'users' &&
+        path[1] == request.auth.uid &&
+        path[2] == 'ledgerAccounts';
     }
 
     // Strict user data isolation: every user only has their own personal
@@ -295,11 +337,28 @@ service cloud.firestore {
       allow write: if (isSignedIn() && request.auth.uid == userId) ||
                       (isOwner() && userId.lower() == callerEmailLower());
 
+      // Phase 0b: Khata entries bind ownerUid to the path uid (see
+      // isValidLedgerEntryOwnerUid). The generic wildcard below excludes
+      // ledgerAccounts so it cannot bypass this check (rules are OR-ed).
+      match /ledgerAccounts/{accountId} {
+        allow read, write: if (isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower());
+      }
+      match /ledgerAccounts/{accountId}/entries/{entryId} {
+        allow read, delete: if (isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower());
+        allow create, update: if ((isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower())) &&
+                              isValidLedgerEntryOwnerUid(userId);
+      }
+
       match /{subcollection=**} {
-        allow read: if (isSignedIn() && request.auth.uid == userId) ||
-                       (isOwner() && userId.lower() == callerEmailLower());
-        allow write: if (isSignedIn() && request.auth.uid == userId) ||
-                        (isOwner() && userId.lower() == callerEmailLower());
+        allow read: if ((isSignedIn() && request.auth.uid == userId) ||
+                       (isOwner() && userId.lower() == callerEmailLower())) &&
+                       subcollection[0] != 'ledgerAccounts';
+        allow write: if ((isSignedIn() && request.auth.uid == userId) ||
+                        (isOwner() && userId.lower() == callerEmailLower())) &&
+                        subcollection[0] != 'ledgerAccounts';
       }
     }
 
@@ -480,10 +539,26 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
 
+      // Phase 0b: personal Khata ledger. Entry writes must bind ownerUid
+      // to the path uid so a forged ownerUid cannot inject entries into
+      // another user's collection-group fetch. The generic wildcard below
+      // excludes ledgerAccounts so it cannot bypass this check.
+      match /ledgerAccounts/{accountId} {
+        allow read, write: if (isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower());
+      }
+      match /ledgerAccounts/{accountId}/entries/{entryId} {
+        allow read, delete: if (isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower());
+        allow create, update: if ((isSignedIn() && request.auth.uid == userId) ||
+                              (isOwner() && userId.lower() == callerEmailLower())) &&
+                              isValidLedgerEntryOwnerUid(userId);
+      }
+
       match /{subcollection=**} {
         allow read: if ((isSignedIn() && request.auth.uid == userId) ||
-                       (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments';
-        allow write: if ((isSignedIn() && request.auth.uid == userId) || (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments';
+                       (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments' && subcollection[0] != 'ledgerAccounts';
+        allow write: if ((isSignedIn() && request.auth.uid == userId) || (isOwner() && userId.lower() == callerEmailLower())) && subcollection[0] != 'biltyAttachments' && subcollection[0] != 'ledgerAccounts';
       }
     }
 
@@ -616,16 +691,24 @@ service cloud.firestore {
       // Branch-scoped Bilty documents (new canonical `bilties` + transitional `biltiesDocs`)
       match /bilties/{docId} {
         allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchBiltyWrite(branchId) &&
-                                 isValidId(docId) &&
-                                 (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
+        allow create: if hasBranchBiltyWrite(branchId) &&
+                         isValidId(docId) &&
+                         ((!('_deleted' in request.resource.data) || request.resource.data._deleted != true) || hasBranchBiltyDelete(branchId)) &&
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
+        allow update: if canUpdateBranchBilty(branchId) &&
+                         isValidId(docId) &&
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
         allow delete: if hasBranchBiltyDelete(branchId);
       }
       match /biltiesDocs/{docId} {
         allow read: if hasBranchBiltyRead(branchId) || hasBranchAddaRead(branchId);
-        allow create, update: if hasBranchBiltyWrite(branchId) &&
-                                 isValidId(docId) &&
-                                 (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
+        allow create: if hasBranchBiltyWrite(branchId) &&
+                         isValidId(docId) &&
+                         ((!('_deleted' in request.resource.data) || request.resource.data._deleted != true) || hasBranchBiltyDelete(branchId)) &&
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
+        allow update: if canUpdateBranchBilty(branchId) &&
+                         isValidId(docId) &&
+                         (!('branchId' in request.resource.data) || request.resource.data.branchId == branchId);
         allow delete: if hasBranchBiltyDelete(branchId);
       }
 
@@ -832,10 +915,21 @@ service cloud.firestore {
       }
     }
 
-    // Public bilty verification records (#23: single-document get publicly; list restricted to App Creator)
-    // Branch-scoped create/update/delete validates caller's permission on matching branchId
+    // Legacy number-keyed bilty verification records. Phase 0b: these are
+    // NO LONGER publicly readable — predictable bilty numbers made every
+    // record enumerable by anyone. Public verification goes through the
+    // unguessable-token collection below only. The client no longer writes
+    // or reads this collection; create/update stay branch-scoped (not
+    // public) so older app versions do not hard-fail before their token
+    // write, and delete stays available for cleanup of existing docs.
+    // Get is limited to the Creator and staff who can already read that
+    // branch's bilties.
     match /publicBiltyVerifications/{docId} {
-      allow get: if true;
+      allow get: if isOwner() ||
+                    (resource != null &&
+                      'branchId' in resource.data &&
+                      resource.data.branchId is string &&
+                      hasBranchBiltyRead(resource.data.branchId));
       allow list: if isOwner();
       allow create: if docId is string &&
                        docId.size() >= 1 &&
@@ -868,10 +962,10 @@ service cloud.firestore {
                          hasBranchBiltyDelete(resource.data.branchId));
     }
 
-    // Unguessable-token public bilty verification (Phase 3a). New QR codes
+    // Unguessable-token public bilty verification (Phase 3a/0b). QR codes
     // link with &t={TOKEN}; the token is the document id and is never stored
-    // in the document. Legacy number-keyed docs above remain for printed QR
-    // codes until the website verifier supports tokens.
+    // in the document. This is the ONLY publicly readable verification
+    // record: knowing the bilty number alone reveals nothing.
     match /publicBiltyVerificationTokens/{tokenId} {
       allow get: if tokenId is string && tokenId.size() >= 16 && tokenId.size() <= 64;
       allow list: if isOwner();
@@ -890,14 +984,20 @@ service cloud.firestore {
                        tokenId.size() >= 16 &&
                        tokenId.size() <= 64 &&
                        tokenId.matches('^[A-Za-z0-9_-]+$') &&
-                       request.resource.data.biltyNo == resource.data.biltyNo &&
                        hasOnlyPublicBiltyFields() &&
                        (
                          isOwner() ||
                          ('branchId' in resource.data &&
                            resource.data.branchId is string &&
                            (!('branchId' in request.resource.data) || request.resource.data.branchId == resource.data.branchId) &&
-                           hasBranchBiltyWrite(resource.data.branchId))
+                           (
+                             // Edit/delete staff may renumber (biltyNo change);
+                             // create-only staff may only refresh the same
+                             // bilty's public fields, never repoint a token.
+                             hasBranchBiltyDelete(resource.data.branchId) ||
+                             (hasBranchBiltyWrite(resource.data.branchId) &&
+                               request.resource.data.biltyNo == resource.data.biltyNo)
+                           ))
                        );
       allow delete: if isOwner() ||
                        ('branchId' in resource.data &&

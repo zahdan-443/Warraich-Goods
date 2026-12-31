@@ -342,12 +342,21 @@ export async function clearLocalAndIndexedDbForUser(userId: string): Promise<voi
 /**
  * Collects user's public verification doc IDs (from local & Firestore bilties) before wiping.
  */
-async function collectUserPublicBiltyNos(userId: string): Promise<string[]> {
+async function collectUserPublicBiltyNos(
+  userId: string
+): Promise<{ numbers: string[]; tokens: string[] }> {
   const numbers = new Set<string>();
-  try {
-    for (const b of getStoredBilties()) {
-      if (b?.biltyNo) numbers.add(String(b.biltyNo).trim().toUpperCase());
+  const tokens = new Set<string>();
+  const collect = (item: { biltyNo?: unknown; verificationToken?: unknown } | null | undefined) => {
+    if (item?.biltyNo) numbers.add(String(item.biltyNo).trim().toUpperCase());
+    // Phase 0b: token docs must be purged too, or a deleted account's
+    // bilties stay publicly verifiable through their QR tokens.
+    if (typeof item?.verificationToken === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(item.verificationToken.trim())) {
+      tokens.add(item.verificationToken.trim());
     }
+  };
+  try {
+    for (const b of getStoredBilties()) collect(b);
   } catch {
     // ignore
   }
@@ -358,25 +367,23 @@ async function collectUserPublicBiltyNos(userId: string): Promise<string[]> {
         () => null
       );
       if (legacySnap && legacySnap.exists() && Array.isArray(legacySnap.data()?.items)) {
-        for (const item of legacySnap.data().items) {
-          if (item?.biltyNo) numbers.add(String(item.biltyNo).trim().toUpperCase());
-        }
+        for (const item of legacySnap.data().items) collect(item);
       }
       const perDocSnap = await withTimeout(getDocs(collection(db, 'users', userId, 'biltiesDocs')), 8000).catch(
         () => null
       );
       if (perDocSnap) {
-        perDocSnap.forEach(d => {
-          const data = d.data();
-          if (data?.biltyNo) numbers.add(String(data.biltyNo).trim().toUpperCase());
-        });
+        perDocSnap.forEach(d => collect(d.data()));
       }
     } catch {
       // ignore read failure during collection gather
     }
   }
 
-  return Array.from(numbers).filter(Boolean);
+  return {
+    numbers: Array.from(numbers).filter(Boolean),
+    tokens: Array.from(tokens).filter(Boolean)
+  };
 }
 
 /**
@@ -399,8 +406,11 @@ export async function purgeAllUserFirestoreData(userId: string): Promise<void> {
 
   // 1. Purge user-created public bilty verifications BEFORE wiping bilties
   await runStep('publicBiltyVerifications', async () => {
-    const publicNos = await collectUserPublicBiltyNos(userId);
+    const { numbers: publicNos, tokens: publicTokens } = await collectUserPublicBiltyNos(userId);
     const pubRefs: Array<ReturnType<typeof doc>> = [];
+    for (const token of publicTokens) {
+      pubRefs.push(doc(firestore, 'publicBiltyVerificationTokens', token));
+    }
     for (const bNo of publicNos) {
       pubRefs.push(doc(firestore, 'publicBiltyVerifications', bNo));
       const cleanId = bNo.replace(/[^A-Z0-9]/g, '');
