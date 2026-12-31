@@ -1,17 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Bookmark,
   Brain,
   Check,
   Copy,
-  FilePlus2,
   FileText,
   Globe,
   HardDrive,
   Image as ImageIcon,
-  LayoutPanelLeft,
   MapPin,
-  Maximize2,
   Menu,
   Mic,
   MicOff,
@@ -23,11 +21,13 @@ import {
   RotateCcw,
   Search,
   Send,
+  Settings,
   Sparkles,
   Square,
   Trash2,
   Volume2,
   VolumeX,
+  Wifi,
   WifiOff,
   X
 } from 'lucide-react';
@@ -186,6 +186,7 @@ export interface MunshiViewProps {
   onOpenPrintableBilty?: (biltyNo: string) => void;
   compactMode?: boolean;
   onExpandFull?: () => void;
+  onBackToHome?: () => void;
   initialSection?: MunshiWorkspaceSection;
 }
 
@@ -264,6 +265,12 @@ function getSourceLabel(tag?: MunshiChatMessage['sourceTag'], mode?: MunshiChatM
   return 'Offline';
 }
 
+function isMapsIntentPrompt(text: string): boolean {
+  return /\b(map|maps|route|direction|directions|distance|near|nearby|location|motorway|highway|toll|m-?\d)\b|راستہ|فاصلہ|موٹروے|لوکیشن|نقشہ/i.test(
+    text
+  );
+}
+
 export const MunshiView: React.FC<MunshiViewProps> = ({
   lang,
   userEmail,
@@ -281,7 +288,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   onAddFuelLog,
   onOpenPrintableBilty,
   compactMode = false,
-  onExpandFull,
+  onExpandFull: _onExpandFull,
+  onBackToHome,
   initialSection = 'chat'
 }) => {
   const isUr = lang === 'ur';
@@ -324,8 +332,8 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const [canvasMode, setCanvasMode] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(() => { try { return localStorage.getItem('munshi_auto_speak') === '1'; } catch { return false; } });
   const [voiceLang, setVoiceLang] = useState<VoiceLangChoice>(() => { try { return (localStorage.getItem('munshi_voice_lang') as VoiceLangChoice) || 'roman_ur'; } catch { return 'roman_ur'; } });
-  const [voiceRouteLabel, setVoiceRouteLabel] = useState('Offline · Free');
-  const [voiceDraftCount, setVoiceDraftCount] = useState(() => { try { return loadVoiceDrafts(localStorage).length; } catch { return 0; } });
+  const [, setVoiceRouteLabel] = useState('Offline · Free');
+  const [, setVoiceDraftCount] = useState(() => { try { return loadVoiceDrafts(localStorage).length; } catch { return 0; } });
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<MunshiAttachmentPayload | null>(null);
   const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
@@ -507,16 +515,20 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     );
   }
 
+  const isOnlineModeEnabled = routingMode !== 'offline_only';
+
   const handleSetRoutingMode = (mode: MunshiRoutingMode) => {
     setRoutingModeState(mode);
     persistRoutingMode(mode);
     showToast(
-      mode === 'offline_first'
-        ? isUr ? 'موڈ: پہلے آف لائن' : 'Mode: Offline First (Auto)'
-        : mode === 'offline_only'
-          ? isUr ? 'موڈ: صرف آف لائن' : 'Mode: Offline Only'
-          : isUr ? 'موڈ: لائیو AI ترجیح' : 'Mode: Prefer Live AI'
+      mode === 'offline_only'
+        ? isUr ? 'آن لائن موڈ بند — صرف آف لائن' : 'Online Mode off · Offline only'
+        : isUr ? 'آن لائن موڈ آن — لائیو AI، ویب اور میپس' : 'Online Mode on · Live AI, web & maps'
     );
+  };
+
+  const handleToggleOnlineMode = () => {
+    handleSetRoutingMode(isOnlineModeEnabled ? 'offline_only' : 'online_prefer');
   };
 
   const handleSyncNow = async (silent = false) => {
@@ -706,6 +718,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     const attachment = opts?.attachment ?? null;
     const wantCanvas = Boolean(opts?.forceCanvas || canvasMode);
     const hasMedia = Boolean(attachment);
+    const autoMaps = isOnlineModeEnabled && !hasMedia && (mapsMode || isMapsIntentPrompt(promptText));
+    const autoWeb = isOnlineModeEnabled && !autoMaps;
+    const autoSite = isOnlineModeEnabled && !autoMaps;
     const wantsOnlineFeature = hasMedia || webSearch || mapsMode || wantCanvas;
     const detectedLang = detectMunshiLang(promptText);
 
@@ -794,9 +809,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
           message: promptText,
           history: historyPayload,
           context: contextSnapshot,
-          webSearch: webSearch && !mapsMode,
-          mapsMode: mapsMode && !hasMedia,
-          includeWebsite: includeWebsite && !mapsMode,
+          webSearch: autoWeb,
+          mapsMode: autoMaps,
+          includeWebsite: autoSite,
           canvasMode: wantCanvas,
           gemInstruction: activeGem?.instruction,
           attachment: attachment || undefined
@@ -952,21 +967,6 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
     await runAssistantReply(thread, prevUser.text, priorMsgs.slice(0, -1));
   };
 
-  const handleAskOnline = async (assistantMsg: MunshiChatMessage) => {
-    if (isStreaming || !isOnline || routingMode === 'offline_only') return;
-    const thread = threads.find((t) => t.id === assistantMsg.threadId);
-    if (!thread) return;
-    const currentMsgs = loadMunshiMessages(thread.id, false);
-    const idx = currentMsgs.findIndex((m) => m.id === assistantMsg.id);
-    if (idx <= 0) return;
-    const prevUser = [...currentMsgs.slice(0, idx)].reverse().find((m) => m.role === 'user');
-    if (!prevUser) return;
-
-    const priorMsgs = truncateMunshiMessagesFrom(thread.id, assistantMsg.id);
-    refreshLocalState();
-    await runAssistantReply(thread, prevUser.text, priorMsgs.slice(0, -1), { forceOnline: true });
-  };
-
   const handleConfirmProposal = async (
     msgId: string,
     proposal: MunshiActionProposal,
@@ -1072,22 +1072,22 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const pinnedPrompts = prompts.filter((p) => p.pinned).slice(0, 4);
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#f8f5ec] dark:bg-[#14161c] border-e border-[#e4e1cf] dark:border-[#2a2e38] w-[268px] max-w-[85vw]">
+    <div className="flex flex-col h-full bg-[#f0f4f9] dark:bg-[#1e1f20] border-e border-[#dfe4ea] dark:border-[#2f3136] w-[276px] max-w-[85vw]">
       {/* Sidebar Header */}
       <div className="flex items-center justify-between px-3 pt-3 pb-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-[#1a73e8] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <span className="text-sm font-bold text-[#0f2942] dark:text-slate-100 truncate">
-            {isUr ? 'منشی AI' : 'Munshi'}
+          <span className="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] truncate">
+            {isUr ? 'منشی' : 'Munshi'}
           </span>
         </div>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
           aria-label="Collapse sidebar"
-          className="p-2 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#ece8da] dark:hover:bg-[#222530] cursor-pointer"
+          className="min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer"
         >
           <PanelLeftClose className="w-4 h-4" />
         </button>
@@ -1098,35 +1098,80 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
         <button
           type="button"
           onClick={() => handleNewChat()}
-          className="w-full min-h-[42px] px-3 rounded-xl bg-white dark:bg-[#1c1f27] border border-[#e4e1cf] dark:border-[#2d313b] text-xs font-semibold text-[#0f2942] dark:text-slate-100 flex items-center gap-2 hover:border-[#5e714c] dark:hover:border-emerald-500 cursor-pointer"
+          className="w-full min-h-[44px] px-3.5 rounded-full bg-white dark:bg-[#282a2c] border border-[#dce2ea] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2.5 hover:bg-[#e8f0fe] dark:hover:bg-[#32363a] hover:border-[#1a73e8]/40 cursor-pointer transition-colors"
         >
-          <Plus className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+          <Plus className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
           <span>{isUr ? 'نئی گفتگو' : 'New chat'}</span>
         </button>
       </div>
 
       {/* Live Search */}
-      <div className="px-3 pb-2 shrink-0">
+      <div className="px-3 pb-2.5 shrink-0">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#8e8e75] absolute start-2.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#5f6368] dark:text-[#9aa0a6] absolute start-3 top-1/2 -translate-y-1/2" />
           <input
             value={threadSearch}
             onChange={(e) => setThreadSearch(e.target.value)}
             placeholder={isUr ? 'گفتگو تلاش کریں...' : 'Search chats...'}
-            className="w-full min-h-[36px] rounded-lg bg-[#efece1] dark:bg-[#1b1e26] ps-8 pe-2.5 text-xs text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none focus:ring-1 focus:ring-[#5e714c]"
+            className="w-full min-h-[40px] rounded-full bg-[#e4eaf2] dark:bg-[#282a2c] ps-8.5 pe-3 text-xs text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/40 dark:focus:ring-[#8ab4f8]/40"
           />
         </div>
       </div>
 
+      {/* Single Online Mode Toggle */}
+      <div className="px-3 pb-2.5 shrink-0">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isOnlineModeEnabled}
+          data-testid="munshi-online-mode-toggle"
+          onClick={handleToggleOnlineMode}
+          className={`w-full min-h-[48px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2.5 text-start transition-colors cursor-pointer ${
+            isOnlineModeEnabled
+              ? 'bg-[#e8f0fe] dark:bg-[#1e3148] border-[#1a73e8]/30 dark:border-[#8ab4f8]/30 text-[#1967d2] dark:text-[#aecbfa]'
+              : 'bg-white dark:bg-[#282a2c] border-[#dce2ea] dark:border-[#3c4043] text-[#444746] dark:text-[#c4c7c5]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {isOnlineModeEnabled ? (
+              <Wifi className="w-4 h-4 shrink-0" />
+            ) : (
+              <WifiOff className="w-4 h-4 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div className="text-xs font-semibold leading-tight">
+                {isUr ? 'آن لائن موڈ' : 'Online Mode'}
+              </div>
+              <div className="text-[10.5px] opacity-80 leading-tight truncate mt-0.5">
+                {isOnlineModeEnabled
+                  ? isUr ? 'لائیو AI، ویب اور میپس آن' : 'Live AI, web & maps'
+                  : isUr ? 'صرف آف لائن میموری' : 'Local memory only'}
+              </div>
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className={`w-9 h-5 rounded-full p-0.5 shrink-0 flex items-center transition-colors ${
+              isOnlineModeEnabled
+                ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] justify-end'
+                : 'bg-[#cbd5e1] dark:bg-[#5f6368] justify-start'
+            }`}
+          >
+            <span className="w-4 h-4 rounded-full bg-white dark:bg-[#131314] shadow-xs" />
+          </span>
+        </button>
+      </div>
+
       {/* Primary Workspace Links */}
-      <div className="px-2 pb-2 space-y-0.5 shrink-0 border-b border-[#e4e1cf] dark:border-[#2a2e38]">
+      <div className="px-2 pb-2 space-y-0.5 shrink-0 border-b border-[#dfe4ea] dark:border-[#2f3136]">
         {([
           { id: 'memory', label: isUr ? `AI میموری (${memories.filter((m) => m.active).length})` : `Memory · ${memories.filter((m) => m.active).length}`, Icon: Brain },
           { id: 'gems', label: isUr ? `جیمز / پرسونا (${gems.length})` : `Gems · ${gems.length}`, Icon: Sparkles },
           { id: 'prompts', label: isUr ? `پرامپٹ لائبریری (${prompts.length})` : `Saved Prompts · ${prompts.length}`, Icon: Bookmark },
           { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} orders`, Icon: NotebookPen },
           { id: 'website', label: isUr ? 'ویب سائٹ کیش' : 'Website Cache', Icon: Globe },
-          { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive }
+          { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive },
+          { id: 'settings', label: isUr ? 'منشی سیٹنگز' : 'Settings', Icon: Settings }
         ] as Array<{ id: MunshiWorkspaceSection; label: string; Icon: React.FC<{ className?: string }> }>).map((item) => {
           const active = section === item.id;
           return (
@@ -1139,10 +1184,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                   setSidebarOpen(false);
                 }
               }}
-              className={`w-full min-h-[38px] px-2.5 rounded-lg text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
+              className={`w-full min-h-[40px] px-3 rounded-full text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                 active
-                  ? 'bg-[#e9e4d3] dark:bg-[#232833] text-[#0f2942] dark:text-emerald-300 font-semibold'
-                  : 'text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
+                  ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc] font-semibold'
+                  : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
               }`}
             >
               <item.Icon className="w-4 h-4 shrink-0 opacity-85" />
@@ -1154,11 +1199,11 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
       {/* Scrollable Recent Chats */}
       <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 space-y-0.5">
-        <div className="px-2.5 pb-1 text-[11px] font-semibold text-[#7c7d67] dark:text-slate-500">
+        <div className="px-3 pb-1 text-[11px] font-semibold text-[#5f6368] dark:text-[#9aa0a6]">
           {isUr ? 'حالیہ گفتگو' : 'Recent'}
         </div>
         {filteredThreads.length === 0 ? (
-          <p className="px-2.5 py-4 text-[11px] text-[#8e8e75]">
+          <p className="px-3 py-4 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
             {threadSearch ? (isUr ? 'کوئی نتیجہ نہیں ملا' : 'No matching chats') : (isUr ? 'ابھی کوئی گفتگو نہیں' : 'No conversations yet')}
           </p>
         ) : (
@@ -1167,10 +1212,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
             return (
               <div
                 key={thr.id}
-                className={`group flex items-center gap-1 rounded-lg px-2 py-1 min-h-[38px] ${
+                className={`group flex items-center gap-1 rounded-full px-3 py-1 min-h-[40px] ${
                   active
-                    ? 'bg-[#e9e4d3] dark:bg-[#232833] text-[#0f2942] dark:text-slate-100'
-                    : 'text-[#3b3c2d] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
+                    ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc]'
+                    : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
                 }`}
               >
                 <button
@@ -1195,7 +1240,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     refreshLocalState();
                   }}
                   aria-label="Delete chat"
-                  className="opacity-60 group-hover:opacity-100 p-1 rounded text-[#8e8e75] hover:text-rose-600 cursor-pointer shrink-0"
+                  className="opacity-60 group-hover:opacity-100 p-1.5 rounded-full text-[#5f6368] hover:text-rose-600 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -1206,42 +1251,48 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       </div>
 
       {/* Sync footer */}
-      <div className="p-2.5 border-t border-[#e4e1cf] dark:border-[#2a2e38] shrink-0 flex items-center justify-between gap-2 text-[11px] text-[#6f705c] dark:text-slate-400">
-        <span className="min-w-0 flex-1 leading-snug tabular-nums" data-sync-truth data-sync-kind={appSyncKind} title={appSyncTruth}>
-          {appSyncTruth}
-          {pendingOutbox > 0 ? ` · ${isUr ? `منشی ${pendingOutbox} زیر التوا` : `Munshi ${pendingOutbox} waiting`}` : ''}
-        </span>
-        <div className="flex items-center gap-1 shrink-0">
+      <div className="p-3 border-t border-[#dfe4ea] dark:border-[#2f3136] shrink-0 space-y-2">
+        {onBackToHome && (
           <button
             type="button"
-            disabled={syncing}
-            onClick={() => void handleSyncNow(false)}
-            aria-label="Sync now"
-            className="p-1.5 rounded-lg hover:bg-[#ece8da] dark:hover:bg-[#222530] cursor-pointer"
+            onClick={onBackToHome}
+            className="w-full min-h-[38px] px-3 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] flex items-center gap-2 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+            <span>{isUr ? 'ہوم پر واپس جائیں' : 'Back to Home'}</span>
           </button>
-          <button
-            type="button"
-            onClick={handleExportBackup}
-            title="Export JSON Backup"
-            className="px-2 py-1 rounded-lg hover:bg-[#ece8da] dark:hover:bg-[#222530] font-semibold cursor-pointer"
-          >
-            JSON
-          </button>
+        )}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+          <span className="min-w-0 flex-1 leading-snug tabular-nums" data-sync-truth data-sync-kind={appSyncKind} title={appSyncTruth}>
+            {appSyncTruth}
+            {pendingOutbox > 0 ? ` · ${isUr ? `منشی ${pendingOutbox} زیر التوا` : `Munshi ${pendingOutbox} waiting`}` : ''}
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => void handleSyncNow(false)}
+              aria-label="Sync now"
+              className="p-2 rounded-full hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              title="Export JSON Backup"
+              className="px-2 py-1 rounded-full hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] font-semibold cursor-pointer"
+            >
+              JSON
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div
-      className={`relative flex w-full overflow-hidden bg-[#fdfbf7] dark:bg-[#0f1115] ${
-        compactMode
-          ? 'h-full'
-          : 'h-[calc(100dvh-4.25rem)] max-h-[calc(100dvh-4.25rem)] rounded-2xl border border-[#e4e1cf] dark:border-[#2a2e38]'
-      }`}
-    >
+    <div className="relative flex flex-1 w-full h-full min-h-0 overflow-hidden bg-white dark:bg-[#131314]">
       {/* Desktop persistent collapsible rail */}
       {!compactMode && sidebarOpen && (
         <aside className="hidden lg:flex h-full shrink-0">
@@ -1263,79 +1314,60 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
       {/* Center Column */}
       <div className="flex-1 min-w-0 flex flex-col h-full">
-        {/* Compact Top Bar */}
-        <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#ecece0] dark:border-[#232732] bg-[#fdfbf7]/95 dark:bg-[#0f1115]/95 shrink-0">
+        {/* Minimal Gemini Top Bar */}
+        <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#e8edf3] dark:border-[#232529] bg-white/95 dark:bg-[#131314]/95 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
               aria-label="Toggle sidebar"
-              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#0f2942] dark:text-slate-100 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-sm font-bold text-[#0f2942] dark:text-slate-100 truncate">
-                <span>
-                  {section === 'chat'
-                    ? isUr ? activeGem?.nameUr || 'منشی AI' : activeGem?.name || 'Munshi'
-                    : section === 'memory'
-                      ? isUr ? 'AI میموری' : 'AI Memory'
-                      : section === 'gems'
-                        ? isUr ? 'جیمز' : 'Gems'
-                        : section === 'prompts'
-                          ? isUr ? 'محفوظ پرامپٹس' : 'Saved Prompts'
-                          : section === 'desk'
-                            ? isUr ? 'ہیڈ آفس ڈیسک' : 'Desk'
-                            : section === 'website'
-                              ? isUr ? 'ویب سائٹ علم' : 'Website Cache'
+            <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-sm sm:text-[15px] font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] truncate">
+                {section === 'chat'
+                  ? isUr ? activeGem?.nameUr || 'منشی' : activeGem?.name || 'Munshi'
+                  : section === 'memory'
+                    ? isUr ? 'AI میموری' : 'Memory'
+                    : section === 'gems'
+                      ? isUr ? 'جیمز' : 'Gems'
+                      : section === 'prompts'
+                        ? isUr ? 'محفوظ پرامپٹس' : 'Saved Prompts'
+                        : section === 'desk'
+                          ? isUr ? 'ڈیسک' : 'Desk'
+                          : section === 'website'
+                            ? isUr ? 'ویب سائٹ کیش' : 'Website Cache'
+                            : section === 'settings'
+                              ? isUr ? 'سیٹنگز' : 'Settings'
                               : 'Google Hub'}
-                </span>
-              </div>
-              <div className="text-[11px] text-[#7c7d67] dark:text-slate-400 truncate tabular-nums">
-                {routingMode === 'offline_first'
-                  ? 'Offline First'
-                  : routingMode === 'offline_only'
-                    ? 'Offline Only'
-                    : 'Online AI'}
-                {!isOnline ? ' · No internet' : ''}
-                {section === 'chat' && memories.filter((m) => m.active).length > 0
-                  ? ` · ${memories.filter((m) => m.active).length} mem`
-                  : ''}
-              </div>
+              </span>
+              <span className="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] whitespace-nowrap">
+                · {isOnlineModeEnabled ? (isUr ? 'آن لائن' : 'Online') : (isUr ? 'آف لائن' : 'Offline')}
+                {!isOnline ? (isUr ? ' · انٹرنیٹ نہیں' : ' · No internet') : ''}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {section !== 'chat' && (
+            {section !== 'chat' ? (
               <button
                 type="button"
                 onClick={() => setSection('chat')}
-                className="min-h-[38px] px-2.5 rounded-xl text-xs font-semibold text-[#0f2942] dark:text-emerald-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                className="min-h-[40px] px-3 rounded-full text-xs font-semibold text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-[#e8f0fe] dark:hover:bg-[#1e3148] cursor-pointer"
               >
                 {isUr ? 'چیٹ' : 'Chat'}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setCanvasOpen((v) => !v)}
-              title={isUr ? 'کینوس ایڈیٹر' : 'Toggle Canvas Editor'}
-              className={`min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
-                canvasOpen
-                  ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
-                  : 'text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a]'
-              }`}
-            >
-              <LayoutPanelLeft className="w-4 h-4" />
-            </button>
-            {compactMode && onExpandFull && (
+            ) : (
               <button
                 type="button"
-                onClick={onExpandFull}
-                aria-label="Open full Munshi workspace"
-                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#4a4b38] dark:text-slate-300 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                onClick={() => handleNewChat()}
+                aria-label="New chat"
+                title={isUr ? 'نئی گفتگو' : 'New chat'}
+                className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
               >
-                <Maximize2 className="w-4 h-4" />
+                <Pencil className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -1343,7 +1375,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
         {/* Inline toast */}
         {toast && (
-          <div className="mx-auto mt-2 px-3.5 py-1.5 rounded-full bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-medium shadow-sm shrink-0">
+          <div className="mx-auto mt-2 px-4 py-1.5 rounded-full bg-[#1f1f1f] dark:bg-[#e3e3e3] text-white dark:text-[#131314] text-xs font-medium shadow-sm shrink-0">
             {toast}
           </div>
         )}
@@ -1359,20 +1391,20 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                 const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
                 userScrolledUpRef.current = !nearBottom;
               }}
-              className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4"
+              className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4"
             >
-              <div className="max-w-3xl mx-auto space-y-5 pb-4">
+              <div className="max-w-3xl mx-auto space-y-6 pb-4">
                 {messages.length === 0 ? (
                   /* Clean Gemini-style Zero-State Hero */
-                  <div className="pt-8 sm:pt-14 pb-2 px-1 space-y-6">
+                  <div className="pt-8 sm:pt-16 pb-2 px-1 space-y-7">
                     <div className="space-y-2 text-center">
-                      <h1 className="text-2xl sm:text-3xl font-bold leading-[1.9] py-1 text-[#0f2942] dark:text-slate-100">
+                      <h1 className="text-2xl sm:text-4xl font-semibold leading-[1.9] py-1 text-[#1f1f1f] dark:text-[#e3e3e3] tracking-tight">
                         {isUr ? 'السلام علیکم، زاہدان' : 'Salam, Zahdan'}
                       </h1>
-                      <p className="text-sm leading-relaxed text-[#6f705c] dark:text-slate-400">
-                        {isUr
-                          ? 'پہلے اپنی میموری (آف لائن) · ہیڈ آفس ڈرائیور/پارٹی/آرڈر رجسٹر · منی مزدا صرف پڑھنے کے لیے'
-                          : 'Own memory first · Head Office Driver, Party & Order registers · Mini Mazda read-only.'}
+                      <p className="text-sm leading-relaxed text-[#5f6368] dark:text-[#9aa0a6]">
+                        {isOnlineModeEnabled
+                          ? (isUr ? 'آن لائن موڈ فعال ہے — کیا مدد کر سکتا ہوں؟' : 'Online mode is on — how can I help you today?')
+                          : (isUr ? 'آف لائن موڈ — اپنی میموری اور رجسٹرز سے فوراً پوچھیں' : 'Offline mode — ask from your saved records and memory.')}
                       </p>
                     </div>
 
@@ -1386,15 +1418,15 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                               setInputText(isUr && card.prefillUr ? card.prefillUr : card.prompt);
                               composerRef.current?.focus();
                             } else {
-                              void handleSendMessage(card.prompt, { forceCanvas: card.canvas });
+                              void handleSendMessage(card.prompt);
                             }
                           }}
-                          className="text-start p-3.5 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] hover:border-[#5e714c] dark:hover:border-emerald-500 transition-colors cursor-pointer space-y-1 min-h-[74px]"
+                          className="text-start p-4 rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] hover:bg-[#e5ecf5] dark:hover:bg-[#282a2c] border border-transparent hover:border-[#1a73e8]/25 transition-colors cursor-pointer space-y-1 min-h-[76px]"
                         >
-                          <div className="text-xs font-bold text-[#0f2942] dark:text-slate-100">
+                          <div className="text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
                             {isUr ? card.labelUr : card.labelEn}
                           </div>
-                          <div className="text-xs text-[#6f705c] dark:text-slate-400 line-clamp-2">
+                          <div className="text-xs text-[#5f6368] dark:text-[#9aa0a6] line-clamp-2">
                             {isUr ? card.hintUr : card.hintEn}
                           </div>
                         </button>
@@ -1403,7 +1435,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
 
                     {pinnedPrompts.length > 0 && (
                       <div className="space-y-2">
-                        <div className="text-[11px] font-semibold text-[#7c7d67] dark:text-slate-500 px-1">
+                        <div className="text-[11px] font-semibold text-[#5f6368] dark:text-[#9aa0a6] px-1">
                           {isUr ? 'پن کیے گئے پرامپٹس' : 'Pinned Prompts'}
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -1415,7 +1447,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                 setInputText(p.prompt);
                                 composerRef.current?.focus();
                               }}
-                              className="min-h-[38px] px-3 rounded-xl border border-[#e4e1cf] dark:border-[#2d313b] bg-[#f8f5ec] dark:bg-[#171a22] text-xs font-medium text-[#3b3c2d] dark:text-slate-200 hover:border-[#5e714c] cursor-pointer"
+                              className="min-h-[40px] px-3.5 rounded-full bg-[#f0f4f9] dark:bg-[#1e1f20] hover:bg-[#e5ecf5] dark:hover:bg-[#282a2c] text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] cursor-pointer"
                             >
                               {p.title}
                             </button>
@@ -1435,12 +1467,12 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                       return (
                         <div key={msg.id} className="flex flex-col items-end gap-1 group">
                           {editingMsgId === msg.id ? (
-                            <div className="w-full max-w-xl rounded-2xl border border-[#5e714c] dark:border-emerald-500 bg-white dark:bg-[#1a1c22] p-3 space-y-2">
+                            <div className="w-full max-w-xl rounded-2xl border border-[#1a73e8]/50 dark:border-[#8ab4f8]/50 bg-[#f0f4f9] dark:bg-[#1e1f20] p-3 space-y-2">
                               <textarea
                                 rows={3}
                                 value={editingDraft}
                                 onChange={(e) => setEditingDraft(e.target.value)}
-                                className="w-full rounded-xl bg-[#fdfbf7] dark:bg-[#14171e] border border-[#e4e1cf] dark:border-[#343946] p-2.5 text-xs text-[#26271d] dark:text-slate-100"
+                                className="w-full rounded-xl bg-white dark:bg-[#131314] border border-[#dce2ea] dark:border-[#3c4043] p-2.5 text-sm text-[#1f1f1f] dark:text-[#e3e3e3] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30"
                               />
                               <div className="flex items-center justify-end gap-2">
                                 <button
@@ -1449,14 +1481,14 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                     setEditingMsgId(null);
                                     setEditingDraft('');
                                   }}
-                                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold text-[#6f705c] cursor-pointer"
+                                  className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer"
                                 >
                                   {isUr ? 'منسوخ' : 'Cancel'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleEditAndResubmit(msg)}
-                                  className="min-h-[36px] px-3.5 rounded-lg bg-[#0f2942] dark:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                  className="min-h-[38px] px-4 rounded-full bg-[#1a73e8] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117] text-xs font-semibold cursor-pointer"
                                 >
                                   {isUr ? 'اپڈیٹ اور بھیجیں' : 'Save & Send'}
                                 </button>
@@ -1464,7 +1496,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                             </div>
                           ) : (
                             <>
-                              <div className="max-w-[88%] sm:max-w-[80%] rounded-3xl rounded-te-md bg-[#0f2942] dark:bg-[#1f3b32] text-white px-4 py-2.5 text-[14px] leading-relaxed space-y-2">
+                              <div className="max-w-[88%] sm:max-w-[78%] rounded-3xl rounded-te-md bg-[#e9eef6] dark:bg-[#282a2c] text-[#1f1f1f] dark:text-[#e3e3e3] px-4 py-2.5 text-[15px] leading-relaxed space-y-2">
                                 {msg.imagePreview && (
                                   <img
                                     src={msg.imagePreview}
@@ -1473,7 +1505,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                   />
                                 )}
                                 {msg.attachment && !msg.imagePreview && (
-                                  <div className="inline-flex items-center gap-1.5 text-xs opacity-90 bg-white/10 rounded-lg px-2.5 py-1">
+                                  <div className="inline-flex items-center gap-1.5 text-xs bg-white/70 dark:bg-black/25 rounded-lg px-2.5 py-1">
                                     <FileText className="w-3.5 h-3.5" />
                                     <span className="truncate max-w-[200px]">{msg.attachment.name}</span>
                                   </div>
@@ -1490,7 +1522,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                     setEditingDraft(msg.text);
                                   }}
                                   title={isUr ? 'ترمیم کریں' : 'Edit & resubmit'}
-                                  className="p-1.5 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                  className="p-1.5 rounded-full text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -1502,9 +1534,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                     setTimeout(() => setCopiedMsgId(null), 1500);
                                   }}
                                   title={isUr ? 'کاپی' : 'Copy'}
-                                  className="p-1.5 rounded-lg text-[#6f705c] dark:text-slate-400 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                  className="p-1.5 rounded-full text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                                 >
-                                  {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-[#1a73e8]" /> : <Copy className="w-3.5 h-3.5" />}
                                 </button>
                               </div>
                             </>
@@ -1513,19 +1545,19 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                       );
                     }
 
-                    // Assistant turn
+                    // Assistant turn (clean Gemini unboxed style)
                     return (
                       <div key={msg.id} className="space-y-1.5 group">
-                        <div className="flex items-center gap-2 text-[11px] text-[#7c7d67] dark:text-slate-400">
-                          <Sparkles className="w-3.5 h-3.5 text-[#5e714c] dark:text-emerald-400 shrink-0" />
-                          <span className="font-semibold text-[#0f2942] dark:text-slate-200">Munshi</span>
+                        <div className="flex items-center gap-2 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+                          <Sparkles className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8] shrink-0" />
+                          <span className="font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">Munshi</span>
                           <span>· {getSourceLabel(msg.sourceTag, msg.mode)}</span>
                           {msg.stopped && <span>· Stopped</span>}
                         </div>
 
-                        <div className="ps-5 sm:ps-6 space-y-2">
+                        <div className="ps-6 space-y-2 text-[#1f1f1f] dark:text-[#e3e3e3]">
                           <SafeMarkdown
-                            content={displayText || (isLiveThis ? '' : '')}
+                            content={displayText || ''}
                             isRtl={isRtl}
                             streaming={isLiveThis}
                           />
@@ -1539,7 +1571,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                   href={src.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] text-[11px] text-[#0f2942] dark:text-emerald-300 no-underline hover:border-[#5e714c]"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f0f4f9] dark:bg-[#1e1f20] text-[11px] text-[#1a73e8] dark:text-[#8ab4f8] no-underline hover:bg-[#e8f0fe] dark:hover:bg-[#1e3148]"
                                 >
                                   {src.kind === 'maps' ? <MapPin className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
                                   <span className="truncate max-w-[180px]">{src.title || src.url}</span>
@@ -1566,9 +1598,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                             </div>
                           )}
 
-                          {/* Assistant Action Bar */}
+                          {/* Quiet Assistant Action Bar (no Canvas, no Online Mode button) */}
                           {!isLiveThis && displayText && (
-                            <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[#6f705c] dark:text-slate-400">
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[#5f6368] dark:text-[#9aa0a6]">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1577,46 +1609,19 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                   setTimeout(() => setCopiedMsgId(null), 1500);
                                 }}
                                 title={isUr ? 'کاپی کریں' : 'Copy'}
-                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                className="min-h-[36px] px-2.5 rounded-full text-[11px] inline-flex items-center gap-1.5 hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                               >
-                                {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedMsgId === msg.id ? <Check className="w-3.5 h-3.5 text-[#1a73e8]" /> : <Copy className="w-3.5 h-3.5" />}
                                 <span>{copiedMsgId === msg.id ? (isUr ? 'کاپی' : 'Copied') : (isUr ? 'کاپی' : 'Copy')}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleRegenerate(msg)}
                                 title={isUr ? 'دوبارہ جواب' : 'Regenerate'}
-                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                className="min-h-[36px] px-2.5 rounded-full text-[11px] inline-flex items-center gap-1.5 hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 <span>{isUr ? 'دوبارہ' : 'Regenerate'}</span>
-                              </button>
-                              {msg.mode === 'offline' && !isStreaming && isOnline && routingMode !== 'offline_only' && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleAskOnline(msg)}
-                                  title={isUr ? 'آن لائن AI سے پوچھیں (تیز جواب)' : 'Ask Online AI (fast reply)'}
-                                  className="min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold text-[#0f2942] dark:text-emerald-300 border border-[#d6d2be] dark:border-[#343946] bg-[#f8f5ec] dark:bg-[#171a22] inline-flex items-center gap-1 hover:border-[#5e714c] dark:hover:border-emerald-500 cursor-pointer"
-                                >
-                                  <Globe className="w-3.5 h-3.5" />
-                                  <span>{isUr ? 'آن لائن AI سے پوچھیں' : 'Ask Online AI'}</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openTextInCanvas(
-                                    displayText.split('\n')[0].replace(/^#+\s*/, '').slice(0, 56) || 'Draft',
-                                    displayText,
-                                    isRtl ? 'ur' : 'en',
-                                    msg.threadId
-                                  )
-                                }
-                                title={isUr ? 'کینوس میں کھولیں' : 'Open in Canvas'}
-                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
-                              >
-                                <FilePlus2 className="w-3.5 h-3.5" />
-                                <span>{isUr ? 'کینوس' : 'Canvas'}</span>
                               </button>
                               <button
                                 type="button"
@@ -1634,7 +1639,7 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                   showToast(isUr ? 'AI میموری میں محفوظ ہو گیا' : 'Saved to AI Memory');
                                 }}
                                 title={isUr ? 'میموری میں محفوظ کریں' : 'Save to AI Memory'}
-                                className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                className="min-h-[36px] px-2.5 rounded-full text-[11px] inline-flex items-center gap-1.5 hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                               >
                                 <Brain className="w-3.5 h-3.5" />
                                 <span>{isUr ? 'یاد رکھیں' : 'Remember'}</span>
@@ -1652,9 +1657,10 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                                     }
                                   }}
                                   title={isUr ? 'پڑھ کر سنائیں' : 'Read aloud'}
-                                  className="min-h-[34px] px-2 rounded-lg text-[11px] inline-flex items-center gap-1 hover:bg-[#efece1] dark:hover:bg-[#1e212a] cursor-pointer"
+                                  aria-label={speakingMsgId === msg.id ? 'Stop reading aloud' : 'Read aloud'}
+                                  className="min-w-[36px] min-h-[36px] px-2 rounded-full text-[11px] inline-flex items-center justify-center hover:bg-[#f0f4f9] dark:hover:bg-[#1e1f20] cursor-pointer"
                                 >
-                                  {speakingMsgId === msg.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                                  {speakingMsgId === msg.id ? <VolumeX className="w-3.5 h-3.5 text-[#1a73e8]" /> : <Volume2 className="w-3.5 h-3.5" />}
                                 </button>
                               )}
                             </div>
@@ -1667,19 +1673,19 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
               </div>
             </div>
 
-            {/* Floating Rounded Composer */}
-            <div className="px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-2 bg-[#fdfbf7] dark:bg-[#0f1115] shrink-0">
+            {/* Minimal Gemini-Style Floating Composer (+, input, Mic, Send ONLY) */}
+            <div className="px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-2 bg-white dark:bg-[#131314] shrink-0">
               <div className="max-w-3xl mx-auto space-y-2">
-                {/* Attachment preview chip */}
+                {/* Attachment preview chip (only visible when attached) */}
                 {pendingAttachment && (
-                  <div className="inline-flex items-center gap-2 rounded-xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] px-3 py-1.5 text-xs text-[#0f2942] dark:text-slate-100">
+                  <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] border border-[#dce2ea] dark:border-[#3c4043] px-3 py-1.5 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
                     {pendingImagePreview ? (
-                      <img src={pendingImagePreview} alt="" className="w-7 h-7 rounded object-cover" />
+                      <img src={pendingImagePreview} alt="" className="w-7 h-7 rounded-lg object-cover" />
                     ) : (
-                      <FileText className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                      <FileText className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
                     )}
                     <span className="truncate max-w-[180px]">{pendingAttachment.name}</span>
-                    <span className="text-[11px] text-[#7c7d67] tabular-nums">
+                    <span className="text-[11px] text-[#5f6368] dark:text-[#9aa0a6] tabular-nums">
                       {Math.round(pendingAttachment.size / 1024)} KB
                     </span>
                     <button
@@ -1688,53 +1694,38 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                         setPendingAttachment(null);
                         setPendingImagePreview(null);
                       }}
-                      className="p-0.5 text-[#8e8e75] hover:text-rose-600 cursor-pointer"
+                      aria-label="Remove attachment"
+                      className="p-0.5 text-[#5f6368] hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-1.5 text-[11px] font-semibold leading-relaxed">
-                  <select
-                    value={voiceLang}
-                    onChange={(e) => { const v = e.target.value as VoiceLangChoice; setVoiceLang(v); try { localStorage.setItem('munshi_voice_lang', v); } catch { /* ignore */ } }}
-                    aria-label="Voice language"
-                    className="min-h-[44px] rounded-full bg-[#efeadd] dark:bg-[#232732] px-3 py-1 text-[12px] leading-[1.9] font-semibold text-[#0f2942] dark:text-emerald-300 cursor-pointer focus:outline-none"
-                  >
-                    <option value="ur">اردو</option>
-                    <option value="roman_ur">Roman Urdu</option>
-                    <option value="en">English</option>
-                  </select>
-                  <span className={isOnline ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
-                    {routingMode === 'offline_only' || !isOnline ? (isUr ? 'آف لائن · مفت' : 'Offline · Free') : (webSearch || mapsMode || canvasMode || pendingAttachment) ? (isUr ? 'Gemini · کریڈٹ لگے گا' : 'Gemini · uses credit') : (isUr ? 'پہلے آف لائن · مفت، ضرورت پر Gemini' : 'Offline first · Free, Gemini only if needed')}
-                  </span>
-                  {listening && <span className="text-rose-600">{isUr ? 'سن رہا ہوں… ترمیم کر کے بھیجیں' : 'Listening… edit transcript, then send'}</span>}
-                  {voiceDraftCount > 0 && <span className="text-[#6f705c] dark:text-slate-400">{voiceDraftCount} offline draft{voiceDraftCount > 1 ? 's' : ''} queued</span>}
-                  {speakingMsgId && (
-                    <button type="button" onClick={() => { stopSpeaking(); setSpeakingMsgId(null); }} className="min-h-[28px] px-2 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 cursor-pointer">
-                      {isUr ? 'آواز بند کریں' : 'Stop voice'}
-                    </button>
-                  )}
-                </div>
-                <div className="relative rounded-3xl border border-[#dcd8c4] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] px-3 pt-2.5 pb-2 focus-within:border-[#5e714c] dark:focus-within:border-emerald-500 transition-colors">
+                {listening && (
+                  <div className="px-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {isUr ? 'سن رہا ہوں… بولنے کے بعد بھیجیں' : 'Listening… tap mic to stop, then send'}
+                  </div>
+                )}
+
+                <div className="relative flex items-end gap-1.5 rounded-[28px] bg-[#f0f4f9] dark:bg-[#1e1f20] border border-[#e0e6ee] dark:border-[#2f3136] focus-within:bg-white dark:focus-within:bg-[#242629] focus-within:border-[#1a73e8]/60 dark:focus-within:border-[#8ab4f8]/60 focus-within:shadow-sm px-2 py-1.5 transition-colors">
                   {/* Attach Menu */}
                   {attachMenuOpen && (
-                    <div className="absolute bottom-full start-2 mb-2 rounded-2xl border border-[#e4e1cf] dark:border-[#2d313b] bg-white dark:bg-[#1a1c22] shadow-lg p-1.5 z-20 min-w-[200px] space-y-0.5">
+                    <div className="absolute bottom-full start-1 mb-2 rounded-2xl border border-[#dce2ea] dark:border-[#3c4043] bg-white dark:bg-[#1e1f20] shadow-lg p-1.5 z-20 min-w-[210px] space-y-0.5">
                       <button
                         type="button"
                         onClick={() => imageInputRef.current?.click()}
-                        className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#26271d] dark:text-slate-100 flex items-center gap-2.5 hover:bg-[#f4f1e6] dark:hover:bg-[#232732] cursor-pointer"
+                        className="w-full min-h-[42px] px-3 rounded-xl text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2.5 hover:bg-[#f0f4f9] dark:hover:bg-[#2c2e31] cursor-pointer"
                       >
-                        <ImageIcon className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                        <ImageIcon className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
                         <span>{isUr ? 'تصویر / بلٹی فوٹو' : 'Photo (JPG / PNG)'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => docInputRef.current?.click()}
-                        className="w-full min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#26271d] dark:text-slate-100 flex items-center gap-2.5 hover:bg-[#f4f1e6] dark:hover:bg-[#232732] cursor-pointer"
+                        className="w-full min-h-[42px] px-3 rounded-xl text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2.5 hover:bg-[#f0f4f9] dark:hover:bg-[#2c2e31] cursor-pointer"
                       >
-                        <FileText className="w-4 h-4 text-[#5e714c] dark:text-emerald-400" />
+                        <FileText className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
                         <span>{isUr ? 'PDF یا ڈاکومنٹ (6MB)' : 'PDF / TXT / CSV (6 MB)'}</span>
                       </button>
                     </div>
@@ -1761,6 +1752,16 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     }}
                   />
 
+                  <button
+                    type="button"
+                    onClick={() => setAttachMenuOpen((v) => !v)}
+                    aria-label="Attach photo or document"
+                    data-testid="munshi-attach-btn"
+                    className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
+
                   <textarea
                     ref={composerRef}
                     rows={1}
@@ -1772,183 +1773,47 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                         void handleSendMessage();
                       }
                     }}
-                    placeholder={
-                      isUr
-                        ? 'منشی سے پوچھیں... (آف لائن پہلے)'
-                        : 'Ask Munshi… (works offline first)'
-                    }
-                    className="w-full resize-none bg-transparent text-[14px] text-[#26271d] dark:text-slate-100 placeholder:text-[#8e8e75] focus:outline-none max-h-32 px-1 py-1.5 leading-[1.9] min-h-[44px]"
+                    placeholder={isUr ? 'منشی سے پوچھیں…' : 'Ask Munshi…'}
+                    className="flex-1 min-w-0 resize-none bg-transparent text-[15px] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6] focus:outline-none max-h-32 px-1 py-2.5 leading-[1.9] min-h-[44px]"
                   />
 
-                  {/* Bottom Toolbar inside Composer */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
-                    <div className="flex flex-wrap items-center gap-1 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setAttachMenuOpen((v) => !v)}
-                        aria-label="Attach image or PDF document"
-                        className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[#4a4b38] dark:text-slate-300 hover:bg-[#f0ede2] dark:hover:bg-[#252935] cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMic}
+                    aria-label={listening ? 'Stop dictation' : 'Voice input'}
+                    aria-pressed={listening}
+                    data-testid="munshi-mic-btn"
+                    className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                      listening
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
+                    }`}
+                  >
+                    {listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                  </button>
 
-                      {/* Offline-First Routing Mode Cycle */}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSetRoutingMode(
-                            routingMode === 'offline_first'
-                              ? 'offline_only'
-                              : routingMode === 'offline_only'
-                                ? 'online_prefer'
-                                : 'offline_first'
-                          )
-                        }
-                        title="Switch Offline-First / Offline Only / Online AI"
-                        className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
-                          routingMode === 'offline_only'
-                            ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300'
-                            : routingMode === 'offline_first'
-                              ? 'bg-[#efeadd] dark:bg-[#232732] text-[#0f2942] dark:text-emerald-300'
-                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                        }`}
-                      >
-                        {routingMode === 'offline_only' && <WifiOff className="w-3 h-3" />}
-                        <span>
-                          {routingMode === 'offline_first'
-                            ? 'Offline First'
-                            : routingMode === 'offline_only'
-                              ? 'Offline'
-                              : 'Online AI'}
-                        </span>
-                      </button>
-
-                      {/* Gem selector */}
-                      <select
-                        value={activeGemId}
-                        onChange={(e) => setActiveGemId(e.target.value)}
-                        aria-label="Select Munshi Gem persona"
-                        className="max-w-[176px] min-h-[32px] rounded-full bg-transparent hover:bg-[#f0ede2] dark:hover:bg-[#252935] px-2 text-[11px] font-medium text-[#4a4b38] dark:text-slate-300 cursor-pointer focus:outline-none"
-                      >
-                        {gems.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {isUr ? g.nameUr || g.name : g.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        aria-pressed={webSearch} title={webSearch ? 'Web search ON (uses Gemini credit)' : 'Web search OFF'} onClick={() => {
-                          setWebSearch((v) => {
-                            if (!v) setMapsMode(false);
-                            return !v;
-                          });
-                        }}
-                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
-                          webSearch
-                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        <Globe className="w-3 h-3" />
-                        <span>Web</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-pressed={mapsMode} title={mapsMode ? 'Maps ON (uses Gemini credit)' : 'Maps OFF'} onClick={() => {
-                          setMapsMode((v) => {
-                            if (!v) setWebSearch(false);
-                            return !v;
-                          });
-                        }}
-                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
-                          mapsMode
-                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        <MapPin className="w-3 h-3" />
-                        <span>Maps</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-pressed={canvasMode} title={canvasMode ? 'Canvas ON' : 'Canvas OFF'} onClick={() => setCanvasMode((v) => !v)}
-                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0 ${
-                          canvasMode
-                            ? 'bg-[#0f2942] dark:bg-emerald-700 text-white'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        <LayoutPanelLeft className="w-3 h-3" />
-                        <span>Canvas</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-pressed={includeWebsite} onClick={() => setIncludeWebsite((v) => !v)}
-                        title="Include official Warraich Goods website context"
-                        className={`min-h-[32px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0 ${
-                          includeWebsite
-                            ? 'bg-[#5e714c] dark:bg-emerald-700 text-white'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        Site
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setAutoSpeak((v) => { try { localStorage.setItem('munshi_auto_speak', v ? '0' : '1'); } catch { /* ignore */ } if (v) { stopSpeaking(); setSpeakingMsgId(null); } return !v; })}
-                        aria-label={autoSpeak ? "Voice replies ON — tap to mute" : "Voice replies OFF — tap to hear replies"} aria-pressed={autoSpeak} title={isUr ? "آواز جواب" : "Voice replies"}
-                        className={`min-w-[44px] min-h-[44px] px-1.5 gap-0.5 rounded-full flex items-center justify-center cursor-pointer ${
-                          autoSpeak
-                            ? 'bg-[#efeadd] dark:bg-[#232732] text-[#0f2942] dark:text-emerald-300'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        {autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}<span className="text-[10px] font-semibold">{isUr ? 'آواز' : 'Speak'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleToggleMic}
-                        aria-label={listening ? "Stop dictation" : "Dictate by voice (editable before sending)"} aria-pressed={listening} title={isUr ? "بول کر لکھیں" : "Dictate"}
-                        className={`min-w-[44px] min-h-[44px] px-1.5 gap-0.5 rounded-full flex items-center justify-center cursor-pointer ${
-                          listening
-                            ? 'bg-rose-600 text-white'
-                            : 'text-[#6f705c] dark:text-slate-400 hover:bg-[#f0ede2] dark:hover:bg-[#252935]'
-                        }`}
-                      >
-                        {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}<span className="text-[10px] font-semibold">{isUr ? 'بولیں' : 'Dictate'}</span>
-                      </button>
-
-                      {isStreaming ? (
-                        <button
-                          type="button"
-                          onClick={handleStopStream}
-                          aria-label="Stop generating"
-                          className="min-w-[38px] min-h-[38px] rounded-full bg-rose-700 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
-                        >
-                          <Square className="w-3.5 h-3.5 fill-current" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={!inputText.trim() && !pendingAttachment}
-                          onClick={() => void handleSendMessage()}
-                          aria-label="Send message"
-                          className="min-w-[38px] min-h-[38px] rounded-full bg-[#0f2942] dark:bg-emerald-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
-                        >
-                          <Send className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  {isStreaming ? (
+                    <button
+                      type="button"
+                      onClick={handleStopStream}
+                      aria-label="Stop generating"
+                      data-testid="munshi-stop-btn"
+                      className="min-w-[44px] min-h-[44px] rounded-full bg-[#1a73e8] hover:bg-[#1557b0] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <Square className="w-4 h-4 fill-current" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!inputText.trim() && !pendingAttachment}
+                      onClick={() => void handleSendMessage()}
+                      aria-label="Send message"
+                      data-testid="munshi-send-btn"
+                      className="min-w-[44px] min-h-[44px] rounded-full bg-[#1a73e8] hover:bg-[#1557b0] dark:bg-[#8ab4f8] dark:hover:bg-[#aecbfa] text-white dark:text-[#0d1117] flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -2271,9 +2136,150 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
                     setSection('chat');
                     if (opts?.mapsMode) setMapsMode(true);
                     if (opts?.includeWebsite) setIncludeWebsite(true);
-                    void handleSendMessage(prompt);
+                    void handleSendMessage(prompt, { forceOnline: Boolean(opts?.mapsMode || opts?.includeWebsite) });
                   }}
                 />
+              )}
+
+              {section === 'settings' && (
+                <div className="space-y-4" data-testid="munshi-settings-panel">
+                  <div>
+                    <h2 className="text-lg font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
+                      {isUr ? 'منشی سیٹنگز' : 'Munshi Settings'}
+                    </h2>
+                    <p className="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-0.5">
+                      {isUr
+                        ? 'زبان، آن لائن موڈ اور آواز کی ترجیحات یہاں سے تبدیل کریں۔'
+                        : 'Manage language, online mode, voice replies, and backup here.'}
+                    </p>
+                  </div>
+
+                  {/* Language Selector */}
+                  <div className="rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 space-y-2.5">
+                    <div className="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
+                      {isUr ? 'وائس اور جواب کی زبان' : 'Voice & Reply Language'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { value: 'ur', label: 'اردو' },
+                        { value: 'roman_ur', label: 'Roman Urdu' },
+                        { value: 'en', label: 'English' }
+                      ] as Array<{ value: VoiceLangChoice; label: string }>).map((opt) => {
+                        const selected = voiceLang === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setVoiceLang(opt.value);
+                              try {
+                                localStorage.setItem('munshi_voice_lang', opt.value);
+                              } catch { /* ignore */ }
+                              showToast(isUr ? `زبان: ${opt.label}` : `Language set to ${opt.label}`);
+                            }}
+                            className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117]'
+                                : 'bg-white dark:bg-[#282a2c] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#e8f0fe] dark:hover:bg-[#32363a]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Online Mode */}
+                  <div className="rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
+                        {isUr ? 'آن لائن موڈ' : 'Online Mode'}
+                      </div>
+                      <p className="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-0.5">
+                        {isUr
+                          ? 'آن ہونے پر لائیو AI، ویب سرچ، میپس اور ویب سائٹ معلومات خودکار شامل ہوں گی۔'
+                          : 'When on, live AI, web search, maps, and website knowledge run automatically.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isOnlineModeEnabled}
+                      onClick={handleToggleOnlineMode}
+                      className={`w-11 h-6 rounded-full p-0.5 shrink-0 flex items-center transition-colors cursor-pointer ${
+                        isOnlineModeEnabled
+                          ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] justify-end'
+                          : 'bg-[#cbd5e1] dark:bg-[#5f6368] justify-start'
+                      }`}
+                    >
+                      <span className="w-5 h-5 rounded-full bg-white dark:bg-[#131314] shadow-xs" />
+                    </button>
+                  </div>
+
+                  {/* Auto-Read Replies */}
+                  {isSpeechSynthesisSupported() && (
+                    <div className="rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
+                          {isUr ? 'جواب خودکار پڑھ کر سنائیں' : 'Read Replies Aloud'}
+                        </div>
+                        <p className="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-0.5">
+                          {isUr ? 'ہر نئے جواب کے بعد آواز میں سنائے گا۔' : 'Automatically speak assistant replies out loud.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoSpeak}
+                        onClick={() =>
+                          setAutoSpeak((v) => {
+                            try { localStorage.setItem('munshi_auto_speak', v ? '0' : '1'); } catch { /* ignore */ }
+                            if (v) { stopSpeaking(); setSpeakingMsgId(null); }
+                            return !v;
+                          })
+                        }
+                        className={`w-11 h-6 rounded-full p-0.5 shrink-0 flex items-center transition-colors cursor-pointer ${
+                          autoSpeak
+                            ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] justify-end'
+                            : 'bg-[#cbd5e1] dark:bg-[#5f6368] justify-start'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-white dark:bg-[#131314] shadow-xs" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Sync & Backup */}
+                  <div className="rounded-2xl bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#1f1f1f] dark:text-[#e3e3e3]">
+                        {isUr ? 'سنک اور بیک اپ' : 'Sync & Backup'}
+                      </div>
+                      <p className="text-xs text-[#5f6368] dark:text-[#9aa0a6] mt-0.5 tabular-nums">
+                        {appSyncTruth}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={syncing}
+                        onClick={() => void handleSyncNow(false)}
+                        className="min-h-[40px] px-3.5 rounded-full bg-white dark:bg-[#282a2c] border border-[#dce2ea] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                        <span>{isUr ? 'سنک کریں' : 'Sync now'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportBackup}
+                        className="min-h-[40px] px-3.5 rounded-full bg-[#1a73e8] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117] text-xs font-semibold cursor-pointer"
+                      >
+                        {isUr ? 'JSON بیک اپ' : 'Export JSON'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>

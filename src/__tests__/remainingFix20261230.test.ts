@@ -387,14 +387,14 @@ describe('remaining fix 2026-12-30: sync truth surfaces and truncation', () => {
     expect(badge).toContain('syncTruthLabel(syncState, userEmail, lang, isOnline)');
   });
 
-  it('Munshi Desk label and General Munshi composer do not truncate', () => {
+  it('Munshi Desk label wraps and uses clean minimal Gemini composer', () => {
     const munshi = read('src/components/munshi/MunshiView.tsx');
     expect(munshi).toContain('`Desk · ${orders.length} orders`');
     expect(munshi).not.toContain('ord`');
-    expect(munshi).toContain('max-w-[176px]');
-    expect(munshi).not.toContain('max-w-[116px]');
-    expect(munshi).toContain('flex flex-wrap items-center gap-1 min-w-0');
     expect(munshi).toContain('break-words leading-snug text-start');
+    expect(munshi).toContain('data-testid="munshi-attach-btn"');
+    expect(munshi).toContain('data-testid="munshi-mic-btn"');
+    expect(munshi).toContain('data-testid="munshi-send-btn"');
   });
 
   it('hazard labels wrap instead of truncating', () => {

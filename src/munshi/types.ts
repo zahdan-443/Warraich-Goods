@@ -4,7 +4,7 @@ export type MunshiDetectedLang = 'en' | 'ur' | 'roman_ur';
 
 export type MunshiRoutingMode = 'offline_first' | 'offline_only' | 'online_prefer';
 
-export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'memory' | 'gems' | 'prompts' | 'website';
+export type MunshiWorkspaceSection = 'chat' | 'desk' | 'google' | 'memory' | 'gems' | 'prompts' | 'website' | 'settings';
 export type MunshiDeskSubTab = 'orders' | 'tasks' | 'notes' | 'briefings' | 'jobs';
 export type MunshiGoogleSubTab = 'schedule' | 'files' | 'business';
 

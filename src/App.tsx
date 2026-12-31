@@ -2373,7 +2373,12 @@ export default function App() {
   };
 
   return (
-    <div data-wg-mounted="1" className="min-h-[100dvh] bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative">
+    <div
+      data-wg-mounted="1"
+      className={`${
+        activeTab === 'munshi' ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+      } bg-[#fdfbf7] text-[#4a4a35] flex flex-col font-sans relative`}
+    >
       {showSplash ? (
         <SplashScreen
           lang={lang}
@@ -2387,7 +2392,7 @@ export default function App() {
         />
       ) : (
         <>
-          {(!activeTab || activeTab === 'home') && (
+          {(!activeTab || activeTab === 'home' || activeTab === 'munshi') && (
             <Header
               lang={lang}
               onToggleLang={handleToggleLang}
@@ -2424,7 +2429,7 @@ export default function App() {
             />
           )}
 
-          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && !isMiniMazdaScreenActive && (
+          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && activeTab !== 'munshi' && !isMiniMazdaScreenActive && (
             <ViewHeader
               title={TAB_HEADER_INFO[activeTab]?.title || 'Driver Dost'}
               titleUr={TAB_HEADER_INFO[activeTab]?.titleUr || 'ڈرائیور دوست'}
@@ -2462,7 +2467,7 @@ export default function App() {
           )}
           <main
             className={`wmm-print-main-reset flex-1 flex flex-col w-full min-h-0 ${
-              isMiniMazdaScreenActive ? '' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:pb-24'
+              isMiniMazdaScreenActive || activeTab === 'munshi' ? '' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:pb-24'
             }`}
           >
             <React.Suspense
@@ -2724,6 +2729,7 @@ export default function App() {
                 setBiltySubTab('search');
                 handleNavigate('bilty', 'search');
               }}
+              onBackToHome={() => handleNavigate('home')}
             />
           )}
 
