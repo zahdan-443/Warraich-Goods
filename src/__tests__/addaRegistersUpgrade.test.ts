@@ -158,7 +158,7 @@ describe('Order Register Auto-Match, Status, Export & Bilty Conversion', () => {
 });
 
 describe('Strict Branch Isolation & Munshi Register Integration', () => {
-  it('never seeds Mini Mazda imported drivers into Head Office', () => {
+  it('never seeds bundled imported drivers into any branch (Critical PII removal)', () => {
     const hoEmpty = createEmptyDatabase('head', DEFAULT_HEAD_OFFICE_BRANCH);
     const hoHydrated = hydrateNormalizedDatabase(hoEmpty, 'head', DEFAULT_HEAD_OFFICE_BRANCH);
     expect(hoHydrated.drivers.length).toBe(0);
@@ -166,7 +166,7 @@ describe('Strict Branch Isolation & Munshi Register Integration', () => {
     const mmEmpty = createEmptyDatabase('warraich_mini_mazda', DEFAULT_WARRAICH_MINI_MAZDA_BRANCH);
     mmEmpty.version = 1;
     const mmHydrated = hydrateNormalizedDatabase(mmEmpty, 'warraich_mini_mazda', DEFAULT_WARRAICH_MINI_MAZDA_BRANCH);
-    expect(mmHydrated.drivers.length).toBeGreaterThan(0);
+    expect(mmHydrated.drivers.length).toBe(0);
   });
 
   it('reads, searches, and drafts add/update cards for BOTH branch registers in Munshi offline engine', () => {

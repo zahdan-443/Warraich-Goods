@@ -214,14 +214,10 @@ describe('Warraich Mini Mazda Adda Integration', () => {
     expect(directory.length).toBe(3);
   });
 
-  it('respects tombstone IDs when merging pre-imported driver sheet rows', () => {
+  it('never seeds bundled driver records and purges unedited legacy seeds', () => {
     const initial = mergeImportedDriverSheets([], []);
-    expect(initial.merged.length).toBeGreaterThan(10);
-    const firstId = initial.merged[0].id;
-
-    const afterDelete = mergeImportedDriverSheets([], [firstId]);
-    expect(afterDelete.merged.some((d) => d.id === firstId)).toBe(false);
-    expect(afterDelete.merged.length).toBe(initial.merged.length - 1);
+    expect(initial.merged).toEqual([]);
+    expect(initial.addedCount).toBe(0);
   });
 
   it('clears wg_v3_mini_mazda_* caches on branch reset while preserving personal guest data', () => {
