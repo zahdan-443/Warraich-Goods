@@ -10,7 +10,7 @@
    - Web Push Alerts & Notification Management
    ========================================================================== */
 
-const CACHE_NAME = 'driver-dost-1.3.6-mybby86l';
+const CACHE_NAME = 'driver-dost-1.3.6-myckasok';
 const TILE_CACHE_NAME = 'driver-dost-tiles-v2';
 const MAX_CACHED_TILES = 350;
 
@@ -53,41 +53,41 @@ const CORE_STATIC_ASSETS = [
 
 // Production build chunks injected during build step (vite build -> sync-android-assets.js)
 const BUILD_ASSETS = [
-    './assets/AboutUsView-THTEcyKW.js',
-  './assets/AddaPanelView-DimGGDA1.js',
-  './assets/BiltyView-BkSiFQXb.js',
-  './assets/DashcamView-YsHc5lfZ.js',
-  './assets/DriversView-Cp4SEO3n.js',
-  './assets/FuelLogView-Cj8m9zsb.js',
-  './assets/LedgerView-Ak2hUsTX.js',
+    './assets/AboutUsView-BEoBtY2E.js',
+  './assets/AddaPanelView-BhttRjIo.js',
+  './assets/BiltyView-CvQBJCi9.js',
+  './assets/DashcamView-BIDh5hwI.js',
+  './assets/DriversView-Cgk9qlde.js',
+  './assets/FuelLogView-BUiQZawg.js',
+  './assets/LedgerView-f6UCtqIY.js',
   './assets/MapView-CIGW-MKW.css',
-  './assets/MapView-DeqeOZX9.js',
-  './assets/MiniMazdaWorkspace-VKI0awfb.js',
-  './assets/MunshiFloatingDrawer-BJWJR2VF.js',
-  './assets/MunshiView-CyEJPx4S.js',
-  './assets/NavigationView-CsHL_jLJ.js',
-  './assets/PrivacyPolicyView-CBIY6Rj5.js',
-  './assets/RoutesView-BPzB-8CD.js',
-  './assets/TollPlazaView-CD1MQUm0.js',
-  './assets/TripCostView-DdcZ1r5c.js',
-  './assets/VehicleAccountView-BYfCnHVD.js',
-  './assets/VehiclesView-C6BwtI7J.js',
-  './assets/VerifyView-Cl6Z4k3r.js',
+  './assets/MapView-Ddx8hbew.js',
+  './assets/MiniMazdaWorkspace-BMOMHd2r.js',
+  './assets/MunshiFloatingDrawer-DS2k5H5f.js',
+  './assets/MunshiView-Cx5yvA3E.js',
+  './assets/NavigationView-Dc6S0X5g.js',
+  './assets/PrivacyPolicyView-C2SYMpIM.js',
+  './assets/RoutesView-DowCtVpz.js',
+  './assets/TollPlazaView-Bt4hFn9s.js',
+  './assets/TripCostView-B3C-PgR1.js',
+  './assets/VehicleAccountView-DUTglUMT.js',
+  './assets/VehiclesView-DqmmMLom.js',
+  './assets/VerifyView-Za3ZkWDy.js',
   './assets/biltyArtwork-DUQN1cSU.js',
   './assets/bilty_watermark_bg_1794821577675-BFAqost0.jpg',
-  './assets/index-B1G4mjTO.js',
-  './assets/index-GMUrLh58.css',
-  './assets/mapRoutes-npdfnMdh.js',
+  './assets/index-6VmQq_Wc.js',
+  './assets/index-DEz_OC0r.css',
+  './assets/mapRoutes-CLnS1uGK.js',
   './assets/mazda_stamp_sketch-CeWHwI4a.jpg',
-  './assets/pdfGenerator-Cxfa_RII.js',
-  './assets/pdfHelper-wriUAnEs.js',
+  './assets/pdfGenerator-W_Jg3Pdm.js',
+  './assets/pdfHelper-BzAmMftp.js',
   './assets/vendor-firebase-CSXg5wbK.js',
   './assets/vendor-pdf-DjC9vR61.js',
   './assets/vendor-react-CpYh7w_1.js',
   './assets/web-D3A5sOK-.js',
+  './assets/web-DWmXgXRu.js',
   './assets/web-Q7d9Pr4k.js',
-  './assets/web-ZCDfjPWt.js',
-  './assets/web-isWeBj_v.js'
+  './assets/web-ZCDfjPWt.js'
 ];
 
 // 1. Install Event: Precache All Shell Assets + Parse HTML for Vite Bundles
