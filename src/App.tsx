@@ -2429,7 +2429,7 @@ export default function App() {
             />
           )}
 
-          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && activeTab !== 'munshi' && !isMiniMazdaScreenActive && (
+          {activeTab && activeTab !== 'home' && activeTab !== 'navigation' && activeTab !== 'munshi' && activeTab !== 'addaPanel' && !isMiniMazdaScreenActive && (
             <ViewHeader
               title={TAB_HEADER_INFO[activeTab]?.title || 'Driver Dost'}
               titleUr={TAB_HEADER_INFO[activeTab]?.titleUr || 'ڈرائیور دوست'}

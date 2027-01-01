@@ -1072,9 +1072,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
   const pinnedPrompts = prompts.filter((p) => p.pinned).slice(0, 4);
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#f0f4f9] dark:bg-[#1e1f20] border-e border-[#dfe4ea] dark:border-[#2f3136] w-[276px] max-w-[85vw]">
-      {/* Sidebar Header */}
-      <div className="flex items-center justify-between px-3 pt-3 pb-2 shrink-0">
+    <div className="flex flex-col h-full bg-[#f0f4f9] dark:bg-[#1e1f20] border-e border-[#dfe4ea] dark:border-[#2f3136] w-[276px] max-w-[85vw] overflow-x-hidden">
+      {/* Sidebar Header (pinned) */}
+      <div className="flex items-center justify-between px-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-1.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-full bg-[#1a73e8] dark:bg-[#8ab4f8] text-white dark:text-[#0d1117] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -1093,199 +1093,203 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
         </button>
       </div>
 
-      {/* New Chat Button */}
+      {/* New Chat Button (pinned) */}
       <div className="px-3 pb-2 shrink-0">
         <button
           type="button"
           onClick={() => handleNewChat()}
-          className="w-full min-h-[44px] px-3.5 rounded-full bg-white dark:bg-[#282a2c] border border-[#dce2ea] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2.5 hover:bg-[#e8f0fe] dark:hover:bg-[#32363a] hover:border-[#1a73e8]/40 cursor-pointer transition-colors"
+          className="w-full min-h-[42px] px-3.5 rounded-full bg-white dark:bg-[#282a2c] border border-[#dce2ea] dark:border-[#3c4043] text-xs font-semibold text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2.5 hover:bg-[#e8f0fe] dark:hover:bg-[#32363a] hover:border-[#1a73e8]/40 cursor-pointer transition-colors"
         >
           <Plus className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
           <span>{isUr ? 'نئی گفتگو' : 'New chat'}</span>
         </button>
       </div>
 
-      {/* Live Search */}
-      <div className="px-3 pb-2.5 shrink-0">
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#5f6368] dark:text-[#9aa0a6] absolute start-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={threadSearch}
-            onChange={(e) => setThreadSearch(e.target.value)}
-            placeholder={isUr ? 'گفتگو تلاش کریں...' : 'Search chats...'}
-            className="w-full min-h-[40px] rounded-full bg-[#e4eaf2] dark:bg-[#282a2c] ps-8.5 pe-3 text-xs text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/40 dark:focus:ring-[#8ab4f8]/40"
-          />
-        </div>
-      </div>
-
-      {/* Single Online Mode Toggle */}
-      <div className="px-3 pb-2.5 shrink-0">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isOnlineModeEnabled}
-          data-testid="munshi-online-mode-toggle"
-          onClick={handleToggleOnlineMode}
-          className={`w-full min-h-[48px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2.5 text-start transition-colors cursor-pointer ${
-            isOnlineModeEnabled
-              ? 'bg-[#e8f0fe] dark:bg-[#1e3148] border-[#1a73e8]/30 dark:border-[#8ab4f8]/30 text-[#1967d2] dark:text-[#aecbfa]'
-              : 'bg-white dark:bg-[#282a2c] border-[#dce2ea] dark:border-[#3c4043] text-[#444746] dark:text-[#c4c7c5]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {isOnlineModeEnabled ? (
-              <Wifi className="w-4 h-4 shrink-0" />
-            ) : (
-              <WifiOff className="w-4 h-4 shrink-0" />
-            )}
-            <div className="min-w-0">
-              <div className="text-xs font-semibold leading-tight">
-                {isUr ? 'آن لائن موڈ' : 'Online Mode'}
-              </div>
-              <div className="text-[10.5px] opacity-80 leading-tight truncate mt-0.5">
-                {isOnlineModeEnabled
-                  ? isUr ? 'لائیو AI، ویب اور میپس آن' : 'Live AI, web & maps'
-                  : isUr ? 'صرف آف لائن میموری' : 'Local memory only'}
-              </div>
-            </div>
+      {/* Single Scrollable Body: Search, Online Mode, Workspace Links & Recent Chats */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        {/* Live Search */}
+        <div className="px-3 pb-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-[#5f6368] dark:text-[#9aa0a6] absolute start-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={threadSearch}
+              onChange={(e) => setThreadSearch(e.target.value)}
+              placeholder={isUr ? 'گفتگو تلاش کریں...' : 'Search chats...'}
+              className="w-full min-h-[38px] rounded-full bg-[#e4eaf2] dark:bg-[#282a2c] ps-8.5 pe-3 text-xs text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#5f6368] dark:placeholder:text-[#9aa0a6] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/40 dark:focus:ring-[#8ab4f8]/40"
+            />
           </div>
-          <span
-            aria-hidden="true"
-            className={`w-9 h-5 rounded-full p-0.5 shrink-0 flex items-center transition-colors ${
+        </div>
+
+        {/* Single Online Mode Toggle */}
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isOnlineModeEnabled}
+            data-testid="munshi-online-mode-toggle"
+            onClick={handleToggleOnlineMode}
+            className={`w-full min-h-[44px] px-3 py-1.5 rounded-2xl border flex items-center justify-between gap-2.5 text-start transition-colors cursor-pointer ${
               isOnlineModeEnabled
-                ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] justify-end'
-                : 'bg-[#cbd5e1] dark:bg-[#5f6368] justify-start'
+                ? 'bg-[#e8f0fe] dark:bg-[#1e3148] border-[#1a73e8]/30 dark:border-[#8ab4f8]/30 text-[#1967d2] dark:text-[#aecbfa]'
+                : 'bg-white dark:bg-[#282a2c] border-[#dce2ea] dark:border-[#3c4043] text-[#444746] dark:text-[#c4c7c5]'
             }`}
           >
-            <span className="w-4 h-4 rounded-full bg-white dark:bg-[#131314] shadow-xs" />
-          </span>
-        </button>
-      </div>
-
-      {/* Primary Workspace Links */}
-      <div className="px-2 pb-2 space-y-0.5 shrink-0 border-b border-[#dfe4ea] dark:border-[#2f3136]">
-        {([
-          { id: 'memory', label: isUr ? `AI میموری (${memories.filter((m) => m.active).length})` : `Memory · ${memories.filter((m) => m.active).length}`, Icon: Brain },
-          { id: 'gems', label: isUr ? `جیمز / پرسونا (${gems.length})` : `Gems · ${gems.length}`, Icon: Sparkles },
-          { id: 'prompts', label: isUr ? `پرامپٹ لائبریری (${prompts.length})` : `Saved Prompts · ${prompts.length}`, Icon: Bookmark },
-          { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} orders`, Icon: NotebookPen },
-          { id: 'website', label: isUr ? 'ویب سائٹ کیش' : 'Website Cache', Icon: Globe },
-          { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive },
-          { id: 'settings', label: isUr ? 'منشی سیٹنگز' : 'Settings', Icon: Settings }
-        ] as Array<{ id: MunshiWorkspaceSection; label: string; Icon: React.FC<{ className?: string }> }>).map((item) => {
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setSection(item.id);
-                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                  setSidebarOpen(false);
-                }
-              }}
-              className={`w-full min-h-[40px] px-3 rounded-full text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
-                active
-                  ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc] font-semibold'
-                  : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
+            <div className="flex items-center gap-2.5 min-w-0">
+              {isOnlineModeEnabled ? (
+                <Wifi className="w-4 h-4 shrink-0" />
+              ) : (
+                <WifiOff className="w-4 h-4 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="text-xs font-semibold leading-tight">
+                  {isUr ? 'آن لائن موڈ' : 'Online Mode'}
+                </div>
+                <div className="text-[10.5px] opacity-80 leading-tight truncate mt-0.5">
+                  {isOnlineModeEnabled
+                    ? isUr ? 'لائیو AI، ویب اور میپس آن' : 'Live AI, web & maps'
+                    : isUr ? 'صرف آف لائن میموری' : 'Local memory only'}
+                </div>
+              </div>
+            </div>
+            <span
+              aria-hidden="true"
+              className={`w-9 h-5 rounded-full p-0.5 shrink-0 flex items-center transition-colors ${
+                isOnlineModeEnabled
+                  ? 'bg-[#1a73e8] dark:bg-[#8ab4f8] justify-end'
+                  : 'bg-[#cbd5e1] dark:bg-[#5f6368] justify-start'
               }`}
             >
-              <item.Icon className="w-4 h-4 shrink-0 opacity-85" />
-              <span className="min-w-0 break-words leading-snug text-start">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Scrollable Recent Chats */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 space-y-0.5">
-        <div className="px-3 pb-1 text-[11px] font-semibold text-[#5f6368] dark:text-[#9aa0a6]">
-          {isUr ? 'حالیہ گفتگو' : 'Recent'}
+              <span className="w-4 h-4 rounded-full bg-white dark:bg-[#131314] shadow-xs" />
+            </span>
+          </button>
         </div>
-        {filteredThreads.length === 0 ? (
-          <p className="px-3 py-4 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
-            {threadSearch ? (isUr ? 'کوئی نتیجہ نہیں ملا' : 'No matching chats') : (isUr ? 'ابھی کوئی گفتگو نہیں' : 'No conversations yet')}
-          </p>
-        ) : (
-          filteredThreads.map((thr) => {
-            const active = section === 'chat' && thr.id === activeThreadId;
+
+        {/* Primary Workspace Links */}
+        <div className="px-2 pb-1.5 space-y-0.5 border-b border-[#dfe4ea] dark:border-[#2f3136]">
+          {([
+            { id: 'memory', label: isUr ? `AI میموری (${memories.filter((m) => m.active).length})` : `Memory · ${memories.filter((m) => m.active).length}`, Icon: Brain },
+            { id: 'gems', label: isUr ? `جیمز / پرسونا (${gems.length})` : `Gems · ${gems.length}`, Icon: Sparkles },
+            { id: 'prompts', label: isUr ? `پرامپٹ لائبریری (${prompts.length})` : `Saved Prompts · ${prompts.length}`, Icon: Bookmark },
+            { id: 'desk', label: isUr ? `ڈیسک (${tasks.filter((t) => t.status === 'open').length})` : `Desk · ${orders.length} orders`, Icon: NotebookPen },
+            { id: 'website', label: isUr ? 'ویب سائٹ کیش' : 'Website Cache', Icon: Globe },
+            { id: 'google', label: isUr ? 'گوگل ہب' : `Google Hub${googleConnected ? ' · On' : ''}`, Icon: HardDrive },
+            { id: 'settings', label: isUr ? 'منشی سیٹنگز' : 'Settings', Icon: Settings }
+          ] as Array<{ id: MunshiWorkspaceSection; label: string; Icon: React.FC<{ className?: string }> }>).map((item) => {
+            const active = section === item.id;
             return (
-              <div
-                key={thr.id}
-                className={`group flex items-center gap-1 rounded-full px-3 py-1 min-h-[40px] ${
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setSection(item.id);
+                  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                    setSidebarOpen(false);
+                  }
+                }}
+                className={`w-full min-h-[38px] px-3 py-1 rounded-full text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc]'
+                    ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc] font-semibold'
                     : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveThreadId(thr.id);
-                    if (thr.gemId) setActiveGemId(thr.gemId);
-                    setSection('chat');
-                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                      setSidebarOpen(false);
-                    }
-                  }}
-                  className="flex-1 min-w-0 text-start text-xs truncate cursor-pointer"
-                >
-                  {thr.title}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteMunshiThread(thr.id);
-                    if (activeThreadId === thr.id) setActiveThreadId('');
-                    refreshLocalState();
-                  }}
-                  aria-label="Delete chat"
-                  className="opacity-60 group-hover:opacity-100 p-1.5 rounded-full text-[#5f6368] hover:text-rose-600 cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                <item.Icon className="w-4 h-4 shrink-0 opacity-85" />
+                <span className="min-w-0 break-words leading-snug text-start">{item.label}</span>
+              </button>
             );
-          })
-        )}
+          })}
+        </div>
+
+        {/* Recent Chats */}
+        <div className="px-2 py-2 space-y-0.5">
+          <div className="px-3 pb-1 text-[11px] font-semibold text-[#5f6368] dark:text-[#9aa0a6]">
+            {isUr ? 'حالیہ گفتگو' : 'Recent'}
+          </div>
+          {filteredThreads.length === 0 ? (
+            <p className="px-3 py-3 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
+              {threadSearch ? (isUr ? 'کوئی نتیجہ نہیں ملا' : 'No matching chats') : (isUr ? 'ابھی کوئی گفتگو نہیں' : 'No conversations yet')}
+            </p>
+          ) : (
+            filteredThreads.map((thr) => {
+              const active = section === 'chat' && thr.id === activeThreadId;
+              return (
+                <div
+                  key={thr.id}
+                  className={`group flex items-center gap-1 rounded-full px-3 py-1 min-h-[38px] ${
+                    active
+                      ? 'bg-[#d3e3fd] dark:bg-[#1e3148] text-[#041e49] dark:text-[#d2e3fc]'
+                      : 'text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveThreadId(thr.id);
+                      if (thr.gemId) setActiveGemId(thr.gemId);
+                      setSection('chat');
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setSidebarOpen(false);
+                      }
+                    }}
+                    className="flex-1 min-w-0 text-start text-xs truncate cursor-pointer"
+                  >
+                    {thr.title}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteMunshiThread(thr.id);
+                      if (activeThreadId === thr.id) setActiveThreadId('');
+                      refreshLocalState();
+                    }}
+                    aria-label="Delete chat"
+                    className="opacity-60 group-hover:opacity-100 p-1.5 rounded-full text-[#5f6368] hover:text-rose-600 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
-      {/* Sync footer */}
-      <div className="p-3 border-t border-[#dfe4ea] dark:border-[#2f3136] shrink-0 space-y-2">
-        {onBackToHome && (
+      {/* Compact Sync Footer (pinned) */}
+      <div className="px-3 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] border-t border-[#dfe4ea] dark:border-[#2f3136] shrink-0 space-y-1.5">
+        <div className="flex items-center justify-between gap-1.5">
+          {onBackToHome ? (
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="min-w-0 flex-1 min-h-[36px] px-2.5 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] flex items-center gap-2 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0 rtl:rotate-180" />
+              <span className="truncate">{isUr ? 'ہوم پر واپس جائیں' : 'Back to Home'}</span>
+            </button>
+          ) : (
+            <span className="flex-1" />
+          )}
           <button
             type="button"
-            onClick={onBackToHome}
-            className="w-full min-h-[38px] px-3 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] flex items-center gap-2 cursor-pointer"
+            disabled={syncing}
+            onClick={() => void handleSyncNow(false)}
+            aria-label="Sync now"
+            className="min-w-[34px] min-h-[34px] shrink-0 rounded-full flex items-center justify-center text-[#5f6368] dark:text-[#9aa0a6] hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
-            <span>{isUr ? 'ہوم پر واپس جائیں' : 'Back to Home'}</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
           </button>
-        )}
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#5f6368] dark:text-[#9aa0a6]">
-          <span className="min-w-0 flex-1 leading-snug tabular-nums" data-sync-truth data-sync-kind={appSyncKind} title={appSyncTruth}>
-            {appSyncTruth}
-            {pendingOutbox > 0 ? ` · ${isUr ? `منشی ${pendingOutbox} زیر التوا` : `Munshi ${pendingOutbox} waiting`}` : ''}
-          </span>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void handleSyncNow(false)}
-              aria-label="Sync now"
-              className="p-2 rounded-full hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={handleExportBackup}
-              title="Export JSON Backup"
-              className="px-2 py-1 rounded-full hover:bg-[#e1e8f0] dark:hover:bg-[#2c2e31] font-semibold cursor-pointer"
-            >
-              JSON
-            </button>
-          </div>
+        </div>
+        <div
+          className="px-1 text-[10.5px] leading-snug text-[#5f6368] dark:text-[#9aa0a6] tabular-nums"
+          data-sync-truth
+          data-sync-kind={appSyncKind}
+          title={appSyncTruth}
+        >
+          <span>{appSyncTruth}</span>
+          {pendingOutbox > 0 && (
+            <span className="block text-[10px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+              {isUr ? `منشی ${pendingOutbox} زیر التوا` : `Munshi ${pendingOutbox} waiting`}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -1304,9 +1308,9 @@ export const MunshiView: React.FC<MunshiViewProps> = ({
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className={`${compactMode ? 'flex' : 'flex lg:hidden'} fixed inset-0 z-50 bg-black/40`}
+          className={`${compactMode ? 'flex' : 'flex lg:hidden'} fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]`}
         >
-          <div onClick={(e) => e.stopPropagation()} className="h-full">
+          <div onClick={(e) => e.stopPropagation()} className="h-full shadow-2xl">
             {sidebarContent}
           </div>
         </div>

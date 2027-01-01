@@ -1238,10 +1238,10 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
     <div
       ref={panelRef}
       data-adda-panel="true"
-      className="max-w-6xl w-full min-w-0 overflow-x-hidden mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
+      className="max-w-6xl w-full min-w-0 overflow-x-hidden mx-auto px-3 sm:px-6 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:pt-5 pb-20 space-y-5 animate-in fade-in duration-200"
       dir={isUr ? 'rtl' : 'ltr'}
     >
-      {userEmail && (
+      {subModule !== 'hub' && userEmail && (
         <div data-owner-sync className="px-3 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-[#ecece0] dark:border-slate-700 text-[11px]">
           <SyncTruthLine lang={lang} userEmail={userEmail} />
         </div>
@@ -1253,8 +1253,8 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
           </option>
         ))}
       </datalist>
-      {/* Top Adda / Branch Control Header (hidden on Mini Mazda post-dashboard inner pages) */}
-      {!(isMiniMazdaBranch(activeBranch) && subModule !== 'hub') && (
+      {/* Top Adda / Branch Control Header (hidden on hub dashboard and Mini Mazda post-dashboard inner pages) */}
+      {!(isMiniMazdaBranch(activeBranch) && subModule !== 'hub') && subModule !== 'hub' && (
         <div className="bg-gradient-to-br from-[#0f2942] via-[#133556] to-[#1a477a] text-white rounded-3xl p-4 sm:p-5 border border-amber-400/30 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -1306,35 +1306,33 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </select>
             )}
 
-            {subModule !== 'hub' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const backEv = new CustomEvent('app-back-button', { cancelable: true });
-                  window.dispatchEvent(backEv);
-                  if (!backEv.defaultPrevented) {
-                    setSubModule('hub');
-                    setNotice(null);
-                  }
-                }}
-                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
-                <span>
-                  {previewBill || selectedPartyKey
-                    ? isUr
-                      ? 'واپس'
-                      : 'Back'
-                    : isMiniMazdaBranch(activeBranch)
-                    ? isUr
-                      ? 'اڈہ ڈیش بورڈ'
-                      : 'Dashboard'
-                    : isUr
-                    ? 'اڈا پینل مینو'
-                    : 'Adda Panel Menu'}
-                </span>
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                const backEv = new CustomEvent('app-back-button', { cancelable: true });
+                window.dispatchEvent(backEv);
+                if (!backEv.defaultPrevented) {
+                  setSubModule('hub');
+                  setNotice(null);
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0f2942] text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <ArrowLeft className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+              <span>
+                {previewBill || selectedPartyKey
+                  ? isUr
+                    ? 'واپس'
+                    : 'Back'
+                  : isMiniMazdaBranch(activeBranch)
+                  ? isUr
+                    ? 'اڈہ ڈیش بورڈ'
+                    : 'Dashboard'
+                  : isUr
+                  ? 'اڈا پینل مینو'
+                  : 'Adda Panel Menu'}
+              </span>
+            </button>
           </div>
         </div>
       )}
@@ -1367,103 +1365,184 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* HUB VIEW — 8 ADDA / OWNER / BRANCH PANEL BUTTONS                    */}
+      {/* HUB VIEW — 3-COLUMN GRID (REGISTERS IN FIRST ROW)                   */}
       {/* =================================================================== */}
       {subModule === 'hub' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {/* 1. See all bilty */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3.5 lg:gap-4">
+            {/* Row 1, Col 1: Driver Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-drivers"
+              onClick={() => openSubModule('drivers')}
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-800/60 hover:border-blue-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
+            >
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[9px] sm:text-[10px] font-bold">
+                  {isUr ? 'رجسٹر' : 'Register'}
+                </span>
+              </div>
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-blue-950 dark:text-sky-200 line-clamp-2 sm:line-clamp-none break-words">
+                  {isUr ? 'ڈرائیور رجسٹر' : 'Driver Register'}
+                </h2>
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'دستیاب گاڑیاں، ڈرائیور، شہر، فٹ اور واٹس ایپ پیغامات'
+                    : 'Track available trucks, routes, sizes & WhatsApp dispatch'}
+                </p>
+              </div>
+            </button>
+
+            {/* Row 1, Col 2: Order Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-orders"
+              onClick={() => openSubModule('orders')}
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
+            >
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-5 h-5" />
+                </div>
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[9px] sm:text-[10px] font-bold">
+                  {isUr ? 'رجسٹر' : 'Register'}
+                </span>
+              </div>
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-indigo-950 dark:text-indigo-200 line-clamp-2 sm:line-clamp-none break-words">
+                  {isUr ? 'آرڈر رجسٹر' : 'Order Register'}
+                </h2>
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'آرڈر اسٹیٹس، ڈرائیور میچ، پی ڈی ایف/واٹس ایپ اور بلٹی کنورژن'
+                    : 'Track orders, auto-match drivers, export PDF & convert to Bilty'}
+                </p>
+              </div>
+            </button>
+
+            {/* Row 1, Col 3: Party Contacts Register (Branch-Isolated) */}
+            <button
+              type="button"
+              data-testid="adda-card-parties"
+              onClick={() => openSubModule('parties')}
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-teal-200 dark:border-teal-800/60 hover:border-teal-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
+            >
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 text-[9px] sm:text-[10px] font-bold">
+                  {isUr ? 'رجسٹر' : 'Register'}
+                </span>
+              </div>
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-teal-950 dark:text-teal-200 line-clamp-2 sm:line-clamp-none break-words">
+                  {isUr ? 'پارٹی رابطہ رجسٹر' : 'Party Contacts'}
+                </h2>
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                  {isUr
+                    ? 'پارٹی کی تفصیلات، آخری کرایہ، واٹس ایپ فالو اپ اور منشی ریمائنڈر'
+                    : 'Saved party details, last freight, WhatsApp follow-ups & reminders'}
+                </p>
+              </div>
+            </button>
+
+            {/* Row 2, Col 1: 1. See all bilty */}
             <button
               type="button"
               disabled={!canSearchBilties}
               onClick={() => onNavigate('bilty', canViewAllBilties ? 'all' : 'search')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-[#1a477a] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3 disabled:opacity-50"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-[#1a477a] hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3 disabled:opacity-50"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-[#1a477a]/10 text-[#1a477a] dark:text-sky-300 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#1a477a]/10 text-[#1a477a] dark:text-sky-300 flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-mono font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[9px] sm:text-[10px] font-mono font-bold">
                   {branchBiltyCount}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-[#1a477a] dark:text-slate-100">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-[#1a477a] dark:text-slate-100 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '1. تمام بلٹیاں دیکھیں' : '1. See All Bilty'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr ? 'برانچ کی تمام بلٹیاں اور سرچ' : 'Browse, print, PDF & search bilties'}
                 </p>
               </div>
             </button>
 
-            {/* 2. Commission pending */}
+            {/* Row 2, Col 2: 2. Commission pending */}
             <button
               type="button"
               onClick={() => openSubModule('commission')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-800/60 hover:border-amber-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-800/60 hover:border-amber-500 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
                   <Coins className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] sm:text-[10px] font-mono font-bold">
                   {pendingCommCount} • {isUr ? 'روپے' : 'Rs'} {fmtNum(pendingCommTotal)}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-amber-950 dark:text-amber-300">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-amber-950 dark:text-amber-300 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '2. بقایا کمیشن' : '2. Commission Pending'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr ? 'وصول ہونے والا کمیشن اور موبائل نمبرز' : 'Track pending commissions to collect'}
                 </p>
               </div>
             </button>
 
-            {/* 3. Freight pending */}
+            {/* Row 2, Col 3: 3. Freight pending */}
             <button
               type="button"
               onClick={() => openSubModule('freight')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/60 hover:border-sky-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800/60 hover:border-sky-500 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
                   <Truck className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-mono font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[9px] sm:text-[10px] font-mono font-bold">
                   {pendingFreightCount} • {isUr ? 'روپے' : 'Rs'} {fmtNum(pendingFreightTotal)}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-sky-950 dark:text-sky-300">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-sky-950 dark:text-sky-300 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '3. بقایا کرایہ' : '3. Freight Pending'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr ? 'پارٹی / کمپنی سے وصول طلب کرایہ' : 'Track pending freight receivable by party'}
                 </p>
               </div>
             </button>
 
-            {/* 4. Create new bill */}
+            {/* Row 3, Col 1: 4. Create new bill */}
             <button
               type="button"
               onClick={() => openSubModule('bill')}
-              className="group text-start p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shrink-0">
                   <Receipt className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[9px] sm:text-[10px] font-mono font-bold">
                   {partyGroups.length} {isUr ? 'پارٹیاں' : 'Parties'} • {addaBills.length} {isUr ? 'بل' : 'Bills'}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-emerald-950 dark:text-emerald-200">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-emerald-950 dark:text-emerald-200 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '4. نیا بل بنائیں' : '4. Create New Bill'}
                 </h2>
-                <p className="text-[11px] text-emerald-900/80 dark:text-emerald-300/80 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-emerald-900/80 dark:text-emerald-300/80 mt-0.5">
                   {isUr
                     ? 'پارٹی منتخب کر کے کرایہ/کمیشن بل بنائیں و شیئر کریں'
                     : 'Select party items, filter type & share PDF/WhatsApp'}
@@ -1471,25 +1550,25 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </div>
             </button>
 
-            {/* 5. Branch Staff, Roles & Access & View All Staff */}
+            {/* Row 3, Col 2: 5. Branch Staff, Roles & Access & View All Staff */}
             <button
               type="button"
               onClick={() => openSubModule('staff')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-[#1a477a] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-[#1a477a] hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-mono font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[9px] sm:text-[10px] font-mono font-bold">
                   {visibleStaffList.length}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-[#1a477a] dark:text-slate-100">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-[#1a477a] dark:text-slate-100 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '5. برانچ اسٹاف، رولز و تمام اسٹاف' : '5. Branch Staff, Roles & View All Staff'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {canManageStaff
                     ? isUr
                       ? 'اسٹاف شامل کریں، رول و نام تفویض کریں یا معطل کریں'
@@ -1501,25 +1580,25 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </div>
             </button>
 
-            {/* 6. Edit/Modify Company Details */}
+            {/* Row 3, Col 3: 6. Edit/Modify Company Details */}
             <button
               type="button"
               onClick={() => openSubModule('company')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0">
                   <Edit3 className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] sm:text-[10px] font-bold">
                   NTN: {resolvedCo.ntn}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-[#1a477a] dark:text-slate-100">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-[#1a477a] dark:text-slate-100 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '6. کمپنی تفصیلات میں ترمیم' : '6. Edit / Modify Company Details'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr
                     ? 'نام، پتہ، فون و این ٹی این (بل اور بلٹی پر لاگو)'
                     : 'Update header, address & phones on Bills & Bilties'}
@@ -1527,28 +1606,28 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </div>
             </button>
 
-            {/* 7. Setting (Branches, Counter Profile, Stationery & Staff Roles) */}
+            {/* Row 4, Col 1: 7. Setting (Branches, Counter Profile, Stationery & Staff Roles) */}
             {(isCreator || isBranchOwnerUser) && (
               <button
                 type="button"
                 onClick={() => openSubModule('branches')}
-                className="group text-start p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+                className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
                     <Building2 className="w-5 h-5" />
                   </div>
                   {isCreator && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-bold">
+                    <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[9px] sm:text-[10px] font-bold">
                       {branches.length} {isUr ? 'برانچز' : 'Branches'}
                     </span>
                   )}
                 </div>
-                <div>
-                  <h2 className="text-sm font-black text-amber-950 dark:text-amber-200">
+                <div className="w-full min-w-0">
+                  <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-amber-950 dark:text-amber-200 line-clamp-2 sm:line-clamp-none break-words">
                     {isUr ? '7. سیٹنگز' : '7. Setting'}
                   </h2>
-                  <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
+                  <p className="hidden sm:block text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
                     {isCreator
                       ? isUr
                         ? 'برانچز، کاؤنٹر سیٹنگز، بلٹی تفصیل و اسٹاف کنٹرول'
@@ -1561,109 +1640,28 @@ export const AddaPanelView: React.FC<AddaPanelViewProps> = ({
               </button>
             )}
 
-            {/* 8. Business report */}
+            {/* Row 4, Col 2: 8. Business report */}
             <button
               type="button"
               onClick={() => openSubModule('report')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="min-w-0 h-full group text-center sm:text-start p-2.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#e4e1cf] dark:border-slate-700 hover:border-emerald-600 hover:shadow-md transition-all cursor-pointer flex flex-col items-center sm:items-stretch justify-between gap-2 sm:gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <div className="w-full flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-2">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
                   <BarChart3 className="w-5 h-5" />
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">
+                <span className="max-w-full truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[9px] sm:text-[10px] font-bold">
                   {isUr ? 'سی ایس وی' : 'CSV'}
                 </span>
               </div>
-              <div>
-                <h2 className="text-sm font-black text-[#1a477a] dark:text-slate-100">
+              <div className="w-full min-w-0">
+                <h2 className="text-[11px] sm:text-sm leading-tight font-bold sm:font-black text-[#1a477a] dark:text-slate-100 line-clamp-2 sm:line-clamp-none break-words">
                   {isUr ? '8. بزنس رپورٹ (اڈا)' : '8. Business Report'}
                 </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
                   {isUr
                     ? 'بلٹیاں، بقایا کرایہ، کمیشن اور بل کی رپورٹ'
                     : 'Isolated Adda revenue, pending freight/commission & bills'}
-                </p>
-              </div>
-            </button>
-
-            {/* 9. Driver Register (Branch-Isolated) */}
-            <button
-              type="button"
-              data-testid="adda-card-drivers"
-              onClick={() => openSubModule('drivers')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-800/60 hover:border-blue-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
-                  <Truck className="w-5 h-5" />
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-bold">
-                  {isUr ? 'برانچ' : 'Branch'}
-                </span>
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-blue-950 dark:text-sky-200">
-                  {isUr ? '9. ڈرائیور رجسٹر' : '9. Driver Register'}
-                </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
-                  {isUr
-                    ? 'دستیاب گاڑیاں، ڈرائیور، شہر، فٹ اور واٹس ایپ پیغامات'
-                    : 'Track available trucks, routes, sizes & WhatsApp dispatch'}
-                </p>
-              </div>
-            </button>
-
-            {/* 10. Order Register (Branch-Isolated) */}
-            <button
-              type="button"
-              data-testid="adda-card-orders"
-              onClick={() => openSubModule('orders')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shrink-0">
-                  <ClipboardList className="w-5 h-5" />
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-bold">
-                  {isUr ? 'برانچ' : 'Branch'}
-                </span>
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-indigo-950 dark:text-indigo-200">
-                  {isUr ? '10. آرڈر رجسٹر' : '10. Order Register'}
-                </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
-                  {isUr
-                    ? 'آرڈر اسٹیٹس، ڈرائیور میچ، پی ڈی ایف/واٹس ایپ اور بلٹی کنورژن'
-                    : 'Track orders, auto-match drivers, export PDF & convert to Bilty'}
-                </p>
-              </div>
-            </button>
-
-            {/* 11. Party Contacts Register (Branch-Isolated) */}
-            <button
-              type="button"
-              data-testid="adda-card-parties"
-              onClick={() => openSubModule('parties')}
-              className="group text-start p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-teal-200 dark:border-teal-800/60 hover:border-teal-600 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 text-[10px] font-bold">
-                  {isUr ? 'برانچ' : 'Branch'}
-                </span>
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-teal-950 dark:text-teal-200">
-                  {isUr ? '11. پارٹی رابطہ رجسٹر' : '11. Party Contacts'}
-                </h2>
-                <p className="text-[11px] text-[#6b6b55] dark:text-slate-400 mt-0.5">
-                  {isUr
-                    ? 'پارٹی کی تفصیلات، آخری کرایہ، واٹس ایپ فالو اپ اور منشی ریمائنڈر'
-                    : 'Saved party details, last freight, WhatsApp follow-ups & reminders'}
                 </p>
               </div>
             </button>
